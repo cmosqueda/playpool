@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="pp-bg" x1="256" y1="16" x2="256" y2="496" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2294FF" />
+      <stop offset="54%" stop-color="#0A84FF" />
+      <stop offset="100%" stop-color="#0055C8" />
+    </linearGradient>
+    <linearGradient id="pp-rim" x1="256" y1="18" x2="256" y2="494" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34" />
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06" />
+    </linearGradient>
+    <linearGradient id="pp-play" x1="256" y1="160" x2="256" y2="352" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#EAF3FF" />
+    </linearGradient>
+    <filter id="pp-shadow" x="172" y="138" width="228" height="248" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#002666" flood-opacity="0.32" />
+    </filter>
+  </defs>
+
+  <!-- Apple HIG Matte Squircle Tile -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#pp-bg)" />
+  <rect x="20" y="20" width="472" height="472" rx="108" stroke="url(#pp-rim)" stroke-width="5" />
+
+  <!-- Concentric Frosted Pool Ripples -->
+  <circle cx="256" cy="256" r="184" fill="#FFFFFF" fill-opacity="0.08" />
+  <circle cx="256" cy="256" r="184" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="6" />
+  <circle cx="256" cy="256" r="136" fill="#FFFFFF" fill-opacity="0.13" />
+  <circle cx="256" cy="256" r="136" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="6" />
+
+  <!-- Pool Ripple Highlight Arcs -->
+  <path
+    d="M 142 184 A 136 136 0 0 1 282 122"
+    stroke="#FFFFFF"
+    stroke-opacity="0.58"
+    stroke-width="7"
+    stroke-linecap="round"
+  />
+  <path
+    d="M 370 328 A 136 136 0 0 1 230 390"
+    stroke="#FFFFFF"
+    stroke-opacity="0.28"
+    stroke-width="6"
+    stroke-linecap="round"
+  />
+
+  <!-- Optically Centered Rounded Play Mark -->
+  <g filter="url(#pp-shadow)">
+    <path
+      d="M 206 186 L 206 326 Q 206 350 226.7 337.8 L 345.3 268.2 Q 366 256 345.3 243.8 L 226.7 174.2 Q 206 162 206 186 Z"
+      fill="url(#pp-play)"
+    />
+  </g>
+</svg>

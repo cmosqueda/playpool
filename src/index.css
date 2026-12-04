@@ -1,0 +1,207 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --hig-bg: #000000;
+    --hig-bg-elevated: #111113;
+    --hig-frosted: rgba(28, 28, 30, 0.72);
+    --hig-frosted-strong: rgba(36, 36, 38, 0.82);
+    --hig-frosted-soft: rgba(255, 255, 255, 0.055);
+    --hig-hairline: rgba(255, 255, 255, 0.09);
+    --hig-hairline-strong: rgba(255, 255, 255, 0.14);
+    --hig-label: #f5f5f7;
+    --hig-secondary: rgba(235, 235, 245, 0.64);
+    --hig-tertiary: rgba(235, 235, 245, 0.38);
+    --hig-blue: #0a84ff;
+    --hig-green: #30d158;
+    --hig-orange: #ff9f0a;
+    --hig-red: #ff453a;
+    --hig-purple: #bf5af2;
+  }
+
+  html,
+  body {
+    background-color: var(--hig-bg);
+    color: var(--hig-label);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Inter, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+/* Subtle ambient matte backdrop so frosted layers actually show depth without liquid-glass gloss */
+.hig-canvas {
+  background-color: #000000;
+  background-image:
+    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(255, 255, 255, 0.065), transparent 65%),
+    radial-gradient(ellipse 50% 40% at 85% 15%, rgba(10, 132, 255, 0.045), transparent 60%);
+}
+
+/* Flat frosted acrylic surfaces (matte, crisp hairline border, zero liquid specular glare) */
+.hig-frosted {
+  background: var(--hig-frosted);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border: 1px solid var(--hig-hairline);
+}
+
+.hig-frosted-strong {
+  background: var(--hig-frosted-strong);
+  backdrop-filter: blur(36px) saturate(165%);
+  -webkit-backdrop-filter: blur(36px) saturate(165%);
+  border: 1px solid var(--hig-hairline-strong);
+}
+
+.hig-frosted-popover {
+  background: rgba(20, 20, 24, 0.86);
+  backdrop-filter: blur(44px) saturate(190%);
+  -webkit-backdrop-filter: blur(44px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 22px 56px rgba(0, 0, 0, 0.65);
+}
+
+.hig-frosted-bar {
+  background: rgba(20, 20, 22, 0.78);
+  backdrop-filter: blur(32px) saturate(180%);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  border-bottom: 1px solid var(--hig-hairline);
+}
+
+.hig-pill {
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.hig-pill:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.hig-segmented {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.hig-segmented-active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.hig-input {
+  background: rgba(255, 255, 255, 0.065);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #f5f5f7;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.hig-input::placeholder {
+  color: rgba(235, 235, 245, 0.38);
+}
+
+.hig-input:focus {
+  background: rgba(255, 255, 255, 0.095);
+  border-color: rgba(10, 132, 255, 0.75);
+  outline: none;
+}
+
+/* Minimal macOS-style scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Apple HIG Fluid Motion Curves & Keyframes */
+@keyframes higPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes higPopoverEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes higToastEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.hig-page-enter {
+  animation: higPageEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hig-popover-enter {
+  animation: higPopoverEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: top right;
+}
+
+.hig-toast-enter {
+  animation: higToastEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hig-hero-track {
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+/* Low-end device / Reduced Motion mode (toggled in Settings) */
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-motion="reduced"] .hig-frosted,
+html[data-motion="reduced"] .hig-frosted-strong,
+html[data-motion="reduced"] .hig-frosted-bar,
+html[data-motion="reduced"] .hig-frosted-popover,
+html[data-motion="reduced"] .hig-pill {
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}

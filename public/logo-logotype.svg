@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 144" fill="none">
+  <defs>
+    <linearGradient id="logo-tile-bg" x1="280" y1="4" x2="280" y2="140" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1A1A1F" />
+      <stop offset="100%" stop-color="#0E0E12" />
+    </linearGradient>
+    <linearGradient id="logo-mark-bg" x1="72" y1="24" x2="72" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2294FF" />
+      <stop offset="54%" stop-color="#0A84FF" />
+      <stop offset="100%" stop-color="#0055C8" />
+    </linearGradient>
+    <linearGradient id="logo-mark-rim" x1="72" y1="25" x2="72" y2="119" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.36" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.08" />
+    </linearGradient>
+  </defs>
+
+  <!-- Flat Frosted Dark Matte Container -->
+  <rect x="2" y="2" width="556" height="140" rx="32" fill="url(#logo-tile-bg)" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="2" />
+
+  <!-- PlayPool Squircle Emblem -->
+  <g transform="translate(24, 24) scale(0.1875)">
+    <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#logo-mark-bg)" />
+    <rect x="20" y="20" width="472" height="472" rx="108" stroke="url(#logo-mark-rim)" stroke-width="6" />
+    <circle cx="256" cy="256" r="184" fill="#FFFFFF" fill-opacity="0.08" />
+    <circle cx="256" cy="256" r="184" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="6" />
+    <circle cx="256" cy="256" r="136" fill="#FFFFFF" fill-opacity="0.13" />
+    <circle cx="256" cy="256" r="136" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="6" />
+    <path d="M 142 184 A 136 136 0 0 1 282 122" stroke="#FFFFFF" stroke-opacity="0.58" stroke-width="7" stroke-linecap="round" />
+    <path
+      d="M 206 186 L 206 326 Q 206 350 226.7 337.8 L 345.3 268.2 Q 366 256 345.3 243.8 L 226.7 174.2 Q 206 162 206 186 Z"
+      fill="#FFFFFF"
+    />
+  </g>
+
+  <!-- Bespoke PlayPool Logotype -->
+  <g transform="translate(144, 0)">
+    <text
+      x="0"
+      y="94"
+      fill="#F5F5F7"
+      font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif"
+      font-size="68"
+      font-weight="700"
+      letter-spacing="-2.4"
+    >Play</text>
+
+    <text
+      x="132"
+      y="94"
+      fill="#E5E5EA"
+      font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif"
+      font-size="68"
+      font-weight="500"
+      letter-spacing="-1.6"
+    >P</text>
+
+    <!-- Twin Interlocking Pool Rings ("oo") -->
+    <g transform="translate(174, 52)">
+      <circle cx="20" cy="24" r="17.5" stroke="#E5E5EA" stroke-width="6.5" fill="none" />
+      <circle cx="51" cy="24" r="17.5" stroke="#2D96FF" stroke-width="6.5" fill="none" />
+      <circle cx="51" cy="24" r="5" fill="#0A84FF" fill-opacity="0.38" />
+    </g>
+
+    <text
+      x="248"
+      y="94"
+      fill="#E5E5EA"
+      font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif"
+      font-size="68"
+      font-weight="500"
+    >l</text>
+  </g>
+</svg>

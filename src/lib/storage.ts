@@ -1,0 +1,539 @@
+import Dexie, { type EntityTable } from 'dexie';
+import type { AdShieldMode, AudioTrack, EmbedProviderId, MediaItem, MediaType } from '@shared/types';
+
+export interface WatchlistEntry {
+  id: string; // e.g. "movie:157336"
+  mediaType: MediaType;
+  externalId: string;
+  title: string;
+  posterUrl: string | null;
+  backdropUrl: string | null;
+  releaseYear: number | null;
+  rating: number | null;
+  genres: string[];
+  addedAt: number;
+}
+
+export interface WatchHistoryEntry {
+  id: string; // e.g. "tv:1396"
+  mediaType: MediaType;
+  externalId: string;
+  title: string;
+  posterUrl: string | null;
+  season: number;
+  episode: number;
+  audio: AudioTrack;
+  progressSeconds: number;
+  durationSeconds: number;
+  provider: EmbedProviderId | 'hls';
+  updatedAt: number;
+}
+
+export interface SavedHlsEntry {
+  id: string;
+  title: string;
+  streamUrl: string;
+  addedAt: number;
+}
+
+export interface PlaylistMediaItem {
+  id: string;
+  mediaType: MediaType;
+  externalId: string;
+  title: string;
+  posterUrl: string | null;
+  backdropUrl: string | null;
+  releaseYear: number | null;
+  rating: number | null;
+  genres: string[];
+  addedAt: number;
+}
+
+export interface PlaylistEntry {
+  id: string;
+  name: string;
+  description: string;
+  items: PlaylistMediaItem[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface UserPreferences {
+  adShieldMode: AdShieldMode;
+  preferredProvider: EmbedProviderId;
+  preferredAudio: AudioTrack;
+  blockUnloadRedirects: boolean;
+  showSecurityTips: boolean;
+  fluidAnimations: boolean;
+}
+
+const PREFS_STORAGE_KEY = 'playpool:preferences:v1';
+const RECENT_SEARCHES_KEY = 'playpool:recent-searches:v1';
+const BOOKMARKS_MIRROR_KEY = 'playpool:bookmarks-mirror:v1';
+const DEFAULT_PLAYLIST_ID = 'playlist-to-watch';
+
+export const DEFAULT_PREFERENCES: UserPreferences = {
+  adShieldMode: 'strict',
+  preferredProvider: 'vidlink',
+  preferredAudio: 'sub',
+  blockUnloadRedirects: true,
+  showSecurityTips: true,
+  fluidAnimations: true,
+};
+
+class PlayPoolDb extends Dexie {
+  watchlist!: EntityTable<WatchlistEntry, 'id'>;
+  watchHistory!: EntityTable<WatchHistoryEntry, 'id'>;
+  savedHlsStreams!: EntityTable<SavedHlsEntry, 'id'>;
+  playlists!: EntityTable<PlaylistEntry, 'id'>;
+
+  constructor() {
+    super('PlayPoolLocalDB');
+    this.version(1).stores({
+      watchlist: 'id, mediaType, addedAt',
+      watchHistory: 'id, mediaType, updatedAt',
+      savedHlsStreams: 'id, addedAt',
+    });
+    this.version(2).stores({
+      watchlist: 'id, mediaType, addedAt',
+      watchHistory: 'id, mediaType, updatedAt',
+      savedHlsStreams: 'id, addedAt',
+      playlists: 'id, updatedAt',
+    });
+  }
+}
+
+export const localDb = new PlayPoolDb();
+
+function syncBookmarksMirror(watchlist: WatchlistEntry[], playlists: PlaylistEntry[]): void {
+  try {
+    localStorage.setItem(
+      BOOKMARKS_MIRROR_KEY,
+      JSON.stringify({ updatedAt: Date.now(), watchlist, playlists })
+    );
+  } catch {
+    // ignore localStorage quota limits for large libraries (IndexedDB remains source of truth)
+  }
+}
+
+async function refreshBookmarksMirror(): Promise<void> {
+  try {
+    const [wl, pls] = await Promise.all([
+      localDb.watchlist.toArray(),
+      localDb.playlists.toArray(),
+    ]);
+    syncBookmarksMirror(wl, pls);
+  } catch {
+    // ignore
+  }
+}
+
+export function getRecentSearches(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_SEARCHES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 6)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addRecentSearch(query: string): string[] {
+  const clean = query.trim();
+  if (!clean) return getRecentSearches();
+  const next = [
+    clean,
+    ...getRecentSearches().filter((q) => q.toLowerCase() !== clean.toLowerCase()),
+  ].slice(0, 6);
+  try {
+    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  return next;
+}
+
+export function clearRecentSearches(): void {
+  try {
+    localStorage.removeItem(RECENT_SEARCHES_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function applyMotionPreference(enabled: boolean): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.dataset.motion = enabled ? 'fluid' : 'reduced';
+}
+
+export function getPreferences(): UserPreferences {
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  try {
+    const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+    if (!raw) {
+      return { ...DEFAULT_PREFERENCES, fluidAnimations: !prefersReduced };
+    }
+    const parsed = JSON.parse(raw) as Partial<UserPreferences>;
+    return {
+      adShieldMode: parsed.adShieldMode === 'balanced' ? 'balanced' : 'strict',
+      preferredProvider:
+        parsed.preferredProvider === 'vidfast' ||
+        parsed.preferredProvider === 'cinesrc' ||
+        parsed.preferredProvider === 'twoembed' ||
+        parsed.preferredProvider === 'vidsrcme' ||
+        parsed.preferredProvider === 'vidsrcto' ||
+        parsed.preferredProvider === 'vidsrcsh'
+          ? parsed.preferredProvider
+          : 'vidlink',
+      preferredAudio: parsed.preferredAudio === 'dub' ? 'dub' : 'sub',
+      blockUnloadRedirects: parsed.blockUnloadRedirects ?? true,
+      showSecurityTips: parsed.showSecurityTips ?? true,
+      fluidAnimations: parsed.fluidAnimations ?? !prefersReduced,
+    };
+  } catch {
+    return { ...DEFAULT_PREFERENCES, fluidAnimations: !prefersReduced };
+  }
+}
+
+export function savePreferences(patch: Partial<UserPreferences>): UserPreferences {
+  const next = { ...getPreferences(), ...patch };
+  try {
+    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  applyMotionPreference(next.fluidAnimations);
+  return next;
+}
+
+export async function toggleWatchlist(item: MediaItem): Promise<boolean> {
+  const existing = await localDb.watchlist.get(item.id);
+  if (existing) {
+    await localDb.watchlist.delete(item.id);
+    await refreshBookmarksMirror();
+    return false;
+  }
+  await localDb.watchlist.put({
+    id: item.id,
+    mediaType: item.mediaType,
+    externalId: item.externalId,
+    title: item.title,
+    posterUrl: item.posterUrl,
+    backdropUrl: item.backdropUrl,
+    releaseYear: item.releaseYear,
+    rating: item.rating,
+    genres: item.genres,
+    addedAt: Date.now(),
+  });
+  await refreshBookmarksMirror();
+  return true;
+}
+
+export async function isInWatchlist(id: string): Promise<boolean> {
+  return Boolean(await localDb.watchlist.get(id));
+}
+
+export async function listWatchlist(): Promise<WatchlistEntry[]> {
+  return localDb.watchlist.orderBy('addedAt').reverse().toArray();
+}
+
+// ===== Playlists (Custom Bookmarks & Watchlists) =====
+
+export async function ensureDefaultPlaylist(): Promise<PlaylistEntry> {
+  const existing = await localDb.playlists.get(DEFAULT_PLAYLIST_ID);
+  if (existing) return existing;
+
+  const now = Date.now();
+  const starter: PlaylistEntry = {
+    id: DEFAULT_PLAYLIST_ID,
+    name: 'Movies to Watch',
+    description: 'Saved titles queued up for later',
+    items: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+  await localDb.playlists.put(starter);
+  await refreshBookmarksMirror();
+  return starter;
+}
+
+export async function listPlaylists(): Promise<PlaylistEntry[]> {
+  const all = await localDb.playlists.orderBy('updatedAt').reverse().toArray();
+  if (all.length === 0) {
+    const starter = await ensureDefaultPlaylist();
+    return [starter];
+  }
+  return all;
+}
+
+export async function createPlaylist(name: string, description = ''): Promise<PlaylistEntry> {
+  const cleanName = name.trim();
+  if (!cleanName) {
+    throw new Error('Playlist name is required.');
+  }
+  const now = Date.now();
+  const entry: PlaylistEntry = {
+    id: `pl-${now}-${Math.random().toString(36).slice(2, 6)}`,
+    name: cleanName.slice(0, 60),
+    description: description.trim().slice(0, 140),
+    items: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+  await localDb.playlists.put(entry);
+  await refreshBookmarksMirror();
+  return entry;
+}
+
+export async function deletePlaylist(playlistId: string): Promise<void> {
+  await localDb.playlists.delete(playlistId);
+  await refreshBookmarksMirror();
+}
+
+export async function toggleItemInPlaylist(
+  playlistId: string,
+  item: MediaItem
+): Promise<{ playlist: PlaylistEntry; added: boolean }> {
+  const pl = await localDb.playlists.get(playlistId);
+  if (!pl) throw new Error('Playlist not found.');
+
+  const exists = pl.items.some((x) => x.id === item.id);
+  const nextItems: PlaylistMediaItem[] = exists
+    ? pl.items.filter((x) => x.id !== item.id)
+    : [
+        {
+          id: item.id,
+          mediaType: item.mediaType,
+          externalId: item.externalId,
+          title: item.title,
+          posterUrl: item.posterUrl,
+          backdropUrl: item.backdropUrl,
+          releaseYear: item.releaseYear,
+          rating: item.rating,
+          genres: item.genres,
+          addedAt: Date.now(),
+        },
+        ...pl.items,
+      ];
+
+  const updated: PlaylistEntry = {
+    ...pl,
+    items: nextItems,
+    updatedAt: Date.now(),
+  };
+  await localDb.playlists.put(updated);
+  await refreshBookmarksMirror();
+  return { playlist: updated, added: !exists };
+}
+
+export async function removeItemFromPlaylist(playlistId: string, mediaId: string): Promise<void> {
+  const pl = await localDb.playlists.get(playlistId);
+  if (!pl) return;
+  await localDb.playlists.put({
+    ...pl,
+    items: pl.items.filter((x) => x.id !== mediaId),
+    updatedAt: Date.now(),
+  });
+  await refreshBookmarksMirror();
+}
+
+// ===== Watch History & Custom HLS =====
+
+export async function saveWatchProgress(entry: Omit<WatchHistoryEntry, 'updatedAt'>): Promise<void> {
+  await localDb.watchHistory.put({
+    ...entry,
+    updatedAt: Date.now(),
+  });
+}
+
+export async function listWatchHistory(limit = 24): Promise<WatchHistoryEntry[]> {
+  return localDb.watchHistory.orderBy('updatedAt').reverse().limit(limit).toArray();
+}
+
+export async function getWatchHistoryItem(id: string): Promise<WatchHistoryEntry | undefined> {
+  return localDb.watchHistory.get(id);
+}
+
+export async function removeHistoryItem(id: string): Promise<void> {
+  await localDb.watchHistory.delete(id);
+}
+
+export async function listSavedHlsStreams(): Promise<SavedHlsEntry[]> {
+  return localDb.savedHlsStreams.orderBy('addedAt').reverse().toArray();
+}
+
+export async function saveCustomHlsStream(title: string, streamUrl: string): Promise<SavedHlsEntry> {
+  const entry: SavedHlsEntry = {
+    id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    title: title.trim() || 'Custom HLS Stream',
+    streamUrl: streamUrl.trim(),
+    addedAt: Date.now(),
+  };
+  await localDb.savedHlsStreams.put(entry);
+  return entry;
+}
+
+export async function deleteSavedHlsStream(id: string): Promise<void> {
+  await localDb.savedHlsStreams.delete(id);
+}
+
+// ===== JSON Export / Import Backup =====
+
+export interface LocalBackupBundle {
+  version: 1 | 2;
+  app?: string;
+  exportedAt: string;
+  preferences?: UserPreferences;
+  watchlist?: WatchlistEntry[];
+  playlists?: PlaylistEntry[];
+  watchHistory?: WatchHistoryEntry[];
+  savedHlsStreams?: SavedHlsEntry[];
+}
+
+export async function exportLocalData(): Promise<LocalBackupBundle> {
+  const [watchlist, playlists, watchHistory, savedHlsStreams] = await Promise.all([
+    localDb.watchlist.toArray(),
+    localDb.playlists.toArray(),
+    localDb.watchHistory.toArray(),
+    localDb.savedHlsStreams.toArray(),
+  ]);
+  return {
+    version: 2,
+    app: 'PlayPool',
+    exportedAt: new Date().toISOString(),
+    preferences: getPreferences(),
+    watchlist,
+    playlists,
+    watchHistory,
+    savedHlsStreams,
+  };
+}
+
+export async function importLocalData(bundle: LocalBackupBundle): Promise<{
+  watchlistCount: number;
+  playlistsCount: number;
+  historyCount: number;
+}> {
+  if (!bundle || (bundle.version !== 1 && bundle.version !== 2)) {
+    throw new Error('Invalid PlayPool backup file.');
+  }
+  if (bundle.preferences) {
+    savePreferences(bundle.preferences);
+  }
+
+  const watchlist = Array.isArray(bundle.watchlist) ? bundle.watchlist : [];
+  const playlists = Array.isArray(bundle.playlists) ? bundle.playlists : [];
+  const watchHistory = Array.isArray(bundle.watchHistory) ? bundle.watchHistory : [];
+  const savedHlsStreams = Array.isArray(bundle.savedHlsStreams) ? bundle.savedHlsStreams : [];
+
+  await localDb.transaction(
+    'rw',
+    localDb.watchlist,
+    localDb.playlists,
+    localDb.watchHistory,
+    localDb.savedHlsStreams,
+    async () => {
+      if (watchlist.length > 0) await localDb.watchlist.bulkPut(watchlist);
+      if (playlists.length > 0) await localDb.playlists.bulkPut(playlists);
+      if (watchHistory.length > 0) await localDb.watchHistory.bulkPut(watchHistory);
+      if (savedHlsStreams.length > 0) await localDb.savedHlsStreams.bulkPut(savedHlsStreams);
+    }
+  );
+
+  await refreshBookmarksMirror();
+
+  return {
+    watchlistCount: watchlist.length,
+    playlistsCount: playlists.length,
+    historyCount: watchHistory.length,
+  };
+}
+
+export async function clearAllLocalData(): Promise<void> {
+  await Promise.all([
+    localDb.watchlist.clear(),
+    localDb.playlists.clear(),
+    localDb.watchHistory.clear(),
+    localDb.savedHlsStreams.clear(),
+  ]);
+  localStorage.removeItem(PREFS_STORAGE_KEY);
+  localStorage.removeItem(RECENT_SEARCHES_KEY);
+  localStorage.removeItem(BOOKMARKS_MIRROR_KEY);
+}
+
+// ===== Browser Storage Consumption / Status =====
+
+export interface BrowserStorageStats {
+  indexedDbSupported: boolean;
+  usageBytes: number;
+  quotaBytes: number;
+  usagePercent: number;
+  localStorageBytes: number;
+  counts: {
+    watchlist: number;
+    playlists: number;
+    playlistItems: number;
+    watchHistory: number;
+    savedHlsStreams: number;
+  };
+}
+
+export async function getBrowserStorageStats(): Promise<BrowserStorageStats> {
+  const [watchlist, playlists, watchHistory, savedHlsStreams] = await Promise.all([
+    localDb.watchlist.count(),
+    localDb.playlists.toArray(),
+    localDb.watchHistory.count(),
+    localDb.savedHlsStreams.count(),
+  ]);
+
+  const playlistItems = playlists.reduce((sum, p) => sum + p.items.length, 0);
+
+  let localStorageBytes = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith('playpool:')) continue;
+      const val = localStorage.getItem(key) ?? '';
+      localStorageBytes += (key.length + val.length) * 2;
+    }
+  } catch {
+    // ignore
+  }
+
+  let usageBytes = localStorageBytes;
+  let quotaBytes = 0;
+
+  try {
+    if (navigator.storage && typeof navigator.storage.estimate === 'function') {
+      const estimate = await navigator.storage.estimate();
+      usageBytes = estimate.usage ?? localStorageBytes;
+      quotaBytes = estimate.quota ?? 0;
+    }
+  } catch {
+    // ignore
+  }
+
+  const usagePercent =
+    quotaBytes > 0 ? Math.min(100, Number(((usageBytes / quotaBytes) * 100).toFixed(2))) : 0;
+
+  return {
+    indexedDbSupported: typeof indexedDB !== 'undefined',
+    usageBytes,
+    quotaBytes,
+    usagePercent,
+    localStorageBytes,
+    counts: {
+      watchlist,
+      playlists: playlists.length,
+      playlistItems,
+      watchHistory,
+      savedHlsStreams,
+    },
+  };
+}
