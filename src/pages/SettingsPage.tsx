@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Download,
   ExternalLink,
+  FileText,
   GlobeLock,
   HardDrive,
   Lock,
@@ -22,6 +23,7 @@ import { subscribeCompanionShield, type CompanionShieldState } from '@/lib/adShi
 import {
   getBrowserStorageStats,
   getPreferences,
+  getUserConsent,
   savePreferences,
   type BrowserStorageStats,
   type UserPreferences,
@@ -53,6 +55,11 @@ export function SettingsPage() {
     adBlockerEnabled: false,
     pipCapable: false,
   });
+  const consentRecord = getUserConsent();
+
+  const openPolicyModal = (tab: 'overview' | 'privacy' | 'terms') => {
+    window.dispatchEvent(new CustomEvent('playpool:open-consent', { detail: { tab } }));
+  };
 
   const loadStorage = async () => {
     const stats = await getBrowserStorageStats();
@@ -568,7 +575,49 @@ export function SettingsPage() {
         </div>
       </section>
 
-      {/* 4. Simplified Defense-in-Depth Architecture */}
+      {/* 4. Data Privacy Policy, Terms & Local Consent */}
+      <section className="space-y-2.5">
+        <h2 className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/45">
+          Privacy Policy, Terms &amp; Local Storage Consent
+        </h2>
+        <div className="hig-frosted flex flex-wrap items-center justify-between gap-4 rounded-[18px] p-5">
+          <div className="flex items-start gap-3.5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#30d158]/15 text-[#30d158]">
+              <FileText className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-[15px] font-semibold text-white">
+                Zero Personal Data · Local Browser Storage Only
+              </p>
+              <p className="mt-0.5 text-[12px] text-[#ebebf5]/60">
+                {consentRecord
+                  ? `Agreement v${consentRecord.version} accepted on ${new Date(
+                      consentRecord.acceptedAt
+                    ).toLocaleDateString()}. Only playlists, bookmarks, Up Next, watch history, and settings are stored locally.`
+                  : 'Review PlayPool’s Data Privacy Policy, Terms & Conditions, and local storage usage.'}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openPolicyModal('privacy')}
+              className="hig-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium text-white"
+            >
+              Privacy Policy
+            </button>
+            <button
+              type="button"
+              onClick={() => openPolicyModal('terms')}
+              className="hig-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium text-white"
+            >
+              Terms &amp; Conditions
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Simplified Defense-in-Depth Architecture */}
       <section className="space-y-2.5">
         <h2 className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/45">
           Defense-in-Depth Architecture

@@ -19,7 +19,7 @@
   function publishHello() {
     if (!isPlayPoolPage()) return;
     document.documentElement.dataset.playpoolShield = 'extension';
-    document.documentElement.dataset.playpoolShieldVersion = '2.1.0';
+    document.documentElement.dataset.playpoolShieldVersion = '2.1.1';
     document.documentElement.dataset.playpoolAdBlocker = state.adBlockerEnabled ? 'true' : 'false';
     document.documentElement.dataset.playpoolPipCapable = state.pipEnabled ? 'true' : 'false';
 
@@ -31,7 +31,7 @@
       {
         type: 'PLAYPOOL_COMPANION_HELLO',
         source: 'extension',
-        version: '2.1.0',
+        version: '2.1.1',
         adBlockerEnabled: state.adBlockerEnabled,
         pipEnabled: state.pipEnabled,
         capabilities: caps

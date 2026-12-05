@@ -163,6 +163,32 @@ function parseLocalSubtitleFile(text: string): SubtitleCue[] {
   return cues;
 }
 
+function isTimestampOrUiNoise(raw: string): boolean {
+  const clean = raw.trim();
+  if (!clean || clean.length < 2) return true;
+  if (
+    /^[−\-+]?\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?(?:\s*(?:\/|-|–|—|−|\||of|\n)\s*[−\-+]?\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?)*$/i.test(
+      clean
+    )
+  ) {
+    return true;
+  }
+  if (/^[\d\s:/.,\-–—−|+()%xX]+$/.test(clean)) return true;
+  if (
+    /^(1080p|720p|480p|360p|4k|hd|sd|auto|cc|sub|dub|live|play|pause|mute|settings|speed|quality|skip intro|skip opening|loading\.{0,3})$/i.test(
+      clean
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function sanitizeSubtitleDisplay(raw: string): string {
+  const trimmed = (raw || '').trim();
+  return isTimestampOrUiNoise(trimmed) ? '' : trimmed;
+}
+
 function lookupCueAtTime(cues: SubtitleCue[], timeSeconds: number): string {
   if (!cues.length) return '';
   const hits: string[] = [];
@@ -979,7 +1005,9 @@ export async function openPlayPoolDocumentPip(options: {
 
     renderTrackMenu(state.tracks, capturedTracks);
 
-    const sub = resolveSubtitleToShow(state, capturedTracks, crossFrameSubtitleText).trim();
+    const sub = sanitizeSubtitleDisplay(
+      resolveSubtitleToShow(state, capturedTracks, crossFrameSubtitleText)
+    );
     subTextEl.textContent = sub;
     subTextEl.classList.toggle('empty', sub.length === 0);
     ccDot.classList.toggle(

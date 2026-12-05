@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PlayPool Ad Shield & Subtitle PiP
 // @namespace    https://github.com/cmosqueda/playpool
-// @version      2.1.0
+// @version      2.1.1
 // @description  Blocks nested embed ads/redirects/pop-unders, extracts subtitles, detects intros, and powers PlayPool's interactive Subtitle Picture-in-Picture.
 // @author       PlayPool
 // @run-at       document-start
@@ -365,15 +365,35 @@
     return r.width > 0 && r.height > 0;
   }
 
+  function isNoiseSubText(txt) {
+    if (!txt) return true;
+    var c = txt.trim();
+    if (c.length < 2 || c.length > 260) return true;
+    if (/^[−\-+]?\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?(?:\s*(?:\/|-|–|—|−|\||of|\n)\s*[−\-+]?\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?)*$/i.test(c)) return true;
+    if (/^[\d\s:\/.,\-–—−|+()%xX]+$/.test(c)) return true;
+    if (/^(1080p|720p|480p|360p|4k|hd|sd|auto|cc|sub|dub|live|play|pause|mute|settings|speed|quality|skip intro)$/i.test(c)) return true;
+    return false;
+  }
+
+  function isControlEl(el) {
+    var cur = el;
+    for (var d = 0; d < 4 && cur && cur.nodeType === 1; d++) {
+      var s = (typeof cur.className === 'string' ? cur.className : '') + ' ' + (cur.id || '') + ' ' + (cur.getAttribute('role') || '');
+      if (/\b(?:time|duration|elapsed|remaining|progress|slider|seek|scrubber|control|controls|toolbar|tooltip|volume|buffering|spinner|loader|speed|quality|menu|settings)\b/i.test(s)) return true;
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+
   function readDomSubtitleText(video) {
     var sel = '.jw-text-track-cue,.jw-captions,.art-subtitle,.plyr__caption,.plyr__captions,.vjs-text-track-cue,.vjs-text-track-display,.shaka-text-container,.vds-captions,.vds-cue,media-captions,[part*="caption"],[part*="cue"],[data-part="captions"],[class*="subtitle"],[class*="caption"],[class*="cue"]';
     var nodes = queryAllDeep(sel, document);
     var best = '';
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
-      if (!isVisibleEl(el) || el.tagName === 'BUTTON' || (el.querySelector && el.querySelector('button,input,select,video'))) continue;
+      if (!isVisibleEl(el) || el.tagName === 'BUTTON' || el.tagName === 'TIME' || isControlEl(el) || (el.querySelector && el.querySelector('button,input,select,video'))) continue;
       var txt = cleanCueText(el.innerText || el.textContent || '');
-      if (txt && txt.length >= 2 && txt.length <= 260 && !/^\d{1,2}:\d{2}/.test(txt)) {
+      if (!isNoiseSubText(txt)) {
         if (!best || txt.length < best.length) best = txt;
       }
     }
@@ -384,13 +404,13 @@
         var all = document.querySelectorAll('div,span,p');
         for (var k = 0; k < all.length; k++) {
           var c = all[k];
-          if (c.childElementCount > 3 || (c.querySelector && c.querySelector('button,input,video,svg'))) continue;
+          if (c.childElementCount > 3 || isControlEl(c) || (c.querySelector && c.querySelector('button,input,video,svg'))) continue;
           var cs = window.getComputedStyle(c);
           if (!cs || cs.pointerEvents !== 'none' || cs.display === 'none' || cs.visibility === 'hidden') continue;
           var r = c.getBoundingClientRect();
-          if (r.height < 12 || r.top < vr.top + vr.height * 0.52 || r.bottom > vr.bottom + 4) continue;
+          if (r.height < 12 || r.top < vr.top + vr.height * 0.52 || r.bottom > vr.bottom - 28) continue;
           var ct = cleanCueText(c.innerText || c.textContent || '');
-          if (ct && ct.length >= 2 && ct.length <= 220 && !/^\d{1,2}:\d{2}/.test(ct)) return ct;
+          if (!isNoiseSubText(ct)) return ct;
         }
       }
     }

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   createRootRoute,
   createRoute,
@@ -5,9 +6,11 @@ import {
   Outlet,
   useRouterState,
 } from '@tanstack/react-router';
+import { FirstUseConsentModal } from '@/components/FirstUseConsentModal';
 import { Navbar } from '@/components/Navbar';
 import { PlayPoolLogo } from '@/components/PlayPoolLogo';
 import { ToastViewport } from '@/components/ToastViewport';
+import { hasAcceptedUserConsent } from '@/lib/storage';
 import { HomePage } from '@/pages/HomePage';
 import { BrowsePage } from '@/pages/BrowsePage';
 import { WatchPage } from '@/pages/WatchPage';
@@ -17,6 +20,28 @@ import { SettingsPage } from '@/pages/SettingsPage';
 
 function RootLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const [consentAccepted, setConsentAccepted] = useState<boolean>(() => hasAcceptedUserConsent());
+  const [reviewTab, setReviewTab] = useState<'overview' | 'privacy' | 'terms' | null>(null);
+
+  useEffect(() => {
+    const onOpenConsent = (e: Event) => {
+      const detail = (e as CustomEvent<{ tab?: 'overview' | 'privacy' | 'terms' }>).detail;
+      setReviewTab(detail?.tab ?? 'privacy');
+    };
+    window.addEventListener('playpool:open-consent', onOpenConsent);
+    return () => window.removeEventListener('playpool:open-consent', onOpenConsent);
+  }, []);
+
+  if (!consentAccepted) {
+    return (
+      <div className="hig-canvas min-h-screen text-[#f5f5f7]">
+        <FirstUseConsentModal
+          blocking
+          onAccepted={() => setConsentAccepted(true)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="hig-canvas min-h-screen text-[#f5f5f7]">
@@ -28,11 +53,44 @@ function RootLayout() {
         </div>
       </main>
       <footer className="mt-16 border-t border-white/[0.08] bg-[#0a0a0c]/70 py-8 text-center text-[12px] text-[#ebebf5]/40 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1320px] flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-[1320px] flex-col items-center justify-between gap-3 px-4 sm:flex-row sm:px-6 lg:px-8">
           <PlayPoolLogo size="sm" className="opacity-85" />
-          <span>Local-first storage (IndexedDB) · Flat Frosted HIG · Multi-Source &amp; HLS.js</span>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <span>Local-first storage (IndexedDB) · Zero Personal Data Collected</span>
+            <span className="text-white/20">·</span>
+            <button
+              type="button"
+              onClick={() => setReviewTab('privacy')}
+              className="text-[#ebebf5]/65 transition hover:text-white hover:underline"
+            >
+              Privacy Policy
+            </button>
+            <button
+              type="button"
+              onClick={() => setReviewTab('terms')}
+              className="text-[#ebebf5]/65 transition hover:text-white hover:underline"
+            >
+              Terms &amp; Conditions
+            </button>
+          </div>
         </div>
       </footer>
+
+      {reviewTab && (
+        <FirstUseConsentModal
+          blocking={false}
+          initialTab={reviewTab}
+          onAccepted={() => {
+            setConsentAccepted(true);
+            setReviewTab(null);
+          }}
+          onCloseReview={() => setReviewTab(null)}
+          onRevoked={() => {
+            setReviewTab(null);
+            setConsentAccepted(false);
+          }}
+        />
+      )}
     </div>
   );
 }

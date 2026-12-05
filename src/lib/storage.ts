@@ -71,7 +71,65 @@ export interface UserPreferences {
 const PREFS_STORAGE_KEY = 'playpool:preferences:v1';
 const RECENT_SEARCHES_KEY = 'playpool:recent-searches:v1';
 const BOOKMARKS_MIRROR_KEY = 'playpool:bookmarks-mirror:v1';
+const CONSENT_STORAGE_KEY = 'playpool:consent:v1';
 const DEFAULT_PLAYLIST_ID = 'playlist-to-watch';
+
+export const CONSENT_POLICY_VERSION = '1.0';
+
+export interface UserConsentRecord {
+  accepted: boolean;
+  version: string;
+  acceptedAt: number;
+}
+
+export function getUserConsent(): UserConsentRecord | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(CONSENT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<UserConsentRecord>;
+    if (
+      parsed.accepted === true &&
+      parsed.version === CONSENT_POLICY_VERSION &&
+      typeof parsed.acceptedAt === 'number'
+    ) {
+      return {
+        accepted: true,
+        version: parsed.version,
+        acceptedAt: parsed.acceptedAt,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function hasAcceptedUserConsent(): boolean {
+  return Boolean(getUserConsent()?.accepted);
+}
+
+export function acceptUserConsent(): UserConsentRecord {
+  const record: UserConsentRecord = {
+    accepted: true,
+    version: CONSENT_POLICY_VERSION,
+    acceptedAt: Date.now(),
+  };
+  try {
+    localStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(record));
+  } catch {
+    // ignore storage quota errors
+  }
+  return record;
+}
+
+export function revokeUserConsent(): void {
+  try {
+    localStorage.removeItem(CONSENT_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
   adShieldMode: 'strict',

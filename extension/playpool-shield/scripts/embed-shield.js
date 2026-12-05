@@ -553,9 +553,29 @@
     if (!txt) return true;
     var clean = txt.trim();
     if (clean.length < 2 || clean.length > 260) return true;
-    if (/^\d{1,2}:\d{2}(:\d{2})?(\s*\/\s*\d{1,2}:\d{2}(:\d{2})?)?$/.test(clean)) return true;
-    if (/^(1080p|720p|480p|360p|4k|hd|sd|auto|cc|sub|dub|play|pause|mute|unmute|fullscreen|settings|speed|quality|skip intro|skip opening|next episode)$/i.test(clean)) {
+    // Reject timestamps, durations, elapsed/total time pairs (e.g. "04:12", "04:12 / 24:05", "04:12\n24:05", "-12:05", "00:01:23 - 01:30:00")
+    if (/^[−\-+]?\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?(?:\s*(?:\/|-|–|—|−|\||of|\n)\s*[−\-+]?\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?)*$/i.test(clean)) {
       return true;
+    }
+    // Reject strings containing ONLY digits, colons, punctuation, spaces, %, or playback speed markers
+    if (/^[\d\s:\/.,\-–—−|+()%xX]+$/.test(clean)) {
+      return true;
+    }
+    if (/^(1080p|720p|480p|360p|240p|4k|uhd|fhd|hd|sd|auto|cc|sub|dub|live|play|pause|mute|unmute|fullscreen|settings|speed|quality|audio|subtitles|captions|skip intro|skip opening|skip outro|next episode|loading\.{0,3}|buffering\.{0,3})$/i.test(clean)) {
+      return true;
+    }
+    return false;
+  }
+
+  function isPlayerControlNode(el) {
+    if (!el || el.nodeType !== 1) return false;
+    var cur = el;
+    for (var depth = 0; depth < 4 && cur && cur.nodeType === 1; depth++) {
+      var cls = (typeof cur.className === 'string' ? cur.className : '') + ' ' + (cur.id || '') + ' ' + (cur.getAttribute('role') || '');
+      if (/\b(?:time|duration|elapsed|remaining|progress|slider|seek|scrubber|control|controls|toolbar|tooltip|volume|buffering|spinner|loader|speed|quality|menu|settings)\b/i.test(cls)) {
+        return true;
+      }
+      cur = cur.parentElement;
     }
     return false;
   }
@@ -587,11 +607,11 @@
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
       if (!isElementVisible(el)) continue;
-      if (el.tagName === 'BUTTON' || el.tagName === 'SELECT' || el.tagName === 'OPTION') continue;
+      if (el.tagName === 'BUTTON' || el.tagName === 'SELECT' || el.tagName === 'OPTION' || el.tagName === 'TIME') continue;
+      if (isPlayerControlNode(el)) continue;
       if (el.querySelector && el.querySelector('button, input, select, video')) continue;
       var text = cleanCueText(el.innerText || el.textContent || '');
       if (!isUiNoiseText(text)) {
-        // Prefer the most specific (shortest non-empty) cue node if nested containers matched
         if (!bestText || text.length < bestText.length) {
           bestText = text;
         }
@@ -600,17 +620,17 @@
     if (bestText) return bestText;
 
     // Spatial fallback for Tailwind/CSS-module players with obfuscated class names:
-    // Look for pointer-events:none text centered over the bottom 45% of the video
     if (video) {
       var vRect = video.getBoundingClientRect();
       if (vRect.width > 120 && vRect.height > 80) {
         var bottomTop = vRect.top + vRect.height * 0.52;
-        var bottomEnd = vRect.bottom + 4;
+        var bottomEnd = vRect.bottom - 28; // stay above the bottom seekbar/time control strip
         var centerX = vRect.left + vRect.width / 2;
         var allEls = document.querySelectorAll('div, span, p');
         for (var k = 0; k < allEls.length; k++) {
           var cand = allEls[k];
           if (cand.childElementCount > 3) continue;
+          if (isPlayerControlNode(cand)) continue;
           if (cand.querySelector && cand.querySelector('button, input, select, video, svg')) continue;
           var cs = window.getComputedStyle(cand);
           if (!cs || cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) <= 0.1) continue;
