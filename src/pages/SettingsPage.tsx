@@ -106,9 +106,9 @@ export function SettingsPage() {
                 <Lock className="h-4.5 w-4.5" />
               </span>
               <div>
-                <p className="text-[14px] font-medium text-white">Embed Sandbox Mode</p>
+                <p className="text-[14px] font-medium text-white">Embed Ad &amp; Sandbox Shield</p>
                 <p className="text-[12px] text-[#ebebf5]/50">
-                  Strict blocks pop-up windows and tab redirects inside video frames.
+                  Proxy (Beta) strips ad scripts &amp; click-trap overlays; Strict blocks pop-ups and ad cookies.
                 </p>
               </div>
             </div>
@@ -116,9 +116,26 @@ export function SettingsPage() {
               <button
                 type="button"
                 onClick={() =>
-                  updatePref({ adShieldMode: 'strict' }, 'Strict Sandbox Enabled', 'Pop-ups and tab redirects blocked.')
+                  updatePref(
+                    { adShieldMode: 'proxy' },
+                    'Proxy Shield Enabled (Beta)',
+                    'Sanitizes compatible embeds and injects runtime ad/overlay blocking.'
+                  )
                 }
-                className={`rounded-[8px] px-3.5 py-1 font-medium ${
+                className={`rounded-[8px] px-3 py-1 font-medium ${
+                  prefs.adShieldMode === 'proxy'
+                    ? 'hig-segmented-active font-semibold'
+                    : 'text-[#ebebf5]/60'
+                }`}
+              >
+                Proxy (Beta)
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updatePref({ adShieldMode: 'strict' }, 'Strict Sandbox Enabled', 'Pop-ups, cookies, and tab redirects blocked.')
+                }
+                className={`rounded-[8px] px-3 py-1 font-medium ${
                   prefs.adShieldMode === 'strict'
                     ? 'hig-segmented-active font-semibold'
                     : 'text-[#ebebf5]/60'
@@ -132,10 +149,10 @@ export function SettingsPage() {
                   updatePref(
                     { adShieldMode: 'balanced' },
                     'Balanced Mode Selected',
-                    'Sandbox relaxed for mirror compatibility.'
+                    'Sandbox relaxed for anti-sandbox mirrors; Focus Hijack Guard active.'
                   )
                 }
-                className={`rounded-[8px] px-3.5 py-1 font-medium ${
+                className={`rounded-[8px] px-3 py-1 font-medium ${
                   prefs.adShieldMode === 'balanced'
                     ? 'hig-segmented-active font-semibold'
                     : 'text-[#ebebf5]/60'
@@ -431,10 +448,10 @@ export function SettingsPage() {
             <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#30d158]/15 text-[#30d158]">
               <Lock className="h-4.5 w-4.5" />
             </span>
-            <h3 className="mt-3 text-[15px] font-semibold text-white">1. Sandbox Isolation</h3>
+            <h3 className="mt-3 text-[15px] font-semibold text-white">1. Credentialless Sandbox</h3>
             <p className="mt-1.5 text-[13px] leading-relaxed text-[#ebebf5]/60">
-              Strict mode isolates video frames so pop-up windows, downloads, and tab redirects are
-              blocked directly by your browser.
+              Strict mode isolates video frames with browser sandboxing and credentialless cookie
+              isolation so pop-ups, trackers, downloads, and tab redirects are blocked natively.
             </p>
           </div>
 
@@ -442,10 +459,10 @@ export function SettingsPage() {
             <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#0a84ff]/15 text-[#0a84ff]">
               <GlobeLock className="h-4.5 w-4.5" />
             </span>
-            <h3 className="mt-3 text-[15px] font-semibold text-white">2. Strict Domain Policy</h3>
+            <h3 className="mt-3 text-[15px] font-semibold text-white">2. Sanitized Proxy Shield</h3>
             <p className="mt-1.5 text-[13px] leading-relaxed text-[#ebebf5]/60">
-              Only approved streaming domains can load inside frames, with referrer details and
-              browser device permissions turned off.
+              Experimental Proxy Shield strips ad scripts server-side and injects a first-run
+              runtime blocker inside an opaque sandbox—with automatic fallback if blocked.
             </p>
           </div>
 
@@ -453,10 +470,10 @@ export function SettingsPage() {
             <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#bf5af2]/15 text-[#bf5af2]">
               <Radio className="h-4.5 w-4.5" />
             </span>
-            <h3 className="mt-3 text-[15px] font-semibold text-white">3. Direct Ad-Free Option</h3>
+            <h3 className="mt-3 text-[15px] font-semibold text-white">3. Direct HLS &amp; Hijack Guard</h3>
             <p className="mt-1.5 text-[13px] leading-relaxed text-[#ebebf5]/60">
-              Native HLS.js streams video directly with zero third-party frames, while embed
-              progress messages are strictly verified.
+              Native HLS.js plays streams with zero third-party frames, while Balanced mode watches
+              for background pop-under tab hijacks and verifies all player messages.
             </p>
           </div>
         </div>

@@ -24,6 +24,14 @@ export const CORE_EMBED_ORIGINS = [
 export const SANDBOX_STRICT_TOKENS =
   'allow-scripts allow-same-origin allow-forms allow-presentation';
 
+/**
+ * Opaque-origin sandbox tokens for Sanitized Proxy Shield mode.
+ * Deliberately OMITS allow-same-origin (so proxied third-party scripts CANNOT access
+ * PlayPool's IndexedDB, localStorage, cookies, or parent DOM), plus omits popups,
+ * top-navigation, modals, and downloads.
+ */
+export const SANDBOX_PROXY_TOKENS = 'allow-scripts allow-forms allow-presentation';
+
 export function getAllowedEmbedOrigins(): string[] {
   const extra = (process.env.EXTRA_FRAME_ORIGINS ?? '')
     .split(',')
@@ -96,14 +104,26 @@ export function buildCspHeader(): string {
   ].join('; ');
 }
 
+export function buildPermissionsPolicyHeader(): string {
+  return [
+    'accelerometer=()',
+    'camera=()',
+    'display-capture=()',
+    'geolocation=()',
+    'gyroscope=()',
+    'magnetometer=()',
+    'microphone=()',
+    'payment=()',
+    'usb=()',
+    'interest-cohort=()',
+  ].join(', ');
+}
+
 export function securityHeadersMiddleware(_req: Request, res: Response, next: NextFunction): void {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader(
-    'Permissions-Policy',
-    'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()'
-  );
+  res.setHeader('Permissions-Policy', buildPermissionsPolicyHeader());
   res.setHeader('Content-Security-Policy', buildCspHeader());
   next();
 }

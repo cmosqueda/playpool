@@ -7,6 +7,7 @@ import { isTmdbConfigured } from './services/tmdb.js';
 import { getCatalog, getHlsStreams, getMediaDetail } from './services/catalogRepo.js';
 import { getSearchSuggestions } from './services/search.js';
 import { checkProvidersStatus, resolveEmbedProviders } from './services/providers.js';
+import { handleEmbedProxyRequest } from './security/embedProxy.js';
 import {
   apiRateLimitMiddleware,
   getAllowedEmbedOrigins,
@@ -184,6 +185,10 @@ export function createApp() {
       console.error('[api/providers/status] Error:', err);
       res.status(500).json({ error: 'Failed to check source reachability.' });
     }
+  });
+
+  app.get('/api/embed/proxy', async (req, res) => {
+    await handleEmbedProxyRequest(req, res);
   });
 
   app.get('/api/hls/streams', async (_req, res) => {

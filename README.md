@@ -47,21 +47,22 @@ Out of the box:
 
 ## Popup & Injected Ad Security Plan
 
-PlayPool implements a **4-layer defense-in-depth** strategy to mitigate pop-ups, tab hijacks, and injected ads from third-party streaming iframes:
+PlayPool implements a **5-layer defense-in-depth** strategy to mitigate pop-ups, overlays, tab hijacks, and injected ads from third-party streaming iframes—including zero-install hardening for Chrome:
 
-1. **Strict Iframe Sandbox (Default ON):**
-   - Applies `sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"` while deliberately **omitting** `allow-popups`, `allow-popups-to-escape-sandbox`, `allow-top-navigation`, `allow-modals`, and `allow-downloads`.
-   - The browser engine itself blocks ad popups and top-level redirects at the frame boundary.
-   - Includes an instant **Strict ↔ Balanced** toggle per player in case an embed mirror uses anti-sandbox detection and refuses playback.
-2. **Hardened HTTP Headers (`vercel.json` + Express middleware):**
+1. **Sanitized Proxy Shield Mode (Experimental / Beta):**
+   - Routes allowlisted embeds through `/api/embed/proxy`, strips ad `<script>` / `<iframe>` / meta-refresh tags server-side, and injects a `document_start` runtime blocker (`window.open` fake-window stub, `fetch`/`XHR`/beacon ad-domain filter, dynamic script guard, `MutationObserver` click-trap overlay killer, and anti-adblock/anti-devtool neutralization).
+   - Runs inside an **opaque-origin sandbox** (`allow-scripts allow-forms allow-presentation`, omitting `allow-same-origin`) so third-party code can never read PlayPool's IndexedDB, localStorage, or parent DOM, and automatically falls back to Direct mode if a provider blocks proxying.
+2. **Credentialless Strict Iframe Sandbox (Default ON):**
+   - Applies `sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"` plus Chrome 110+ `credentialless` isolation while deliberately **omitting** `allow-popups`, `allow-popups-to-escape-sandbox`, `allow-top-navigation`, `allow-modals`, and `allow-downloads`.
+   - Includes instant **Proxy ↔ Strict ↔ Balanced** switching per player, plus per-source sandbox compatibility badges.
+3. **Hardened HTTP Headers (`vercel.json`, Express middleware & Vite dev server):**
    - `Content-Security-Policy` locks `frame-src` exclusively to approved embed origins (`vidlink.pro`, `vidfast.pro`, `cinesrc.st`, `www.2embed.cc`, `vidsrc.me`, `vidsrc.to`, `vidsrc.sh`), plus `object-src 'none'`, `frame-ancestors 'self'`, `base-uri 'self'`.
-   - `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, and restrictive `Permissions-Policy`.
-3. **Origin-Validated `postMessage` & Host Guards:**
-   - Watch-progress listeners drop any `postMessage` event whose `event.origin` is not in the allowlist and validate payload types before saving to IndexedDB.
-   - Installs a host-level `window.open` guard and optional `beforeunload` navigation-hijack confirmation when running in Balanced mode.
-4. **Native `hls.js` Ad-Free Path & Complementary Recommendations:**
+   - `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, and tightened `Permissions-Policy`.
+4. **Origin-Validated `postMessage`, Host Guards & Pop-under Hijack Detection:**
+   - Watch-progress listeners drop any untrusted `postMessage` sender and validate payload types before saving to IndexedDB.
+   - Installs a host-level `window.open` guard, optional `beforeunload` navigation-hijack confirmation, and a **Focus/Pop-under Hijack Detector** in Balanced mode that alerts when a click triggers a background tab switch.
+5. **Native `hls.js` Ad-Free Path:**
    - Direct `.m3u8` playback via `hls.js` eliminates third-party iframes completely.
-   - When using Balanced mode on anti-sandbox mirrors, pair with **uBlock Origin / Brave Shields** (desktop) or **AdGuard DNS / NextDNS** (mobile/TV) since browsers forbid parent pages from mutating scripts inside cross-origin iframes.
 
 ---
 

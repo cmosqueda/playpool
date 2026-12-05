@@ -181,7 +181,10 @@ export function getPreferences(): UserPreferences {
     }
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
     return {
-      adShieldMode: parsed.adShieldMode === 'balanced' ? 'balanced' : 'strict',
+      adShieldMode:
+        parsed.adShieldMode === 'proxy' || parsed.adShieldMode === 'balanced'
+          ? parsed.adShieldMode
+          : 'strict',
       preferredProvider:
         parsed.preferredProvider === 'vidfast' ||
         parsed.preferredProvider === 'cinesrc' ||
