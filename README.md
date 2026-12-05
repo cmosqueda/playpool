@@ -49,10 +49,11 @@ Out of the box:
 
 PlayPool combines **in-app browser hardening** with a **bundled Chrome MV3 Extension & Tampermonkey Userscript** so Chrome/Edge/Safari/Firefox users get Brave-level ad blocking without breaking playback on any mirror:
 
-1. **Bundled Chrome MV3 Extension (`extension/playpool-shield/`) & Tampermonkey Userscript (`public/playpool-shield.user.js`):**
-   - **Network-layer blocking (MV3 `declarativeNetRequest`):** Blocks 75+ ad, pop-under, tracker, VAST, and anti-devtool domains before requests fire.
-   - **MAIN-world `document_start` script:** Neuters `window.open` (with anti-detection fake window stub), blocks synthetic `_blank` clicks, intercepts `fetch`/`XHR`/`sendBeacon` ad & VAST requests, blocks dynamic ad `<script>`/`<iframe>` injection, neutralizes `DisableDevtool`/`blockAdBlock`, and kills invisible full-screen click-trap overlays via `MutationObserver`.
-   - **Automatic Handshake:** PlayPool detects when the extension or userscript is active, automatically relaxes restrictive iframe `sandbox` for 100% playback compatibility across all 7 sources, and displays live blocked telemetry.
+1. **Bundled Chrome MV3 Extension v2.0 (`extension/playpool-shield/`) & Tampermonkey Userscript (`public/playpool-shield.user.js`):**
+   - **Tab-level popup & redirect killer (`background.js`):** Tracks active PlayPool tabs and instantly auto-closes any third-party popup/pop-under tab spawned by *any* nested embed iframe—even brand-new rotating ad domains.
+   - **100-rule MV3 `declarativeNetRequest` static ruleset:** Blocks ad, pop-under, tracker, VAST, and anti-devtool domains before requests fire.
+   - **Universal PlayPool-scoped nested iframe shield (`embed-shield.js`):** Uses `location.ancestorOrigins` so it runs inside every nested player iframe without touching unrelated websites—patching `window.open`, `about:blank` iframe `contentWindow.open`, `<form target="_blank">`, `pointerdown`/`mousedown` redirects, `fetch`/`XHR` ad & VAST calls, and invisible click-trap overlays.
+   - **Multi-Source Subtitle Extractor & Interactive Document PiP (`PiP + CC`):** Captures `.vtt`/`.srt` files, `video.textTracks`, and live DOM captions; detects intros via player Skip buttons + AniSkip API + episode heuristics; and streams live video into Chrome's Document PiP window with **Subtitles (track switcher + size), Skip Intro, Play/Pause, Draggable Scrubbing, -10s/+10s/+85s Jumps, and Playback Speed (0.5x–2x)**.
    - Downloadable directly in-app from the player Shield bar or Settings (`/playpool-shield-extension.zip` and `/playpool-shield.user.js`).
 2. **Strict Iframe Sandbox & Optional Credentialless Isolation (In-App Hardening):**
    - Applies `sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"` while deliberately **omitting** `allow-popups`, `allow-popups-to-escape-sandbox`, `allow-top-navigation`, `allow-modals`, and `allow-downloads`.

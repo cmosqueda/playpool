@@ -32,6 +32,62 @@ export interface CompanionShieldState {
   active: boolean;
   source: 'extension' | 'userscript' | null;
   version: string | null;
+  pipCapable: boolean;
+}
+
+export interface ExtractedSubtitleTrack {
+  id: string;
+  label: string;
+  cueCount: number;
+}
+
+export interface EmbedMediaState {
+  currentTime: number;
+  duration: number;
+  paused: boolean;
+  playbackRate: number;
+  subtitleText: string;
+  tracks: ExtractedSubtitleTrack[];
+  activeTrackId: string;
+  domSkipIntro: { active: boolean; label: string } | null;
+}
+
+export function parseEmbedMediaState(event: MessageEvent): EmbedMediaState | null {
+  if (!event.data || typeof event.data !== 'object') return null;
+  const r = event.data as Record<string, unknown>;
+  if (r.type !== 'PLAYPOOL_MEDIA_STATE') return null;
+
+  const rawTracks = Array.isArray(r.tracks) ? r.tracks : [];
+  const tracks: ExtractedSubtitleTrack[] = rawTracks
+    .filter((t): t is Record<string, unknown> => Boolean(t && typeof t === 'object'))
+    .map((t, idx) => ({
+      id: typeof t.id === 'string' ? t.id : `sub-${idx + 1}`,
+      label: typeof t.label === 'string' ? t.label : `Subtitle #${idx + 1}`,
+      cueCount: typeof t.cueCount === 'number' ? t.cueCount : 0,
+    }));
+
+  const domSkip =
+    r.domSkipIntro && typeof r.domSkipIntro === 'object'
+      ? {
+          active: Boolean((r.domSkipIntro as Record<string, unknown>).active),
+          label:
+            typeof (r.domSkipIntro as Record<string, unknown>).label === 'string'
+              ? String((r.domSkipIntro as Record<string, unknown>).label)
+              : 'Skip Intro',
+        }
+      : null;
+
+  return {
+    currentTime: typeof r.currentTime === 'number' && Number.isFinite(r.currentTime) ? r.currentTime : 0,
+    duration: typeof r.duration === 'number' && Number.isFinite(r.duration) ? r.duration : 0,
+    paused: Boolean(r.paused),
+    playbackRate:
+      typeof r.playbackRate === 'number' && Number.isFinite(r.playbackRate) ? r.playbackRate : 1,
+    subtitleText: typeof r.subtitleText === 'string' ? r.subtitleText.slice(0, 320) : '',
+    tracks,
+    activeTrackId: typeof r.activeTrackId === 'string' ? r.activeTrackId : 'auto',
+    domSkipIntro: domSkip,
+  };
 }
 
 /**
@@ -119,7 +175,7 @@ export function parseCompanionTelemetry(event: MessageEvent): ShieldTelemetryCou
  */
 export function subscribeCompanionShield(cb: (state: CompanionShieldState) => void): () => void {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
-    cb({ active: false, source: null, version: null });
+    cb({ active: false, source: null, version: null, pipCapable: false });
     return () => {};
   }
 
@@ -129,10 +185,11 @@ export function subscribeCompanionShield(cb: (state: CompanionShieldState) => vo
       return {
         active: true,
         source: src,
-        version: document.documentElement.dataset.playpoolShieldVersion || '1.0.0',
+        version: document.documentElement.dataset.playpoolShieldVersion || '2.0.0',
+        pipCapable: document.documentElement.dataset.playpoolPipCapable === 'true',
       };
     }
-    return { active: false, source: null, version: null };
+    return { active: false, source: null, version: null, pipCapable: false };
   };
 
   cb(readFromDataset());
@@ -146,10 +203,14 @@ export function subscribeCompanionShield(cb: (state: CompanionShieldState) => vo
       record.type === 'PLAYPOOL_COMPANION_HELLO' &&
       (record.source === 'extension' || record.source === 'userscript')
     ) {
+      const caps = Array.isArray(record.capabilities) ? record.capabilities : [];
       cb({
         active: true,
         source: record.source,
-        version: typeof record.version === 'string' ? record.version : '1.0.0',
+        version: typeof record.version === 'string' ? record.version : '2.0.0',
+        pipCapable:
+          caps.includes('pip-bridge') ||
+          document.documentElement.dataset.playpoolPipCapable === 'true',
       });
     }
   };

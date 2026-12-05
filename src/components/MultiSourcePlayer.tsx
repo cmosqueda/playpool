@@ -7,6 +7,7 @@ import {
   Download,
   ExternalLink,
   Lock,
+  PictureInPicture2,
   Puzzle,
   Radio,
   RefreshCw,
@@ -14,6 +15,7 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
+  SkipForward,
 } from 'lucide-react';
 import type {
   AdShieldMode,
@@ -25,13 +27,23 @@ import type {
 import {
   attachPopunderDetector,
   parseCompanionTelemetry,
+  parseEmbedMediaState,
   parseValidatedProgressEvent,
   SANDBOX_STRICT_ATTR,
   subscribeBlockedPopups,
   subscribeCompanionShield,
   type CompanionShieldState,
+  type EmbedMediaState,
   type ShieldTelemetryCounts,
 } from '@/lib/adShieldClient';
+import {
+  fetchAniSkipIntervals,
+  isDocumentPipSupported,
+  openPlayPoolDocumentPip,
+  resolveActiveIntroPrompt,
+  type DocumentPipController,
+  type SkipInterval,
+} from '@/lib/documentPip';
 import { getPreferences, savePreferences, saveWatchProgress } from '@/lib/storage';
 import { toast } from '@/lib/toast';
 import { HlsPlayer } from './HlsPlayer';
@@ -65,6 +77,9 @@ export function MultiSourcePlayer({
 }: MultiSourcePlayerProps) {
   const initialPrefs = useMemo(() => getPreferences(), []);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const activeMediaWindowRef = useRef<Window | null>(null);
+  const pipControllerRef = useRef<DocumentPipController | null>(null);
+  const lastCompanionSaveRef = useRef<number>(0);
   const pointerOverPlayerRef = useRef<boolean>(false);
 
   const [playerMode, setPlayerMode] = useState<'embed' | 'hls'>('embed');
@@ -80,8 +95,12 @@ export function MultiSourcePlayer({
     active: false,
     source: null,
     version: null,
+    pipCapable: false,
   });
   const [companionStats, setCompanionStats] = useState<ShieldTelemetryCounts>(EMPTY_TELEMETRY);
+  const [embedMediaState, setEmbedMediaState] = useState<EmbedMediaState | null>(null);
+  const [aniSkipIntervals, setAniSkipIntervals] = useState<SkipInterval[]>([]);
+  const [pipOpen, setPipOpen] = useState<boolean>(false);
   const [hijacksDetected, setHijacksDetected] = useState<number>(0);
   const [lastSyncedSeconds, setLastSyncedSeconds] = useState<number | null>(null);
   const [showShieldDetails, setShowShieldDetails] = useState<boolean>(false);
@@ -105,11 +124,42 @@ export function MultiSourcePlayer({
 
   const activeProvider = providers.find((p) => p.id === selectedProvider) ?? providers[0] ?? null;
 
-  // Reset per-frame telemetry when switching provider / reloading
+  // Reset per-frame telemetry & close any active PiP when switching provider / episode / reloading
   useEffect(() => {
     setCompanionStats(EMPTY_TELEMETRY);
     setHijacksDetected(0);
+    setEmbedMediaState(null);
+    activeMediaWindowRef.current = null;
+    if (pipControllerRef.current?.isOpen()) {
+      pipControllerRef.current.close();
+      pipControllerRef.current = null;
+      setPipOpen(false);
+    }
   }, [selectedProvider, iframeKey, media.id, season, episode, audio]);
+
+  // Fetch AniSkip OP/ED timestamps for anime episodes (zero API key required)
+  useEffect(() => {
+    let active = true;
+    if (media.mediaType !== 'anime' || !media.malId) {
+      setAniSkipIntervals([]);
+      return;
+    }
+    void fetchAniSkipIntervals(media.malId, episode).then((intervals) => {
+      if (active) setAniSkipIntervals(intervals);
+    });
+    return () => {
+      active = false;
+    };
+  }, [media.mediaType, media.malId, episode]);
+
+  // Close PiP on component unmount
+  useEffect(() => {
+    return () => {
+      if (pipControllerRef.current?.isOpen()) {
+        pipControllerRef.current.close();
+      }
+    };
+  }, []);
 
   // Opt-in Chrome credentialless isolation (OFF by default for maximum stream compatibility)
   const setIframeElement = useCallback(
@@ -155,12 +205,24 @@ export function MultiSourcePlayer({
     });
   }, [playerMode, applySandbox, companion.active]);
 
-  // Unified postMessage listener: companion blocked telemetry + origin-validated watch progress
+  // Unified postMessage listener: companion telemetry, live media/subtitle state, WebRTC PiP signals, & progress
   useEffect(() => {
     if (playerMode !== 'embed') return;
     const allowedOrigins = resolved?.securityPolicy.allowedEmbedOrigins;
 
     const handleMessage = (event: MessageEvent) => {
+      if (event.data && typeof event.data === 'object') {
+        const record = event.data as Record<string, unknown>;
+        if (
+          record.type === 'PLAYPOOL_PIP_OFFER' ||
+          record.type === 'PLAYPOOL_PIP_ICE_FROM_EMBED' ||
+          record.type === 'PLAYPOOL_PIP_STREAM_UNAVAILABLE'
+        ) {
+          pipControllerRef.current?.handleEmbedSignal(record);
+          return;
+        }
+      }
+
       const telemetry = parseCompanionTelemetry(event);
       if (telemetry) {
         setCompanionStats((prev) => ({
@@ -169,6 +231,37 @@ export function MultiSourcePlayer({
           popups: prev.popups + telemetry.popups,
           overlays: prev.overlays + telemetry.overlays,
         }));
+        return;
+      }
+
+      const mediaState = parseEmbedMediaState(event);
+      if (mediaState) {
+        if (event.source && typeof (event.source as Window).postMessage === 'function') {
+          activeMediaWindowRef.current = event.source as Window;
+        }
+        setEmbedMediaState(mediaState);
+        const intro = resolveActiveIntroPrompt(mediaState, aniSkipIntervals, media.mediaType);
+        pipControllerRef.current?.updateState(mediaState, intro);
+
+        // Also persist watch progress smoothly every 5s from any companion-bridged embed
+        const now = Date.now();
+        if (mediaState.currentTime > 5 && now - lastCompanionSaveRef.current > 5000) {
+          lastCompanionSaveRef.current = now;
+          setLastSyncedSeconds(Math.floor(mediaState.currentTime));
+          void saveWatchProgress({
+            id: media.id,
+            mediaType: media.mediaType,
+            externalId: media.externalId,
+            title: media.title,
+            posterUrl: media.posterUrl,
+            season,
+            episode,
+            audio,
+            progressSeconds: Math.floor(mediaState.currentTime),
+            durationSeconds: Math.floor(mediaState.duration),
+            provider: selectedProvider,
+          });
+        }
         return;
       }
 
@@ -192,7 +285,7 @@ export function MultiSourcePlayer({
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [playerMode, resolved, media, season, episode, audio, selectedProvider]);
+  }, [playerMode, resolved, media, season, episode, audio, selectedProvider, aniSkipIntervals]);
 
   useEffect(() => {
     void saveWatchProgress({
@@ -258,6 +351,89 @@ export function MultiSourcePlayer({
         ? 'Embeds run credentialless. Turn off if a player refuses to load.'
         : 'Standard embed storage restored for full compatibility.'
     );
+  };
+
+  const sendToActiveEmbed = useCallback((payload: Record<string, unknown>) => {
+    const targetWin = activeMediaWindowRef.current ?? iframeRef.current?.contentWindow;
+    if (!targetWin) return;
+    try {
+      targetWin.postMessage(payload, '*');
+    } catch {
+      // ignore cross-origin post failure
+    }
+  }, []);
+
+  const activeIntro = useMemo(
+    () => resolveActiveIntroPrompt(embedMediaState, aniSkipIntervals, media.mediaType),
+    [embedMediaState, aniSkipIntervals, media.mediaType]
+  );
+
+  const handleSkipIntro = () => {
+    sendToActiveEmbed({
+      type: 'PLAYPOOL_PLAYER_CMD',
+      action: 'skipIntro',
+      targetTime: activeIntro?.targetTime,
+    });
+    toast.info(activeIntro?.label ?? 'Skipped Intro');
+  };
+
+  const handleToggleDocumentPip = async () => {
+    if (pipControllerRef.current?.isOpen()) {
+      pipControllerRef.current.close();
+      pipControllerRef.current = null;
+      setPipOpen(false);
+      return;
+    }
+
+    if (!companion.active || !companion.pipCapable) {
+      setShowCompanionSetup(true);
+      toast.info(
+        'Install PlayPool Chrome Shield v2',
+        'Required to extract subtitles, detect intros, and power interactive Subtitle PiP.'
+      );
+      return;
+    }
+
+    if (!isDocumentPipSupported()) {
+      toast.warning(
+        'Chrome 116+ Required',
+        'Document Picture-in-Picture with subtitles and controls requires Chrome or Edge 116+.'
+      );
+      return;
+    }
+
+    if (!embedMediaState) {
+      toast.info(
+        'Press Play First',
+        'Start video playback for a moment so PlayPool can attach to the stream and subtitles.'
+      );
+      return;
+    }
+
+    try {
+      const controller = await openPlayPoolDocumentPip({
+        title:
+          media.mediaType === 'tv'
+            ? `${media.title} · S${season}E${episode}`
+            : media.mediaType === 'anime'
+              ? `${media.title} · Ep ${episode}`
+              : media.title,
+        initialState: embedMediaState,
+        initialIntro: activeIntro,
+        sendToEmbed: sendToActiveEmbed,
+        onClose: () => {
+          pipControllerRef.current = null;
+          setPipOpen(false);
+        },
+      });
+      pipControllerRef.current = controller;
+      setPipOpen(true);
+    } catch (err) {
+      toast.error(
+        'Could not open Subtitle PiP',
+        err instanceof Error ? err.message : 'Please try clicking PiP + CC again.'
+      );
+    }
   };
 
   const sandboxTokens =
@@ -450,13 +626,42 @@ export function MultiSourcePlayer({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {lastSyncedSeconds !== null && (
                   <span className="inline-flex items-center gap-1 text-[12px] text-[#30d158]">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Saved {Math.floor(lastSyncedSeconds / 60)}m {lastSyncedSeconds % 60}s
                   </span>
                 )}
+                {activeIntro && companion.active && (
+                  <button
+                    type="button"
+                    onClick={handleSkipIntro}
+                    className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold text-black transition hover:bg-white/90"
+                  >
+                    <SkipForward className="h-3.5 w-3.5" />
+                    {activeIntro.label}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleToggleDocumentPip()}
+                  title={
+                    companion.active && companion.pipCapable
+                      ? 'Open floating Picture-in-Picture with Subtitles, Skip Intro, Scrubbing & Speed'
+                      : 'Install PlayPool Chrome Shield v2 for Subtitle Picture-in-Picture'
+                  }
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold transition ${
+                    pipOpen
+                      ? 'bg-[#0a84ff] text-white'
+                      : companion.active && embedMediaState
+                        ? 'bg-white/[0.14] text-white hover:bg-white/[0.22]'
+                        : 'hig-pill text-[#ebebf5]/80 hover:text-white'
+                  }`}
+                >
+                  <PictureInPicture2 className="h-3.5 w-3.5" />
+                  {pipOpen ? 'Close PiP' : 'PiP + CC'}
+                </button>
                 <button
                   type="button"
                   onClick={() => setIframeKey((k) => k + 1)}
@@ -529,8 +734,8 @@ export function MultiSourcePlayer({
                     >
                       {companion.active
                         ? companion.source === 'extension'
-                          ? `Chrome Extension Active`
-                          : `Userscript Shield Active`
+                          ? `Chrome Extension v${companion.version ?? '2.0'}`
+                          : `Userscript Shield v${companion.version ?? '2.0'}`
                         : shieldMode === 'strict'
                           ? 'Strict Sandbox'
                           : 'Balanced'}
@@ -644,14 +849,16 @@ export function MultiSourcePlayer({
               <div className="mt-3.5 grid gap-3 border-t border-white/[0.08] pt-3.5 text-[12px] md:grid-cols-2">
                 <div className="rounded-[12px] bg-white/[0.045] p-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-semibold text-white">1. Chrome MV3 Extension (Recommended)</p>
+                    <p className="font-semibold text-white">1. Chrome MV3 Extension v2 (Recommended)</p>
                     <span className="rounded-full bg-[#30d158]/15 px-2 py-0.5 text-[10px] font-semibold text-[#30d158]">
-                      100% Blocking
+                      Tab Killer + Subtitle PiP
                     </span>
                   </div>
                   <p className="mt-1 text-[#ebebf5]/60">
-                    Blocks 75+ ad networks at Chrome&apos;s network layer before they load, plus
-                    pop-ups, VAST pre-rolls, and click-trap overlays—without breaking any video.
+                    Auto-closes spawned ad/redirect tabs from any nested iframe, blocks 100+ ad
+                    networks, extracts subtitles, and powers PlayPool&apos;s interactive{' '}
+                    <strong className="text-white">PiP + CC</strong> (Skip Intro, Scrubbing,
+                    -10s/+10s/+85s &amp; Speed).
                   </p>
                   <ol className="mt-2 list-inside list-decimal space-y-0.5 text-[11px] text-[#ebebf5]/55">
                     <li>Download and unzip the extension folder below.</li>

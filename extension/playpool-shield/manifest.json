@@ -1,36 +1,17 @@
 {
   "manifest_version": 3,
-  "name": "PlayPool Ad & Popup Shield",
-  "version": "1.0.0",
-  "description": "Blocks ads, popups, pop-unders, VAST pre-rolls, and invisible click-trap overlays inside PlayPool video embeds.",
+  "name": "PlayPool Ad Shield & Subtitle PiP",
+  "version": "2.0.0",
+  "description": "Ironclad tab-level popup & redirect blocker, nested-frame ad shield, subtitle extractor, and interactive Subtitle Picture-in-Picture for PlayPool.",
   "permissions": [
     "declarativeNetRequest",
     "declarativeNetRequestFeedback",
-    "storage"
+    "storage",
+    "tabs",
+    "webNavigation"
   ],
   "host_permissions": [
-    "*://vidlink.pro/*",
-    "*://*.vidlink.pro/*",
-    "*://vidfast.pro/*",
-    "*://*.vidfast.pro/*",
-    "*://cinesrc.st/*",
-    "*://*.cinesrc.st/*",
-    "*://www.2embed.cc/*",
-    "*://*.2embed.cc/*",
-    "*://vidsrc.me/*",
-    "*://*.vidsrc.me/*",
-    "*://vidsrc.to/*",
-    "*://*.vidsrc.to/*",
-    "*://vidsrc.sh/*",
-    "*://*.vidsrc.sh/*",
-    "*://*.vidsrc.xyz/*",
-    "*://*.vidsrc.net/*",
-    "*://*.vidsrc.in/*",
-    "*://*.vidsrc.pm/*",
-    "*://*.cloudnestra.com/*",
-    "*://*.2embed.skin/*",
-    "*://*.megacloud.tv/*",
-    "*://*.rabbitstream.net/*"
+    "<all_urls>"
   ],
   "declarative_net_request": {
     "rule_resources": [
@@ -45,7 +26,7 @@
     "service_worker": "scripts/background.js"
   },
   "action": {
-    "default_title": "PlayPool Shield",
+    "default_title": "PlayPool Shield v2",
     "default_popup": "popup.html",
     "default_icon": {
       "32": "icons/icon-32.png",
@@ -58,30 +39,7 @@
   },
   "content_scripts": [
     {
-      "matches": [
-        "*://vidlink.pro/*",
-        "*://*.vidlink.pro/*",
-        "*://vidfast.pro/*",
-        "*://*.vidfast.pro/*",
-        "*://cinesrc.st/*",
-        "*://*.cinesrc.st/*",
-        "*://www.2embed.cc/*",
-        "*://*.2embed.cc/*",
-        "*://vidsrc.me/*",
-        "*://*.vidsrc.me/*",
-        "*://vidsrc.to/*",
-        "*://*.vidsrc.to/*",
-        "*://vidsrc.sh/*",
-        "*://*.vidsrc.sh/*",
-        "*://*.vidsrc.xyz/*",
-        "*://*.vidsrc.net/*",
-        "*://*.vidsrc.in/*",
-        "*://*.vidsrc.pm/*",
-        "*://*.cloudnestra.com/*",
-        "*://*.2embed.skin/*",
-        "*://*.megacloud.tv/*",
-        "*://*.rabbitstream.net/*"
-      ],
+      "matches": ["<all_urls>"],
       "js": ["scripts/embed-shield.js"],
       "css": ["styles/cosmetic.css"],
       "run_at": "document_start",

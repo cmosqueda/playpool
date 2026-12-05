@@ -2,11 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>PlayPool Shield</title>
+    <title>PlayPool Shield v2</title>
     <style>
       * { box-sizing: border-box; margin: 0; padding: 0; }
       body {
-        width: 290px;
+        width: 300px;
         background: #0a0a0c;
         color: #f5f5f7;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -14,21 +14,25 @@
       }
       .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
       .title { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+      .ver { font-size: 11px; color: rgba(235, 235, 245, 0.45); margin-left: 4px; font-weight: 500; }
       .badge {
         font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
         background: rgba(48, 209, 88, 0.16); color: #30d158;
       }
       .badge.off { background: rgba(255, 69, 58, 0.16); color: #ff453a; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
       .card {
         background: rgba(255, 255, 255, 0.05);
         border: 1px solid rgba(255, 255, 255, 0.09);
         border-radius: 12px;
-        padding: 12px;
-        margin-bottom: 12px;
+        padding: 11px;
       }
       .label { font-size: 11px; color: rgba(235, 235, 245, 0.55); }
-      .value { font-size: 22px; font-weight: 700; margin-top: 2px; }
-      .desc { font-size: 12px; line-height: 1.45; color: rgba(235, 235, 245, 0.65); margin-top: 6px; }
+      .value { font-size: 20px; font-weight: 700; margin-top: 2px; }
+      .desc {
+        font-size: 11.5px; line-height: 1.45; color: rgba(235, 235, 245, 0.62);
+        background: rgba(255, 255, 255, 0.04); border-radius: 10px; padding: 10px; margin-bottom: 12px;
+      }
       button {
         width: 100%; border: 0; border-radius: 10px; padding: 9px 12px;
         font-size: 13px; font-weight: 600; cursor: pointer;
@@ -39,18 +43,24 @@
   </head>
   <body>
     <div class="header">
-      <span class="title">PlayPool Shield</span>
+      <span class="title">PlayPool Shield <span class="ver">v2.0</span></span>
       <span id="statusBadge" class="badge">Active</span>
     </div>
-    <div class="card">
-      <div class="label">Network Ad Requests Blocked</div>
-      <div id="blockedCount" class="value">0</div>
-      <p class="desc">
-        Blocks ad networks, pop-unders, VAST pre-rolls, and invisible click-trap overlays inside
-        PlayPool video embeds.
-      </p>
+    <div class="grid">
+      <div class="card">
+        <div class="label">Ad Requests Blocked</div>
+        <div id="blockedCount" class="value">0</div>
+      </div>
+      <div class="card">
+        <div class="label">Popup Tabs Killed</div>
+        <div id="popupCount" class="value">0</div>
+      </div>
     </div>
-    <button id="toggleBtn" type="button">Pause Network Filter</button>
+    <p class="desc">
+      Auto-closes spawned ad tabs, blocks nested iframe redirects, extracts subtitles, and powers
+      PlayPool&apos;s interactive Subtitle Picture-in-Picture.
+    </p>
+    <button id="toggleBtn" type="button">Pause Shield</button>
     <script src="popup.js"></script>
   </body>
 </html>

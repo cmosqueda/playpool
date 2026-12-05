@@ -50,6 +50,7 @@ export function SettingsPage() {
     active: false,
     source: null,
     version: null,
+    pipCapable: false,
   });
 
   const loadStorage = async () => {
@@ -332,14 +333,14 @@ export function SettingsPage() {
             <div>
               <p className="text-[15px] font-semibold text-white">
                 {companion.active
-                  ? 'Brave-Level Ad Blocking Active in This Browser'
-                  : 'Block 100% of Embed Ads in Chrome Without Breaking Playback'}
+                  ? 'Ironclad Ad Blocking & Subtitle PiP Active in This Browser'
+                  : 'Block Nested Ad Redirects + Unlock Subtitle PiP in Chrome'}
               </p>
               <p className="mt-0.5 text-[12px] leading-relaxed text-[#ebebf5]/60">
-                Browsers forbid a webpage from blocking scripts inside cross-origin video iframes.
-                Installing PlayPool&apos;s lightweight companion blocks 75+ ad networks, pop-unders,
-                VAST pre-rolls, and click-trap overlays directly inside every embed—so all 7 sources
-                stay playable in Chrome.
+                PlayPool Shield v2.0 auto-closes spawned popup/redirect tabs from any nested video
+                iframe, blocks 100+ ad networks, extracts subtitles (.vtt/.srt/DOM), detects intros,
+                and unlocks interactive Document Picture-in-Picture with Skip Intro, Scrubbing,
+                -10s/+10s/+85s jumps, and Playback Speed.
               </p>
             </div>
           </div>
@@ -347,9 +348,9 @@ export function SettingsPage() {
           <div className="grid gap-3 md:grid-cols-2">
             <div className="rounded-[14px] bg-white/[0.045] p-4">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[13px] font-semibold text-white">Chrome MV3 Extension</h3>
+                <h3 className="text-[13px] font-semibold text-white">Chrome MV3 Extension v2.0</h3>
                 <span className="rounded-full bg-[#30d158]/15 px-2 py-0.5 text-[10px] font-semibold text-[#30d158]">
-                  Recommended
+                  Tab Killer + PiP + CC
                 </span>
               </div>
               <ol className="mt-2 list-inside list-decimal space-y-1 text-[12px] text-[#ebebf5]/60">
