@@ -25,6 +25,30 @@
     --hig-orange: #ff9f0a;
     --hig-red: #ff453a;
     --hig-purple: #bf5af2;
+
+    /* Apple HIG Motion Physics Tokens (High & Balanced tiers) */
+    --hig-spring: cubic-bezier(0.22, 1.08, 0.36, 1);
+    --hig-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+    --hig-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+    --hig-t-fast: 190ms;
+    --hig-t-med: 320ms;
+    --hig-t-slow: 480ms;
+
+    /* Liquid Glass: specular sheen + edge refraction. Swapped per quality tier below. */
+    --hig-gloss:
+      linear-gradient(158deg, rgba(255, 255, 255, 0.17) 0%, rgba(255, 255, 255, 0.055) 24%, rgba(255, 255, 255, 0) 46%),
+      linear-gradient(0deg, rgba(125, 211, 252, 0.075) 0%, rgba(125, 211, 252, 0) 40%);
+    --hig-gloss-btn:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.14) 47%, rgba(255, 255, 255, 0) 52%, rgba(255, 255, 255, 0.16) 100%);
+    --hig-sheen: linear-gradient(112deg, transparent 36%, rgba(255, 255, 255, 0.34) 50%, transparent 64%);
+    --hig-rim:
+      inset 0 1px 0 rgba(255, 255, 255, 0.3),
+      inset 0 -1px 0 rgba(2, 8, 18, 0.38),
+      inset 0 0 16px rgba(125, 211, 252, 0.075);
+    --hig-rim-btn:
+      inset 0 1px 0 rgba(255, 255, 255, 0.7),
+      inset 0 -2px 4px rgba(0, 76, 130, 0.34),
+      inset 0 0 12px rgba(255, 255, 255, 0.14);
   }
 
   html,
@@ -36,6 +60,8 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeSpeed;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
   }
 
   button:focus-visible,
@@ -58,27 +84,32 @@
 
 /* Apple HIG Opal Frosted Materials — blur capped for smooth GPU frame budgets */
 .hig-frosted {
-  background: var(--hig-frosted);
+  background: var(--hig-gloss), var(--hig-frosted);
   backdrop-filter: blur(18px) saturate(150%);
   -webkit-backdrop-filter: blur(18px) saturate(150%);
   border: 1px solid var(--hig-hairline);
-  box-shadow: var(--hig-top-rim);
+  box-shadow: var(--hig-rim);
+  transition:
+    background-color var(--hig-t-fast) var(--hig-fluid),
+    border-color var(--hig-t-fast) var(--hig-fluid),
+    box-shadow var(--hig-t-med) var(--hig-fluid),
+    transform var(--hig-t-med) var(--hig-spring);
 }
 
 .hig-frosted-strong {
-  background: var(--hig-frosted-strong);
+  background: var(--hig-gloss), var(--hig-frosted-strong);
   backdrop-filter: blur(22px) saturate(160%);
   -webkit-backdrop-filter: blur(22px) saturate(160%);
   border: 1px solid var(--hig-hairline-strong);
-  box-shadow: var(--hig-top-rim);
+  box-shadow: var(--hig-rim);
 }
 
 .hig-frosted-popover {
-  background: rgba(10, 22, 38, 0.92);
+  background: var(--hig-gloss), rgba(10, 22, 38, 0.92);
   backdrop-filter: blur(26px) saturate(170%);
   -webkit-backdrop-filter: blur(26px) saturate(170%);
   border: 1px solid rgba(165, 226, 255, 0.22);
-  box-shadow: var(--hig-top-rim), 0 20px 48px rgba(2, 8, 18, 0.72);
+  box-shadow: var(--hig-rim), 0 20px 48px rgba(2, 8, 18, 0.72);
 }
 
 .hig-frosted-bar {
@@ -88,57 +119,121 @@
   border-bottom: 1px solid var(--hig-hairline);
 }
 
-.hig-pill {
-  background: rgba(125, 211, 252, 0.09);
-  border: 1px solid rgba(148, 216, 255, 0.16);
-  box-shadow: inset 0 1px 0 rgba(210, 242, 255, 0.08);
-  transition: background-color 160ms ease, border-color 160ms ease, transform 120ms ease;
+/* iOS-inspired Mobile Floating / Translucent Bottom Tab Dock */
+.hig-mobile-dock {
+  background: linear-gradient(
+    180deg,
+    rgba(8, 18, 32, 0.76) 0%,
+    rgba(6, 13, 24, 0.94) 100%
+  );
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-top: 1px solid rgba(148, 216, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(210, 242, 255, 0.12),
+    0 -12px 36px rgba(2, 8, 18, 0.65);
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
 }
 
-.hig-pill:hover {
-  background: rgba(125, 211, 252, 0.16);
-  border-color: rgba(165, 226, 255, 0.26);
+.hig-pill {
+  background: var(--hig-sheen), var(--hig-gloss), rgba(125, 211, 252, 0.09);
+  background-size: 260% 100%, 100% 100%, 100% 100%;
+  background-position: 140% 0, 0 0, 0 0;
+  background-repeat: no-repeat;
+  border: 1px solid rgba(148, 216, 255, 0.18);
+  box-shadow: var(--hig-rim);
+  transition:
+    background-position 720ms var(--hig-fluid),
+    background-color var(--hig-t-fast) var(--hig-fluid),
+    border-color var(--hig-t-fast) var(--hig-fluid),
+    color var(--hig-t-fast) var(--hig-fluid),
+    transform var(--hig-t-fast) var(--hig-spring);
+}
+
+.hig-pill:hover,
+.hig-pill:active {
+  background-position: -40% 0, 0 0, 0 0;
+  border-color: rgba(165, 226, 255, 0.3);
 }
 
 .hig-pill:active {
-  transform: scale(0.975);
+  transform: scale(0.955);
 }
 
 /* Primary Apple HIG Opal Blue CTA */
 .hig-btn-opal {
-  background: linear-gradient(180deg, #67d6ff 0%, #2ab5f4 100%);
+  background:
+    var(--hig-sheen),
+    var(--hig-gloss-btn),
+    linear-gradient(180deg, #67d6ff 0%, #2ab5f4 100%);
+  background-size: 260% 100%, 100% 100%, 100% 100%;
+  background-position: 140% 0, 0 0, 0 0;
+  background-repeat: no-repeat;
   color: #031320;
-  border: 1px solid rgba(186, 240, 255, 0.45);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 18px rgba(20, 152, 224, 0.28);
-  transition: filter 150ms ease, transform 120ms ease;
+  border: 1px solid rgba(186, 240, 255, 0.5);
+  box-shadow: var(--hig-rim-btn), 0 6px 18px rgba(20, 152, 224, 0.32);
+  transition:
+    background-position 760ms var(--hig-fluid),
+    filter var(--hig-t-fast) var(--hig-fluid),
+    box-shadow var(--hig-t-fast) var(--hig-fluid),
+    transform var(--hig-t-fast) var(--hig-spring);
+}
+
+.hig-btn-opal:hover,
+.hig-btn-opal:active {
+  background-position: -40% 0, 0 0, 0 0;
 }
 
 .hig-btn-opal:hover {
-  filter: brightness(1.06);
+  filter: brightness(1.07);
+  box-shadow: var(--hig-rim-btn), 0 8px 24px rgba(42, 181, 244, 0.4);
 }
 
 .hig-btn-opal:active {
-  transform: scale(0.975);
+  transform: scale(0.955);
+}
+
+/* Universal Apple HIG Tactile Press Recoil */
+.hig-press {
+  transition:
+    transform var(--hig-t-fast) var(--hig-spring),
+    opacity var(--hig-t-fast) var(--hig-fluid),
+    background-color var(--hig-t-fast) var(--hig-fluid),
+    border-color var(--hig-t-fast) var(--hig-fluid);
+}
+
+.hig-press:active {
+  transform: scale(0.955);
 }
 
 /* Grouped Apple HIG Segmented Control */
 .hig-segmented {
-  background: rgba(9, 21, 37, 0.72);
+  background: var(--hig-gloss), rgba(9, 21, 37, 0.72);
   border: 1px solid rgba(148, 216, 255, 0.12);
+  box-shadow: inset 0 1px 3px rgba(2, 8, 18, 0.5), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .hig-segmented-active {
-  background: rgba(56, 189, 248, 0.22);
+  background: var(--hig-gloss-btn), rgba(56, 189, 248, 0.26);
   color: #f0f9ff;
-  box-shadow: inset 0 1px 0 rgba(196, 238, 255, 0.22);
+  box-shadow: var(--hig-rim), 0 2px 8px rgba(2, 8, 18, 0.35);
+  transition:
+    background-color var(--hig-t-fast) var(--hig-fluid),
+    color var(--hig-t-fast) var(--hig-fluid),
+    box-shadow var(--hig-t-fast) var(--hig-fluid),
+    transform var(--hig-t-fast) var(--hig-spring);
 }
 
 /* Inset Apple HIG Input Field */
 .hig-input {
-  background: rgba(125, 211, 252, 0.065);
+  background: var(--hig-gloss), rgba(125, 211, 252, 0.065);
   border: 1px solid rgba(148, 216, 255, 0.14);
+  box-shadow: inset 0 1px 3px rgba(2, 8, 18, 0.42), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
   color: #f0f7ff;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition:
+    background-color var(--hig-t-fast) var(--hig-fluid),
+    border-color var(--hig-t-fast) var(--hig-fluid),
+    box-shadow var(--hig-t-fast) var(--hig-fluid);
 }
 
 .hig-input::placeholder {
@@ -146,15 +241,16 @@
 }
 
 .hig-input:focus {
-  background: rgba(125, 211, 252, 0.11);
+  background: var(--hig-gloss), rgba(125, 211, 252, 0.11);
   border-color: rgba(56, 189, 248, 0.78);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
   outline: none;
 }
 
 /* Subtle Opal Accent Link */
 .hig-link {
   color: var(--hig-opal-bright);
-  transition: color 140ms ease;
+  transition: color var(--hig-t-fast) var(--hig-fluid);
 }
 
 .hig-link:hover {
@@ -169,6 +265,24 @@
 
 .hig-card-contain {
   contain: layout style;
+}
+
+/* Apple TV+ / iOS Poster Card Depth Physics */
+.hig-card-tile {
+  transition:
+    transform var(--hig-t-med) var(--hig-spring),
+    box-shadow var(--hig-t-med) var(--hig-fluid),
+    border-color var(--hig-t-fast) var(--hig-fluid);
+  will-change: transform;
+}
+
+.group:hover .hig-card-tile {
+  transform: translate3d(0, -3px, 0) scale(1.028);
+  box-shadow: 0 18px 34px rgba(2, 10, 24, 0.56), 0 0 0 1px rgba(125, 211, 252, 0.36);
+}
+
+.group:active .hig-card-tile {
+  transform: scale(0.968);
 }
 
 /* Minimal macOS-style Opal scrollbars */
@@ -199,11 +313,57 @@
   scrollbar-width: none;
 }
 
-/* Apple HIG Fluid Motion Curves & Keyframes (compositor-only transform + opacity) */
+/* ============================================================================
+ * APPLE HIG FLUID MOTION KEYFRAMES (Compositor-Only transform + opacity)
+ * ============================================================================ */
 @keyframes higPageEnter {
   from {
     opacity: 0;
-    transform: translate3d(0, 8px, 0);
+    transform: translate3d(0, 12px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes higViewFade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes higStaggerIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes higPopoverEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes higSheetEnter {
+  from {
+    opacity: 0.4;
+    transform: translate3d(0, 100%, 0);
   }
   to {
     opacity: 1;
@@ -211,21 +371,19 @@
   }
 }
 
-@keyframes higPopoverEnter {
+@keyframes higBackdropEnter {
   from {
     opacity: 0;
-    transform: translate3d(0, -5px, 0) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes higToastEnter {
   from {
     opacity: 0;
-    transform: translate3d(0, -8px, 0) scale(0.97);
+    transform: translate3d(0, -10px, 0) scale(0.95);
   }
   to {
     opacity: 1;
@@ -233,57 +391,151 @@
   }
 }
 
+@keyframes higTabPop {
+  0% {
+    transform: scale(0.84);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes higDotPop {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .hig-page-enter {
-  animation: higPageEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: higPageEnter var(--hig-t-med) var(--hig-fluid) both;
+}
+
+.hig-view-fade {
+  animation: higViewFade var(--hig-t-med) var(--hig-fluid) both;
+}
+
+.hig-stagger-item {
+  animation: higStaggerIn var(--hig-t-med) var(--hig-spring) both;
+  animation-delay: calc(min(var(--hig-idx, 0), 10) * 32ms);
 }
 
 .hig-popover-enter {
-  animation: higPopoverEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: higPopoverEnter 220ms var(--hig-spring) both;
   transform-origin: top right;
 }
 
+.hig-sheet-enter {
+  animation: higSheetEnter 380ms var(--hig-sheet) both;
+}
+
+.hig-backdrop-enter {
+  animation: higBackdropEnter 240ms var(--hig-fluid) both;
+}
+
 .hig-toast-enter {
-  animation: higToastEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: higToastEnter 280ms var(--hig-spring) both;
+}
+
+.hig-tab-icon-active {
+  animation: higTabPop 340ms var(--hig-spring) both;
+}
+
+.hig-tab-dot {
+  animation: higDotPop 280ms var(--hig-spring) both;
 }
 
 .hig-hero-track {
-  transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--hig-t-slow) var(--hig-sheet);
+}
+
+.hig-hero-card-scale {
+  transition:
+    transform var(--hig-t-slow) var(--hig-sheet),
+    opacity var(--hig-t-med) var(--hig-fluid);
+}
+
+.hig-ambient-glow {
+  transition: opacity 550ms var(--hig-fluid);
 }
 
 /* ============================================================================
  * RENDERING QUALITY TIERS (Tied to Settings -> Rendering Quality / Performance)
  * ============================================================================ */
 
-/* BALANCED TIER (Mid-range / Mobile): Blur ONLY on sticky bar & popovers; matte opal cards */
+/* HIGH TIER: Full Apple HIG Opal Glass + Spring Overshoot + Elevated Specular Depth */
+html[data-quality="high"] .hig-frosted:hover {
+  border-color: rgba(165, 226, 255, 0.22);
+}
+
+/* BALANCED TIER (Mid-range / Mobile): Full fluid Apple HIG compositor motion + lightweight bar blur; matte cards */
+html[data-quality="balanced"] {
+  --hig-t-fast: 155ms;
+  --hig-t-med: 260ms;
+  --hig-t-slow: 390ms;
+}
+
 html[data-quality="balanced"] .hig-canvas {
   background-image: radial-gradient(ellipse 80% 38% at 50% -10%, rgba(56, 189, 248, 0.13), transparent 64%);
 }
 
 html[data-quality="balanced"] .hig-frosted {
-  background: rgba(13, 28, 48, 0.90);
+  background: var(--hig-gloss), rgba(13, 28, 48, 0.90);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
 html[data-quality="balanced"] .hig-frosted-strong {
-  background: rgba(16, 35, 58, 0.94);
+  background: var(--hig-gloss), rgba(16, 35, 58, 0.94);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
 html[data-quality="balanced"] .hig-frosted-bar {
   background: rgba(8, 18, 32, 0.90);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-
-html[data-quality="balanced"] .hig-frosted-popover {
-  background: rgba(11, 24, 41, 0.96);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
 
+html[data-quality="balanced"] .hig-mobile-dock {
+  background: rgba(7, 15, 27, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+html[data-quality="balanced"] .hig-frosted-popover {
+  background: var(--hig-gloss), rgba(11, 24, 41, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+html[data-quality="balanced"] .group:hover .hig-card-tile {
+  transform: translate3d(0, -2px, 0) scale(1.018);
+  box-shadow: 0 10px 22px rgba(2, 10, 24, 0.42);
+}
+
 /* PERFORMANCE / REDUCED TIER (Low-End Devices): Zero backdrop-filter, solid matte opal, zero motion lag */
+html[data-quality="performance"],
+html[data-motion="reduced"] {
+  --hig-gloss: linear-gradient(transparent, transparent);
+  --hig-gloss-btn: linear-gradient(transparent, transparent);
+  --hig-sheen: linear-gradient(transparent, transparent);
+  --hig-rim: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --hig-rim-btn: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+html[data-quality="performance"] .hig-ripple-host,
+html[data-motion="reduced"] .hig-ripple-host {
+  display: none !important;
+}
+
 html[data-quality="performance"] .hig-canvas,
 html[data-motion="reduced"] .hig-canvas {
   background-image: none;
@@ -298,8 +550,14 @@ html[data-motion="reduced"] *::before,
 html[data-motion="reduced"] *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
+  animation-delay: 0ms !important;
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
+}
+
+html[data-quality="performance"] .hig-ambient-glow,
+html[data-motion="reduced"] .hig-ambient-glow {
+  display: none !important;
 }
 
 html[data-quality="performance"] .hig-frosted,
@@ -319,7 +577,9 @@ html[data-motion="reduced"] .hig-frosted-strong {
 }
 
 html[data-quality="performance"] .hig-frosted-bar,
-html[data-motion="reduced"] .hig-frosted-bar {
+html[data-motion="reduced"] .hig-frosted-bar,
+html[data-quality="performance"] .hig-mobile-dock,
+html[data-motion="reduced"] .hig-mobile-dock {
   background: #081322 !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -343,4 +603,149 @@ html[data-motion="reduced"] .hig-pill {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   box-shadow: none !important;
+}
+
+/* ============================================================================
+ * LIQUID MOTION: touch ripple, ripple page reveal, mobile toast banners, dock hide
+ * ============================================================================ */
+
+/* Ripple host is a fixed, clipped overlay mirroring the pressed element, so the pressed
+   element itself never needs position/overflow changes. */
+.hig-ripple-host {
+  position: fixed;
+  z-index: 2147483000;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.hig-ripple-dot {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.4) 0%,
+    rgba(186, 230, 253, 0.24) 38%,
+    rgba(125, 211, 252, 0) 70%
+  );
+  transform: scale(0);
+  opacity: 1;
+  animation: higRipple 680ms var(--hig-fluid) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes higRipple {
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* Ripple page transition: the next page expands from where the user tapped. */
+::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  animation: higRippleReveal 560ms var(--hig-sheet) both;
+  mix-blend-mode: normal;
+}
+
+@keyframes higRippleReveal {
+  from {
+    clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
+}
+
+html.hig-vt .hig-page-enter {
+  animation: none;
+}
+
+html[data-quality="performance"]::view-transition-group(*),
+html[data-quality="performance"]::view-transition-old(*),
+html[data-quality="performance"]::view-transition-new(*),
+html[data-motion="reduced"]::view-transition-group(*),
+html[data-motion="reduced"]::view-transition-old(*),
+html[data-motion="reduced"]::view-transition-new(*),
+html[data-quality="performance"]::view-transition-new(root),
+html[data-motion="reduced"]::view-transition-new(root) {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Mobile notification banner (iOS style, slides down from the top safe area) */
+@keyframes higBannerEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -130%, 0) scale(0.94);
+  }
+  62% {
+    opacity: 1;
+    transform: translate3d(0, 5px, 0) scale(1.006);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes higBannerProgress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (max-width: 767px) {
+  .hig-banner {
+    animation: higBannerEnter 520ms var(--hig-spring) both;
+  }
+}
+
+.hig-banner {
+  touch-action: pan-x;
+}
+
+.hig-banner-progress {
+  transform-origin: left center;
+  animation: higBannerProgress var(--hig-banner-ms, 3400ms) linear forwards;
+}
+
+/* Mobile bottom dock slides away while scrolling down and returns on scroll up */
+.hig-dock-hidden {
+  transform: translate3d(0, 110%, 0);
+}
+
+.hig-mobile-dock,
+.hig-dock-vignette {
+  transition: transform 380ms var(--hig-sheet), opacity 260ms var(--hig-fluid);
+}
+
+.hig-dock-vignette.hig-dock-hidden {
+  opacity: 0;
+}
+
+/* Full-screen mobile hero (fills the viewport below the 56px header) */
+.hig-hero-full {
+  height: calc(100svh - 56px - env(safe-area-inset-top));
+  min-height: 560px;
+}
+
+/* Stop stray wide content from ever causing sideways page scroll on phones */
+html,
+body {
+  overflow-x: clip;
 }

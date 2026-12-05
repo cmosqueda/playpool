@@ -48,8 +48,8 @@ export function fetchCatalog(options: {
   sort?: string;
   page?: number;
   exclude?: string;
-}): Promise<CatalogResponse> {
-  return apiGet<CatalogResponse>('/api/catalog', options);
+}, signal?: AbortSignal): Promise<CatalogResponse> {
+  return apiGet<CatalogResponse>('/api/catalog', options, signal);
 }
 
 export function fetchMediaDetail(
@@ -86,8 +86,8 @@ export function fetchResolvedProviders(options: {
   });
 }
 
-export async function fetchHlsStreams(): Promise<HlsStreamItem[]> {
-  const res = await apiGet<{ streams: HlsStreamItem[] }>('/api/hls/streams');
+export async function fetchHlsStreams(signal?: AbortSignal): Promise<HlsStreamItem[]> {
+  const res = await apiGet<{ streams: HlsStreamItem[] }>('/api/hls/streams', undefined, signal);
   return res.streams;
 }
 

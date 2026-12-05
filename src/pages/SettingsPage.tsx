@@ -129,7 +129,7 @@ export function SettingsPage() {
               <div>
                 <p className="text-[14px] font-medium text-[#f0f7ff]">Rendering Quality</p>
                 <p className="text-[12px] text-[#c8e3fa]/58">
-                  Auto-tuned for your device. Use Balanced or Performance to eliminate blur &amp; motion lag on low-end GPUs.
+                  High &amp; Balanced both include Apple HIG fluid spring transitions. Balanced uses matte cards for 60fps on mobile; Performance disables motion &amp; blur.
                 </p>
               </div>
             </div>
@@ -149,9 +149,9 @@ export function SettingsPage() {
                       { renderQuality: tier.id },
                       `Rendering Quality: ${tier.label}`,
                       tier.id === 'high'
-                        ? 'Full Opal Blue acrylic blur and fluid Apple spring motion active.'
+                        ? 'Full Opal Blue acrylic blur and rich Apple HIG spring motion active.'
                         : tier.id === 'balanced'
-                          ? 'Matte opal cards with lightweight bar blur for smooth 60fps scrolling.'
+                          ? 'Matte opal cards with fluid 60fps Apple HIG spring transitions and lightweight bar blur.'
                           : 'Zero backdrop-blur and instant transitions enabled for maximum speed.'
                     )
                   }

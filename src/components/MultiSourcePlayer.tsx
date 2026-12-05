@@ -26,6 +26,8 @@ import type {
 } from '@shared/types';
 import {
   attachPopunderDetector,
+  companionSupportsVolumeBoost,
+  parseCapturedHlsStream,
   parseCapturedSubtitleTrack,
   parseCompanionTelemetry,
   parseCrossFrameSubtitleText,
@@ -34,6 +36,7 @@ import {
   SANDBOX_STRICT_ATTR,
   subscribeBlockedPopups,
   subscribeCompanionShield,
+  type CapturedHlsStream,
   type CapturedSubtitleTrack,
   type CompanionShieldState,
   type EmbedMediaState,
@@ -47,9 +50,17 @@ import {
   type DocumentPipController,
   type SkipInterval,
 } from '@/lib/documentPip';
-import { getPreferences, savePreferences, saveWatchProgress } from '@/lib/storage';
+import {
+  getMediaHlsStream,
+  getPreferences,
+  saveMediaHlsStream,
+  savePreferences,
+  saveWatchProgress,
+} from '@/lib/storage';
 import { toast } from '@/lib/toast';
+import { clampBoost, getSavedBoost, saveBoost, type BoostStatus } from '@/lib/volumeBoost';
 import { HlsPlayer } from './HlsPlayer';
+import { VolumeBoostControl } from './VolumeBoostControl';
 import { HigSwitch } from './HigSwitch';
 
 interface MultiSourcePlayerProps {
@@ -108,12 +119,44 @@ export function MultiSourcePlayer({
   const [aniSkipIntervals, setAniSkipIntervals] = useState<SkipInterval[]>([]);
   const [pipOpen, setPipOpen] = useState<boolean>(false);
   const [subtitleOffset, setSubtitleOffset] = useState<number>(0);
+  const [boost, setBoost] = useState<number>(getSavedBoost);
+  const [boostStatus, setBoostStatus] = useState<BoostStatus>('idle');
   const [hijacksDetected, setHijacksDetected] = useState<number>(0);
   const [lastSyncedSeconds, setLastSyncedSeconds] = useState<number | null>(null);
   const [showShieldDetails, setShowShieldDetails] = useState<boolean>(false);
   const [showCompanionSetup, setShowCompanionSetup] = useState<boolean>(false);
+  const [capturedHlsStreams, setCapturedHlsStreams] = useState<CapturedHlsStream[]>([]);
+  const [activeHlsUrl, setActiveHlsUrl] = useState<string | null>(null);
+  const [activeHlsReferer, setActiveHlsReferer] = useState<string | null>(null);
+
+  const mediaKey = useMemo(
+    () =>
+      media.mediaType === 'movie'
+        ? media.id
+        : `${media.id}:s${season}e${episode}:${audio}`,
+    [media.id, media.mediaType, season, episode, audio]
+  );
+
+  const mediaDisplayTitle = useMemo(
+    () =>
+      media.mediaType === 'tv'
+        ? `${media.title} · S${season}E${episode}`
+        : media.mediaType === 'anime'
+          ? `${media.title} · Ep ${episode}`
+          : media.title,
+    [media.title, media.mediaType, season, episode]
+  );
 
   const providers = resolved?.providers ?? [];
+
+  // Hydrate any real HLS stream bound to this specific title/episode (never Big Buck Bunny!)
+  useEffect(() => {
+    const saved = getMediaHlsStream(mediaKey);
+    const directUrl = resolved?.hlsStreamUrl || media.hlsUrl || saved?.url || null;
+    setActiveHlsUrl(directUrl);
+    setActiveHlsReferer(saved?.referer ?? null);
+    setCapturedHlsStreams([]);
+  }, [mediaKey, resolved?.hlsStreamUrl, media.hlsUrl]);
 
   useEffect(() => {
     if (providers.length === 0) return;
@@ -140,6 +183,7 @@ export function MultiSourcePlayer({
     capturedTracksRef.current = [];
     crossFrameSubRef.current = '';
     activeMediaWindowRef.current = null;
+    setBoostStatus('idle');
     if (pipControllerRef.current?.isOpen()) {
       pipControllerRef.current.close();
       pipControllerRef.current = null;
@@ -245,6 +289,18 @@ export function MultiSourcePlayer({
     const handleMessage = (event: MessageEvent) => {
       if (event.data && typeof event.data === 'object') {
         const record = event.data as Record<string, unknown>;
+        if (record.type === 'PLAYPOOL_VOLUME_BOOST_STATE') {
+          setBoostStatus(
+            record.ok === true
+              ? 'applied'
+              : record.reason === 'blocked'
+                ? 'blocked'
+                : record.reason === 'unsupported'
+                  ? 'unsupported'
+                  : 'idle'
+          );
+          return;
+        }
         if (
           record.type === 'PLAYPOOL_PIP_OFFER' ||
           record.type === 'PLAYPOOL_PIP_ICE_FROM_EMBED' ||
@@ -263,6 +319,27 @@ export function MultiSourcePlayer({
           popups: prev.popups + telemetry.popups,
           overlays: prev.overlays + telemetry.overlays,
         }));
+        return;
+      }
+
+      const capturedHls = parseCapturedHlsStream(event);
+      if (capturedHls) {
+        setCapturedHlsStreams((prev) => {
+          const exists = prev.some((s) => s.url === capturedHls.url);
+          const next = exists
+            ? prev.map((s) => (s.url === capturedHls.url ? capturedHls : s))
+            : [capturedHls, ...prev].slice(0, 8);
+          next.sort((a, b) => Number(b.isMaster) - Number(a.isMaster) || b.capturedAt - a.capturedAt);
+          return next;
+        });
+        setActiveHlsUrl((prevUrl) => {
+          if (!prevUrl || capturedHls.isMaster) {
+            saveMediaHlsStream(mediaKey, mediaDisplayTitle, capturedHls.url, capturedHls.referer);
+            setActiveHlsReferer(capturedHls.referer || capturedHls.providerOrigin || null);
+            return capturedHls.url;
+          }
+          return prevUrl;
+        });
         return;
       }
 
@@ -320,6 +397,7 @@ export function MultiSourcePlayer({
             externalId: media.externalId,
             title: media.title,
             posterUrl: media.posterUrl,
+            backdropUrl: media.backdropUrl,
             season,
             episode,
             audio,
@@ -340,6 +418,7 @@ export function MultiSourcePlayer({
         externalId: media.externalId,
         title: media.title,
         posterUrl: media.posterUrl,
+        backdropUrl: media.backdropUrl,
         season,
         episode,
         audio,
@@ -351,7 +430,18 @@ export function MultiSourcePlayer({
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [playerMode, resolved, media, season, episode, audio, selectedProvider, aniSkipIntervals]);
+  }, [
+    playerMode,
+    resolved,
+    media,
+    mediaKey,
+    mediaDisplayTitle,
+    season,
+    episode,
+    audio,
+    selectedProvider,
+    aniSkipIntervals,
+  ]);
 
   useEffect(() => {
     void saveWatchProgress({
@@ -360,6 +450,7 @@ export function MultiSourcePlayer({
       externalId: media.externalId,
       title: media.title,
       posterUrl: media.posterUrl,
+      backdropUrl: media.backdropUrl,
       season,
       episode,
       audio,
@@ -373,6 +464,7 @@ export function MultiSourcePlayer({
     media.externalId,
     media.title,
     media.posterUrl,
+    media.backdropUrl,
     season,
     episode,
     audio,
@@ -428,6 +520,34 @@ export function MultiSourcePlayer({
       // ignore cross-origin post failure
     }
   }, []);
+
+  const boostSupported = companionSupportsVolumeBoost(companion);
+  const boostUnavailableReason = !companion.active
+    ? 'Boosting a streaming source needs the PlayPool Shield extension or userscript, because the video plays inside another site’s page. HLS.js Direct mode works without it.'
+    : !boostSupported
+      ? 'Update PlayPool Shield (extension v2.4+ or userscript v2.3+) to boost embed audio.'
+      : null;
+
+  const sendBoost = useCallback(
+    (gain: number) => {
+      sendToActiveEmbed({ type: 'PLAYPOOL_PLAYER_CMD', action: 'setVolumeBoost', gain });
+    },
+    [sendToActiveEmbed]
+  );
+
+  // Players load late and swap servers/episodes, so re-announce the boost a few times after each load.
+  useEffect(() => {
+    if (!boostSupported || boost <= 1) return;
+    const timers = [1200, 4000, 9000].map((ms) => window.setTimeout(() => sendBoost(boost), ms));
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [boost, boostSupported, sendBoost, iframeKey, selectedProvider, season, episode, audio]);
+
+  const handleBoostChange = (value: number) => {
+    const next = clampBoost(value);
+    setBoost(next);
+    saveBoost(next);
+    if (boostSupported) sendBoost(next);
+  };
 
   const activeIntro = useMemo(
     () => resolveActiveIntroPrompt(embedMediaState, aniSkipIntervals, media.mediaType),
@@ -570,6 +690,9 @@ export function MultiSourcePlayer({
           >
             <Radio className="h-3.5 w-3.5" />
             HLS.js Direct
+            {activeHlsUrl && (
+              <span className="ml-0.5 inline-flex h-2 w-2 rounded-full bg-[#30d158] shadow-[0_0_8px_rgba(48,209,88,0.75)]" />
+            )}
           </button>
         </div>
 
@@ -609,10 +732,27 @@ export function MultiSourcePlayer({
       {/* Main Player Surface */}
       {playerMode === 'hls' ? (
         <HlsPlayer
-          initialUrl={resolved?.hlsStreamUrl ?? 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'}
-          title={media.title}
+          initialUrl={activeHlsUrl}
+          title={mediaDisplayTitle}
+          mediaKey={mediaKey}
           posterUrl={media.backdropUrl ?? media.posterUrl}
-          initialTimeSeconds={initialTimeSeconds}
+          refererHint={activeHlsReferer}
+          initialTimeSeconds={
+            embedMediaState?.currentTime && embedMediaState.currentTime > 3
+              ? Math.floor(embedMediaState.currentTime)
+              : initialTimeSeconds
+          }
+          capturedStreams={capturedHlsStreams}
+          companionActive={companion.active}
+          onSwitchToEmbed={() => setPlayerMode('embed')}
+          onSelectCapturedStream={(st) => {
+            setActiveHlsUrl(st.url);
+            setActiveHlsReferer(st.referer || st.providerOrigin || null);
+            saveMediaHlsStream(mediaKey, mediaDisplayTitle, st.url, st.referer);
+          }}
+          onStreamBound={(url) => {
+            setActiveHlsUrl(url);
+          }}
           onProgress={(currentTime, duration) => {
             void saveWatchProgress({
               id: media.id,
@@ -620,6 +760,7 @@ export function MultiSourcePlayer({
               externalId: media.externalId,
               title: media.title,
               posterUrl: media.posterUrl,
+              backdropUrl: media.backdropUrl,
               season,
               episode,
               audio,
@@ -630,8 +771,8 @@ export function MultiSourcePlayer({
           }}
         />
       ) : (
-        <div className="space-y-3">
-          {/* Clean Cinema Frame */}
+        <div className="hig-view-fade space-y-3">
+          {/* Clean Cinema Frame (Edge-to-edge on mobile like native Apple TV / Netflix apps) */}
           <div
             onMouseEnter={() => {
               pointerOverPlayerRef.current = true;
@@ -639,7 +780,7 @@ export function MultiSourcePlayer({
             onMouseLeave={() => {
               pointerOverPlayerRef.current = false;
             }}
-            className="relative aspect-video w-full overflow-hidden rounded-[22px] bg-[#040a12] ring-1 ring-[#94d8ff]/[0.18]"
+            className="relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden bg-[#040a12] ring-1 ring-[#94d8ff]/[0.18] sm:mx-0 sm:w-full sm:rounded-[22px]"
           >
             {activeProvider?.available && activeProvider.embedUrl ? (
               <iframe
@@ -671,10 +812,10 @@ export function MultiSourcePlayer({
 
           {/* Flat Frosted Server Switcher */}
           <div className="hig-frosted rounded-[16px] p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[12px] font-medium text-[#ebebf5]/50">Source</span>
-                <div className="hig-segmented inline-flex flex-wrap rounded-[11px] p-0.5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2 overflow-x-auto pb-0.5 hide-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0">
+                <span className="shrink-0 text-[12px] font-medium text-[#ebebf5]/50">Source</span>
+                <div className="hig-segmented inline-flex shrink-0 rounded-[11px] p-0.5 sm:flex-wrap">
                   {providers.map((provider) => {
                     const isActive = activeProvider?.id === provider.id;
                     return (
@@ -775,6 +916,22 @@ export function MultiSourcePlayer({
                     </button>
                   </div>
                 )}
+                {capturedHlsStreams.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setPlayerMode('hls')}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#30d158]/20 px-3 py-1.5 text-[12px] font-semibold text-[#5ee07d] ring-1 ring-[#30d158]/35 transition hover:bg-[#30d158]/30"
+                  >
+                    <Radio className="h-3.5 w-3.5" />
+                    Play in HLS.js
+                  </button>
+                )}
+                <VolumeBoostControl
+                  value={boost}
+                  onChange={handleBoostChange}
+                  status={boostStatus}
+                  unavailableReason={boostUnavailableReason}
+                />
                 <button
                   type="button"
                   onClick={() => void handleToggleDocumentPip()}

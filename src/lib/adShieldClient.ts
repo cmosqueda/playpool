@@ -35,6 +35,25 @@ export interface CompanionShieldState {
   version: string | null;
   adBlockerEnabled: boolean;
   pipCapable: boolean;
+  capabilities?: string[];
+}
+
+function versionAtLeast(version: string | null, min: string): boolean {
+  if (!version) return false;
+  const a = version.split('.').map((n) => parseInt(n, 10) || 0);
+  const b = min.split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const diff = (a[i] ?? 0) - (b[i] ?? 0);
+    if (diff !== 0) return diff > 0;
+  }
+  return true;
+}
+
+/** True when the installed extension/userscript can boost audio inside embeds. */
+export function companionSupportsVolumeBoost(state: CompanionShieldState): boolean {
+  if (!state.active) return false;
+  if (state.capabilities?.includes('volume-boost')) return true;
+  return versionAtLeast(state.version, state.source === 'extension' ? '2.4.0' : '2.3.0');
 }
 
 export interface SubtitleCue {
@@ -48,6 +67,35 @@ export interface CapturedSubtitleTrack {
   label: string;
   capturedAt?: number;
   cues: SubtitleCue[];
+}
+
+export interface CapturedHlsStream {
+  url: string;
+  isMaster: boolean;
+  providerOrigin: string;
+  referer: string;
+  label: string;
+  capturedAt: number;
+}
+
+export function parseCapturedHlsStream(event: MessageEvent): CapturedHlsStream | null {
+  if (!event.data || typeof event.data !== 'object') return null;
+  const r = event.data as Record<string, unknown>;
+  if (r.type !== 'PLAYPOOL_HLS_STREAM_CAPTURED' || !r.stream || typeof r.stream !== 'object') {
+    return null;
+  }
+  const s = r.stream as Record<string, unknown>;
+  if (typeof s.url !== 'string' || !/^https?:\/\//i.test(s.url.trim())) return null;
+  const url = s.url.trim();
+  if (url.includes('test-streams.mux.dev/x36xhzz')) return null;
+  return {
+    url,
+    isMaster: Boolean(s.isMaster),
+    providerOrigin: typeof s.providerOrigin === 'string' ? s.providerOrigin.slice(0, 180) : '',
+    referer: typeof s.referer === 'string' ? s.referer.slice(0, 400) : '',
+    label: typeof s.label === 'string' && s.label.trim() ? s.label.trim().slice(0, 60) : 'Direct HLS',
+    capturedAt: typeof s.capturedAt === 'number' && Number.isFinite(s.capturedAt) ? s.capturedAt : Date.now(),
+  };
 }
 
 export interface ExtractedSubtitleTrack {
@@ -276,6 +324,7 @@ export function subscribeCompanionShield(cb: (state: CompanionShieldState) => vo
         version: typeof record.version === 'string' ? record.version : '2.1.0',
         adBlockerEnabled: adOn,
         pipCapable: pipOn,
+        capabilities: caps.filter((c): c is string => typeof c === 'string'),
       });
     }
   };

@@ -20,6 +20,7 @@ export interface WatchHistoryEntry {
   externalId: string;
   title: string;
   posterUrl: string | null;
+  backdropUrl?: string | null;
   season: number;
   episode: number;
   audio: AudioTrack;
@@ -75,7 +76,79 @@ const PREFS_STORAGE_KEY = 'playpool:preferences:v1';
 const RECENT_SEARCHES_KEY = 'playpool:recent-searches:v1';
 const BOOKMARKS_MIRROR_KEY = 'playpool:bookmarks-mirror:v1';
 const CONSENT_STORAGE_KEY = 'playpool:consent:v1';
+const MEDIA_HLS_MAP_KEY = 'playpool:media-hls-map:v1';
 const DEFAULT_PLAYLIST_ID = 'playlist-to-watch';
+
+export interface BoundMediaHlsRecord {
+  mediaKey: string;
+  title: string;
+  url: string;
+  referer?: string;
+  capturedAt: number;
+}
+
+function readMediaHlsMap(): Record<string, BoundMediaHlsRecord> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(MEDIA_HLS_MAP_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, BoundMediaHlsRecord>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function getMediaHlsStream(mediaKey: string): BoundMediaHlsRecord | null {
+  const map = readMediaHlsMap();
+  const hit = map[mediaKey];
+  if (!hit || typeof hit.url !== 'string' || !hit.url) return null;
+  return hit;
+}
+
+export function saveMediaHlsStream(
+  mediaKey: string,
+  title: string,
+  url: string,
+  referer?: string
+): BoundMediaHlsRecord {
+  const map = readMediaHlsMap();
+  const record: BoundMediaHlsRecord = {
+    mediaKey,
+    title: title.trim() || 'HLS Stream',
+    url: url.trim(),
+    referer: referer?.trim() || undefined,
+    capturedAt: Date.now(),
+  };
+  map[mediaKey] = record;
+
+  // Keep most recent 80 title streams
+  const entries = Object.entries(map)
+    .sort((a, b) => (b[1]?.capturedAt ?? 0) - (a[1]?.capturedAt ?? 0))
+    .slice(0, 80);
+
+  try {
+    localStorage.setItem(MEDIA_HLS_MAP_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    // ignore quota errors
+  }
+  return record;
+}
+
+export function clearMediaHlsStream(mediaKey: string): void {
+  const map = readMediaHlsMap();
+  if (!(mediaKey in map)) return;
+  delete map[mediaKey];
+  try {
+    localStorage.setItem(MEDIA_HLS_MAP_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
+
+export function listBoundMediaHlsStreams(): BoundMediaHlsRecord[] {
+  return Object.values(readMediaHlsMap()).sort((a, b) => b.capturedAt - a.capturedAt);
+}
 
 export const CONSENT_POLICY_VERSION = '1.0';
 

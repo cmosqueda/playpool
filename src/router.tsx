@@ -7,6 +7,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import { FirstUseConsentModal } from '@/components/FirstUseConsentModal';
+import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { Navbar } from '@/components/Navbar';
 import { PlayPoolLogo } from '@/components/PlayPoolLogo';
 import { ToastViewport } from '@/components/ToastViewport';
@@ -47,12 +48,13 @@ function RootLayout() {
     <div className="hig-canvas min-h-screen text-[#f0f7ff]">
       <Navbar />
       <ToastViewport />
-      <main className="mx-auto max-w-[1320px] px-4 pt-6 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-[1320px] px-4 pb-24 pt-4 sm:px-6 md:pb-8 md:pt-6 lg:px-8">
         <div key={pathname} className="hig-page-enter">
           <Outlet />
         </div>
       </main>
-      <footer className="mt-16 border-t border-[#94d8ff]/[0.12] bg-[#07111f]/90 py-8 text-center text-[12px] text-[#bddbf5]/55">
+      <MobileBottomNav />
+      <footer className="mt-16 hidden border-t border-[#94d8ff]/[0.12] bg-[#07111f]/90 py-8 text-center text-[12px] text-[#bddbf5]/55 md:block">
         <div className="mx-auto flex max-w-[1320px] flex-col items-center justify-between gap-3 px-4 sm:flex-row sm:px-6 lg:px-8">
           <PlayPoolLogo size="sm" className="opacity-90" />
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -188,6 +190,7 @@ const routeTree = rootRoute.addChildren([
 export const router = createRouter({
   routeTree,
   defaultPreload: 'intent',
+  defaultViewTransition: true,
 });
 
 declare module '@tanstack/react-router' {

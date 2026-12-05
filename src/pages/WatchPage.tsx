@@ -202,8 +202,8 @@ export function WatchPage() {
       </div>
 
       {/* Main Cinema Grid */}
-      <div className={`grid gap-6 ${hasEpisodes ? 'lg:grid-cols-12' : ''}`}>
-        <div className={hasEpisodes ? 'lg:col-span-8 xl:col-span-9' : ''}>
+      <div className={`grid grid-cols-1 gap-6 ${hasEpisodes ? 'lg:grid-cols-12' : ''}`}>
+        <div className={hasEpisodes ? 'min-w-0 lg:col-span-8 xl:col-span-9' : 'min-w-0'}>
           <MultiSourcePlayer
             media={detail}
             resolved={resolved}
@@ -216,9 +216,11 @@ export function WatchPage() {
         </div>
 
         {hasEpisodes && (
-          <aside className="hig-frosted flex max-h-[650px] flex-col rounded-[20px] p-4 lg:col-span-4 xl:col-span-3">
+          <aside className="hig-frosted flex max-h-[420px] flex-col rounded-[20px] p-3.5 sm:max-h-[650px] sm:p-4 lg:col-span-4 xl:col-span-3">
             <div className="mb-3 flex items-center justify-between gap-2 px-1">
-              <h2 className="text-[15px] font-semibold text-white">Episodes</h2>
+              <h2 className="text-[15px] font-semibold text-white">
+                Episodes <span className="text-[12px] font-normal text-[#c8e3fa]/50">({detail.episodes.length})</span>
+              </h2>
               {detail.mediaType === 'tv' && detail.seasons.length > 1 && (
                 <select
                   value={season}
@@ -245,7 +247,7 @@ export function WatchPage() {
                     key={`${ep.seasonNumber}-${ep.episodeNumber}`}
                     type="button"
                     onClick={() => setEpisode(ep.episodeNumber)}
-                    className={`flex w-full items-center gap-3 rounded-[12px] px-2.5 py-2.5 text-left transition ${
+                    className={`hig-press flex w-full items-center gap-3 rounded-[12px] px-2.5 py-2.5 text-left transition ${
                       isActive
                         ? 'bg-[#38bdf8]/20 text-[#f0f9ff] ring-1 ring-[#7dd3fc]/25'
                         : 'text-[#c8e3fa]/75 hover:bg-[#7dd3fc]/[0.07] hover:text-[#f0f7ff]'
@@ -273,7 +275,7 @@ export function WatchPage() {
       </div>
 
       {/* Flat Frosted Metadata Sheet */}
-      <section className="hig-frosted grid gap-6 rounded-[20px] p-6 md:grid-cols-12">
+      <section className="hig-frosted grid grid-cols-1 gap-6 rounded-[20px] p-4 sm:p-6 md:grid-cols-12">
         {detail.posterUrl && (
           <div className="hidden md:col-span-3 md:block lg:col-span-2">
             <img

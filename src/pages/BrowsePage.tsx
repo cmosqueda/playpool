@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { Calendar, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react';
 import type { CatalogResponse, MediaType } from '@shared/types';
 import type { BrowseSearchParams } from '@/router';
 import { fetchCatalog } from '@/lib/api';
+import { useMediaQuery } from '@/lib/hooks';
 import { listWatchlist } from '@/lib/storage';
 import { MediaCard } from '@/components/MediaCard';
 import { SearchAutocomplete } from '@/components/SearchAutocomplete';
@@ -129,6 +131,8 @@ export function BrowsePage() {
   );
   const [watchlistIds, setWatchlistIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState<boolean>(() => !loadCachedPages(filterKey)[page]);
+  const isMobile = useMediaQuery('(max-width: 767px)');
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
 
   // Persist current browse filters & page per category so WatchPage's Back link restores Page N too
   useEffect(() => {
@@ -262,6 +266,7 @@ export function BrowsePage() {
   };
 
   const hasActiveFilters = genre !== 'all' || year !== 'all' || sort !== 'trending' || Boolean(query);
+  const sheetFilterCount = (year !== 'all' ? 1 : 0) + (sort !== 'trending' ? 1 : 0);
 
   const titleMap: Record<string, string> = {
     all: 'Browse',
@@ -272,12 +277,12 @@ export function BrowsePage() {
 
   return (
     <div className="space-y-6 pb-12">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div>
-          <h1 className="text-[32px] font-bold tracking-[-0.03em] text-[#f0f7ff]">
+          <h1 className="text-[26px] font-bold tracking-[-0.03em] text-[#f0f7ff] md:text-[32px]">
             {titleMap[normalizedCat]}
           </h1>
-          <p className="mt-0.5 text-[14px] text-[#c8e3fa]/60">
+          <p className={`mt-0.5 text-[13px] text-[#c8e3fa]/60 md:text-[14px] ${query ? '' : 'hidden md:block'}`}>
             {query
               ? `Results for “${query}”${year !== 'all' ? ` · ${YEARS.find((y) => y.id === year)?.label ?? year}` : ''}`
               : 'Browse by genre, release year, studio, or semantic search.'}
@@ -302,10 +307,34 @@ export function BrowsePage() {
         )}
       </div>
 
-      {/* Apple HIG Opal Filter Bar */}
-      <div className="hig-frosted relative z-20 space-y-3.5 rounded-[20px] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="hig-segmented inline-flex flex-wrap rounded-[12px] p-1">
+      {isMobile ? (
+        <div className="sticky top-[calc(56px+env(safe-area-inset-top))] z-30 -mx-4 border-b border-[#94d8ff]/[0.1] bg-[#060f1c]/82 px-4 pb-2 pt-2 backdrop-blur-xl">
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <SearchAutocomplete
+                category={normalizedCat}
+                initialValue={query}
+                placeholder="Search titles, studios…"
+                inputClassName="h-9"
+                onSubmitQuery={handleSubmitSearch}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setFilterSheetOpen(true)}
+              aria-label="Open filters"
+              className="hig-pill hig-press relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#f0f7ff]"
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+              {sheetFilterCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#38bdf8] px-1 text-[10px] font-bold text-[#031320]">
+                  {sheetFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          <div className="-mx-4 mt-2 flex items-center gap-1.5 overflow-x-auto px-4 hide-scrollbar">
             {(['all', 'movie', 'tv', 'anime'] as const).map((cat) => (
               <Link
                 key={cat}
@@ -317,7 +346,48 @@ export function BrowsePage() {
                   year: year !== 'all' ? year : undefined,
                   sort: sort !== 'trending' ? sort : undefined,
                 }}
-                className={`rounded-[9px] px-3.5 py-1.5 text-[13px] font-medium capitalize transition ${
+                className={`hig-press shrink-0 rounded-full px-3 py-1 text-[12px] font-medium capitalize ${
+                  normalizedCat === cat
+                    ? 'hig-btn-opal font-semibold'
+                    : 'bg-[#7dd3fc]/[0.1] text-[#cbe5fc]/80'
+                }`}
+              >
+                {cat === 'tv' ? 'Series' : cat === 'all' ? 'All' : cat}
+              </Link>
+            ))}
+            <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-white/15" />
+            {GENRES.filter((g) => g !== 'all').map((g) => (
+              <button
+                key={g}
+                type="button"
+                onClick={() => updateBrowseSearch({ genre: genre === g ? 'all' : g }, { resetPage: true })}
+                className={`hig-press shrink-0 rounded-full px-3 py-1 text-[12px] font-medium ${
+                  genre === g
+                    ? 'bg-[#38bdf8]/28 text-white ring-1 ring-[#7dd3fc]/45'
+                    : 'text-[#cbe5fc]/70 ring-1 ring-white/10'
+                }`}
+              >
+                {g}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+      <div className="hig-frosted relative z-20 space-y-3 rounded-[20px] p-3.5 sm:space-y-3.5 sm:p-4">
+        <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
+          <div className="hig-segmented grid grid-cols-4 rounded-[12px] p-1 md:inline-flex">
+            {(['all', 'movie', 'tv', 'anime'] as const).map((cat) => (
+              <Link
+                key={cat}
+                to="/browse/$category"
+                params={{ category: cat }}
+                search={{
+                  q: query || undefined,
+                  genre: genre !== 'all' ? genre : undefined,
+                  year: year !== 'all' ? year : undefined,
+                  sort: sort !== 'trending' ? sort : undefined,
+                }}
+                className={`hig-press rounded-[9px] px-2.5 py-1.5 text-center text-[12.5px] font-medium capitalize transition md:px-3.5 md:text-[13px] ${
                   normalizedCat === cat
                     ? 'hig-segmented-active font-semibold'
                     : 'text-[#c8e3fa]/65 hover:text-[#f0f7ff]'
@@ -328,8 +398,8 @@ export function BrowsePage() {
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="w-56 sm:w-64">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="w-full sm:w-56 md:w-64">
               <SearchAutocomplete
                 category={normalizedCat}
                 initialValue={query}
@@ -339,34 +409,36 @@ export function BrowsePage() {
               />
             </div>
 
-            <div className="relative flex items-center">
-              <Calendar className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#7dd3fc]/70" />
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+              <div className="relative flex items-center">
+                <Calendar className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#7dd3fc]/70" />
+                <select
+                  value={year}
+                  onChange={(e) => updateBrowseSearch({ year: e.target.value }, { resetPage: true })}
+                  aria-label="Filter by release year"
+                  className="hig-input h-9 w-full rounded-full pl-8 pr-3 text-[12.5px] sm:w-auto sm:pr-3.5 sm:text-[13px]"
+                >
+                  {YEARS.map((y) => (
+                    <option key={y.id} value={y.id} className="bg-[#0c1b30]">
+                      {y.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <select
-                value={year}
-                onChange={(e) => updateBrowseSearch({ year: e.target.value }, { resetPage: true })}
-                aria-label="Filter by release year"
-                className="hig-input h-9 rounded-full pl-8 pr-3.5 text-[13px]"
+                value={sort}
+                onChange={(e) => updateBrowseSearch({ sort: e.target.value }, { resetPage: true })}
+                aria-label="Sort titles"
+                className="hig-input h-9 w-full rounded-full px-3 text-[12.5px] sm:w-auto sm:px-3.5 sm:text-[13px]"
               >
-                {YEARS.map((y) => (
-                  <option key={y.id} value={y.id} className="bg-[#0c1b30]">
-                    {y.label}
+                {SORTS.map((s) => (
+                  <option key={s.id} value={s.id} className="bg-[#0c1b30]">
+                    {s.label}
                   </option>
                 ))}
               </select>
             </div>
-
-            <select
-              value={sort}
-              onChange={(e) => updateBrowseSearch({ sort: e.target.value }, { resetPage: true })}
-              aria-label="Sort titles"
-              className="hig-input h-9 rounded-full px-3.5 text-[13px]"
-            >
-              {SORTS.map((s) => (
-                <option key={s.id} value={s.id} className="bg-[#0c1b30]">
-                  {s.label}
-                </option>
-              ))}
-            </select>
           </div>
         </div>
 
@@ -377,7 +449,7 @@ export function BrowsePage() {
               key={g}
               type="button"
               onClick={() => updateBrowseSearch({ genre: g }, { resetPage: true })}
-              className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-medium transition ${
+              className={`hig-press shrink-0 rounded-full px-3 py-1 text-[12px] font-medium transition ${
                 genre === g
                   ? 'hig-btn-opal font-semibold'
                   : 'bg-[#7dd3fc]/[0.08] text-[#cbe5fc]/75 hover:bg-[#7dd3fc]/[0.15] hover:text-[#f0f7ff]'
@@ -388,6 +460,95 @@ export function BrowsePage() {
           ))}
         </div>
       </div>
+      )}
+
+      {isMobile &&
+        filterSheetOpen &&
+        createPortal(
+          <div
+            className="hig-backdrop-enter fixed inset-0 z-[100] flex items-end bg-black/60 backdrop-blur-sm"
+            onClick={() => setFilterSheetOpen(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Filters"
+              onClick={(e) => e.stopPropagation()}
+              className="hig-frosted-popover hig-sheet-enter max-h-[85dvh] w-full overflow-y-auto rounded-t-[28px] px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-3"
+            >
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/25" />
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-[17px] font-semibold text-white">Filters</h2>
+                <button
+                  type="button"
+                  onClick={() => setFilterSheetOpen(false)}
+                  aria-label="Close filters"
+                  className="hig-pill flex h-8 w-8 items-center justify-center rounded-full text-[#d4ecff]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/50">
+                Sort by
+              </p>
+              <div className="hig-segmented mb-5 grid grid-cols-4 rounded-[12px] p-1">
+                {SORTS.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => updateBrowseSearch({ sort: s.id }, { resetPage: true })}
+                    className={`hig-press rounded-[9px] px-1 py-2 text-[12px] font-medium ${
+                      sort === s.id ? 'hig-segmented-active font-semibold' : 'text-[#c8e3fa]/65'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+
+              <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/50">
+                Release year
+              </p>
+              <div className="mb-5 flex flex-wrap gap-1.5">
+                {YEARS.map((y) => (
+                  <button
+                    key={y.id}
+                    type="button"
+                    onClick={() => updateBrowseSearch({ year: y.id }, { resetPage: true })}
+                    className={`hig-press rounded-full px-3 py-1.5 text-[12.5px] font-medium ${
+                      year === y.id
+                        ? 'hig-btn-opal font-semibold'
+                        : 'bg-[#7dd3fc]/[0.1] text-[#cbe5fc]/80'
+                    }`}
+                  >
+                    {y.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateBrowseSearch({ year: 'all', sort: 'trending' }, { resetPage: true });
+                  }}
+                  className="hig-pill hig-press rounded-full py-2.5 text-[14px] font-medium text-[#d4ecff]"
+                >
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterSheetOpen(false)}
+                  className="hig-btn-opal hig-press rounded-full py-2.5 text-[14px] font-semibold"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {data?.notice && (
         <div className="hig-frosted rounded-[14px] px-4 py-2.5 text-[12px] text-[#c8e3fa]/65">
@@ -396,16 +557,22 @@ export function BrowsePage() {
       )}
 
       {loading ? (
-        <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {Array.from({ length: 10 }).map((_, i) => (
-            <div key={i} className="aspect-[2/3] animate-pulse rounded-[15px] bg-[#7dd3fc]/[0.07]" />
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-5 md:grid-cols-4 lg:grid-cols-5">
+          {Array.from({ length: 12 }).map((_, i) => (
+            <div key={i} className="aspect-[2/3] animate-pulse rounded-[14px] bg-[#7dd3fc]/[0.07]" />
           ))}
         </div>
       ) : data && data.items.length > 0 ? (
         <>
-          <div className="hig-shelf grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {data.items.map((item) => (
-              <MediaCard key={item.id} item={item} bookmarked={watchlistIds.has(item.id)} />
+          <div className="hig-shelf grid grid-cols-3 gap-x-2.5 gap-y-4 sm:gap-x-5 sm:gap-y-7 md:grid-cols-4 lg:grid-cols-5">
+            {data.items.map((item, idx) => (
+              <MediaCard
+                key={item.id}
+                item={item}
+                bookmarked={watchlistIds.has(item.id)}
+                compact
+                staggerIndex={idx}
+              />
             ))}
           </div>
 

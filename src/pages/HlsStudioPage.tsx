@@ -4,9 +4,12 @@ import { Play, Plus, Radio, Trash2 } from 'lucide-react';
 import type { HlsStreamItem } from '@shared/types';
 import { fetchHlsStreams } from '@/lib/api';
 import {
+  clearMediaHlsStream,
   deleteSavedHlsStream,
+  listBoundMediaHlsStreams,
   listSavedHlsStreams,
   saveCustomHlsStream,
+  type BoundMediaHlsRecord,
   type SavedHlsEntry,
 } from '@/lib/storage';
 import { validateClientHlsUrl } from '@/lib/adShieldClient';
@@ -18,19 +21,39 @@ export function HlsStudioPage() {
 
   const [demoStreams, setDemoStreams] = useState<HlsStreamItem[]>([]);
   const [savedStreams, setSavedStreams] = useState<SavedHlsEntry[]>([]);
-  const [activeUrl, setActiveUrl] = useState<string>(
-    search.stream || 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'
+  const [capturedStreams, setCapturedStreams] = useState<BoundMediaHlsRecord[]>(() =>
+    listBoundMediaHlsStreams()
   );
-  const [activeTitle, setActiveTitle] = useState<string>(
-    search.title || 'Big Buck Bunny (Adaptive 1080p HLS)'
-  );
+  const [activeUrl, setActiveUrl] = useState<string>(() => {
+    if (search.stream) return search.stream;
+    const recentBound = listBoundMediaHlsStreams()[0];
+    return recentBound?.url || '';
+  });
+  const [activeTitle, setActiveTitle] = useState<string>(() => {
+    if (search.title) return search.title;
+    const recentBound = listBoundMediaHlsStreams()[0];
+    return recentBound?.title || 'HLS.js Studio';
+  });
+  const [activeReferer, setActiveReferer] = useState<string | null>(() => {
+    const recentBound = listBoundMediaHlsStreams()[0];
+    return !search.stream ? (recentBound?.referer ?? null) : null;
+  });
   const [customTitle, setCustomTitle] = useState('');
   const [customUrl, setCustomUrl] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchHlsStreams().then(setDemoStreams).catch(() => {});
-    listSavedHlsStreams().then(setSavedStreams).catch(() => {});
+    listSavedHlsStreams()
+      .then((list) => {
+        setSavedStreams(list);
+        if (!search.stream && !activeUrl && list[0]) {
+          setActiveUrl(list[0].streamUrl);
+          setActiveTitle(list[0].title);
+        }
+      })
+      .catch(() => {});
+    setCapturedStreams(listBoundMediaHlsStreams());
   }, []);
 
   useEffect(() => {
@@ -77,13 +100,79 @@ export function HlsStudioPage() {
         </p>
       </div>
 
-      <HlsPlayer initialUrl={activeUrl} title={activeTitle} showUrlBar />
+      <HlsPlayer
+        initialUrl={activeUrl || null}
+        title={activeTitle}
+        refererHint={activeReferer}
+        showUrlBar
+      />
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Built-in Demo Streams */}
-        <section className="space-y-3 lg:col-span-7">
+      {capturedStreams.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-[#30d158]/80">
+            Recently Captured From Watched Titles ({capturedStreams.length})
+          </h2>
+          <div className="hig-frosted divide-y divide-white/[0.08] overflow-hidden rounded-[18px]">
+            {capturedStreams.map((entry) => {
+              const isSelected = activeUrl === entry.url;
+              return (
+                <div
+                  key={entry.mediaKey}
+                  className={`flex items-center justify-between gap-3 p-4 transition ${
+                    isSelected ? 'bg-[#38bdf8]/[0.12]' : 'hover:bg-white/[0.05]'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveUrl(entry.url);
+                      setActiveTitle(entry.title);
+                      setActiveReferer(entry.referer ?? null);
+                    }}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <p className="truncate text-[14px] font-semibold text-white">{entry.title}</p>
+                    <p className="truncate font-mono text-[11px] text-[#c8e3fa]/50">{entry.url}</p>
+                  </button>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveUrl(entry.url);
+                        setActiveTitle(entry.title);
+                        setActiveReferer(entry.referer ?? null);
+                      }}
+                      className={`flex h-9 w-9 items-center justify-center rounded-full ${
+                        isSelected ? 'bg-[#38bdf8] text-[#031320]' : 'bg-[#7dd3fc]/[0.14] text-[#f0f7ff]'
+                      }`}
+                      aria-label={`Play ${entry.title}`}
+                    >
+                      <Play className="ml-0.5 h-4 w-4 fill-current" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearMediaHlsStream(entry.mediaKey);
+                        setCapturedStreams(listBoundMediaHlsStreams());
+                      }}
+                      aria-label="Remove captured stream"
+                      className="rounded-full p-2 text-[#ebebf5]/40 transition hover:bg-white/[0.08] hover:text-[#ff453a]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Built-in Sample Test Streams */}
+        <section className="min-w-0 space-y-3 lg:col-span-7">
           <h2 className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/45">
-            Sample Adaptive Streams
+            Sample Adaptive Test Streams
           </h2>
           <div className="hig-frosted divide-y divide-white/[0.08] overflow-hidden rounded-[18px]">
             {demoStreams.map((stream) => {
@@ -121,7 +210,7 @@ export function HlsStudioPage() {
         </section>
 
         {/* Local Saved Custom Streams */}
-        <section className="space-y-3 lg:col-span-5">
+        <section className="min-w-0 space-y-3 lg:col-span-5">
           <h2 className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/45">
             Saved Locally (IndexedDB)
           </h2>

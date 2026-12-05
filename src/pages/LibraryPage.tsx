@@ -1,17 +1,32 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from '@tanstack/react-router';
-import { Download, FolderPlus, ListVideo, Play, Plus, Trash2, Upload, X } from 'lucide-react';
+import {
+  Bookmark,
+  Download,
+  Eye,
+  FolderPlus,
+  ListVideo,
+  Play,
+  Plus,
+  Radio,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import {
   clearAllLocalData,
   createPlaylist,
   deletePlaylist,
   exportLocalData,
   importLocalData,
+  listBoundMediaHlsStreams,
   listPlaylists,
   listWatchHistory,
   listWatchlist,
   removeHistoryItem,
   removeItemFromPlaylist,
+  type BoundMediaHlsRecord,
   type LocalBackupBundle,
   type PlaylistEntry,
   type WatchHistoryEntry,
@@ -19,6 +34,14 @@ import {
 } from '@/lib/storage';
 import { MediaCard } from '@/components/MediaCard';
 import { toast } from '@/lib/toast';
+
+type MobileLibraryTab = 'recent' | 'favorites' | 'playlists' | 'hls';
+
+function historySubtitle(item: WatchHistoryEntry): string {
+  if (item.mediaType === 'tv') return `S${item.season}-E${item.episode}`;
+  if (item.mediaType === 'anime') return `Ep ${item.episode} · ${item.audio.toUpperCase()}`;
+  return 'Movie';
+}
 
 export function LibraryPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -28,6 +51,13 @@ export function LibraryPage() {
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [newPlaylistDesc, setNewPlaylistDesc] = useState('');
   const [history, setHistory] = useState<WatchHistoryEntry[]>([]);
+  const [capturedHls, setCapturedHls] = useState<BoundMediaHlsRecord[]>(() =>
+    listBoundMediaHlsStreams()
+  );
+
+  // Mobile-specific Reference Screen 3 state
+  const [mobileTab, setMobileTab] = useState<MobileLibraryTab>('recent');
+  const [mobileActionSheetOpen, setMobileActionSheetOpen] = useState(false);
 
   const loadAll = async () => {
     const [wl, pls, hist] = await Promise.all([
@@ -38,6 +68,7 @@ export function LibraryPage() {
     setWatchlist(wl);
     setPlaylists(pls);
     setHistory(hist);
+    setCapturedHls(listBoundMediaHlsStreams());
     setActivePlaylistId((prev) =>
       prev && pls.some((p) => p.id === prev) ? prev : (pls[0]?.id ?? null)
     );
@@ -55,6 +86,8 @@ export function LibraryPage() {
     setActivePlaylistId(created.id);
     setNewPlaylistName('');
     setNewPlaylistDesc('');
+    setMobileActionSheetOpen(false);
+    setMobileTab('playlists');
     toast.success('Playlist Created', `“${created.name}” is ready to use.`);
   };
 
@@ -91,6 +124,7 @@ export function LibraryPage() {
       const parsed = JSON.parse(text) as LocalBackupBundle;
       const summary = await importLocalData(parsed);
       await loadAll();
+      setMobileActionSheetOpen(false);
       toast.success(
         'Backup Restored',
         `${summary.playlistsCount} playlist(s), ${summary.watchlistCount} bookmark(s), ${summary.historyCount} history item(s).`
@@ -111,166 +145,215 @@ export function LibraryPage() {
     }
     await clearAllLocalData();
     await loadAll();
+    setMobileActionSheetOpen(false);
     toast.warning('Local Data Cleared', 'All browser bookmarks, playlists, and history reset.');
   };
 
   const activePlaylist = playlists.find((p) => p.id === activePlaylistId) ?? playlists[0] ?? null;
 
+  const mobileTabs: Array<{ id: MobileLibraryTab; label: string; icon: typeof Eye }> = [
+    { id: 'recent', label: 'Recently watched', icon: Eye },
+    { id: 'favorites', label: 'Favorites', icon: Bookmark },
+    { id: 'playlists', label: 'Playlists', icon: ListVideo },
+    { id: 'hls', label: 'HLS Links', icon: Radio },
+  ];
+
   return (
-    <div className="space-y-10 pb-12">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#ebebf5]/45">
-            Saved in Your Browser
-          </p>
-          <h1 className="mt-1 text-[32px] font-bold tracking-[-0.03em] text-white">Library</h1>
-          <p className="mt-0.5 text-[14px] text-[#ebebf5]/55">
-            Organize movies, series, and anime into playlists and back them up anytime as JSON.
-          </p>
-        </div>
+    <div className="pb-6 md:pb-12">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/json"
+        onChange={(e) => void handleImport(e)}
+        className="hidden"
+      />
 
-        <div className="flex flex-wrap items-center gap-2">
+      {/* =====================================================================
+       * MOBILE-FIRST LIBRARY LAYOUT (< 768px)
+       * Directly inspired by Reference Mockup Screen 3 (Title + '+', Filter Pills, 3-Col Grid)
+       * ===================================================================== */}
+      <div className="space-y-5 md:hidden">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-[30px] font-bold tracking-[-0.03em] text-white">Library</h1>
           <button
             type="button"
-            onClick={() => void handleExport()}
-            className="hig-btn-opal inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold"
+            onClick={() => setMobileActionSheetOpen(true)}
+            aria-label="New playlist or backup options"
+            className="hig-pill hig-press flex h-10 w-10 items-center justify-center rounded-full text-white"
           >
-            <Download className="h-3.5 w-3.5" />
-            Export JSON
-          </button>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="hig-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-medium text-white"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            Import JSON
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json"
-            onChange={(e) => void handleImport(e)}
-            className="hidden"
-          />
-          <button
-            type="button"
-            onClick={() => void handleClearAll()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#ff453a]/15 px-4 py-2 text-[13px] font-medium text-[#ff453a] transition hover:bg-[#ff453a]/25"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Reset
+            <Plus className="h-5 w-5" />
           </button>
         </div>
-      </div>
 
-      {/* Custom Playlists Section */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-[22px] font-semibold tracking-[-0.02em] text-[#f0f7ff]">
-            <ListVideo className="h-5 w-5 text-[#7dd3fc]" />
-            Playlists ({playlists.length})
-          </h2>
-        </div>
-
-        <div className="grid gap-5 lg:grid-cols-12">
-          {/* Left: Playlist List + Create Form */}
-          <div className="space-y-3 lg:col-span-4">
-            <form
-              onSubmit={handleCreatePlaylist}
-              className="hig-frosted space-y-2.5 rounded-[18px] p-4"
-            >
-              <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/50">
-                <FolderPlus className="h-3.5 w-3.5" />
-                New Playlist
-              </p>
-              <input
-                type="text"
-                value={newPlaylistName}
-                onChange={(e) => setNewPlaylistName(e.target.value)}
-                placeholder="e.g. Weekend Sci-Fi"
-                className="hig-input w-full rounded-[12px] px-3 py-2 text-[13px]"
-              />
-              <input
-                type="text"
-                value={newPlaylistDesc}
-                onChange={(e) => setNewPlaylistDesc(e.target.value)}
-                placeholder="Optional note…"
-                className="hig-input w-full rounded-[12px] px-3 py-2 text-[13px]"
-              />
+        {/* High-Contrast Pill Segment Filter Strip (Screen 3!) */}
+        <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-0.5 hide-scrollbar">
+          {mobileTabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = mobileTab === tab.id;
+            return (
               <button
-                type="submit"
-                disabled={!newPlaylistName.trim()}
-                className="hig-btn-opal inline-flex w-full items-center justify-center gap-1.5 rounded-[12px] px-4 py-2 text-[13px] font-semibold disabled:opacity-35"
+                key={tab.id}
+                type="button"
+                onClick={() => setMobileTab(tab.id)}
+                className={`hig-press inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold transition ${
+                  active
+                    ? 'bg-white text-[#050b14] shadow-[0_6px_18px_rgba(255,255,255,0.16)]'
+                    : 'bg-[#0c1a2e]/85 text-[#cfe7fc]/75 ring-1 ring-[#94d8ff]/[0.14]'
+                }`}
               >
-                <Plus className="h-4 w-4" />
-                Create Playlist
+                <Icon className="h-3.5 w-3.5" />
+                {tab.label}
               </button>
-            </form>
+            );
+          })}
+        </div>
 
-            <div className="hig-frosted divide-y divide-white/[0.08] overflow-hidden rounded-[18px]">
+        {/* Mobile Active Section Content */}
+        {mobileTab === 'recent' && (
+          <section key="mobile-recent" className="hig-view-fade space-y-3.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-white">
+                Recently watched
+              </h2>
+              <span className="text-[12px] text-[#c8e3fa]/50">{history.length} titles</span>
+            </div>
+
+            {history.length === 0 ? (
+              <div className="hig-frosted rounded-[20px] p-8 text-center text-[13px] text-[#c8e3fa]/55">
+                Titles you watch appear here automatically.
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-x-2.5 gap-y-4">
+                {history.map((item, idx) => (
+                  <div key={item.id} className="relative">
+                    <MediaCard
+                      compact
+                      staggerIndex={idx}
+                      subtitleOverride={historySubtitle(item)}
+                      item={{
+                        id: item.id,
+                        externalId: item.externalId,
+                        source: 'mock',
+                        mediaType: item.mediaType,
+                        title: item.title,
+                        overview: '',
+                        posterUrl: item.posterUrl,
+                        backdropUrl: item.backdropUrl ?? null,
+                        releaseYear: null,
+                        rating: null,
+                        genres: [],
+                        popularity: 0,
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {mobileTab === 'favorites' && (
+          <section key="mobile-favorites" className="hig-view-fade space-y-3.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-white">
+                Favorites &amp; Up Next
+              </h2>
+              <span className="text-[12px] text-[#c8e3fa]/50">{watchlist.length} saved</span>
+            </div>
+
+            {watchlist.length === 0 ? (
+              <div className="hig-frosted rounded-[20px] p-8 text-center text-[13px] text-[#c8e3fa]/55">
+                Tap the bookmark icon on any movie, series, or anime to save it here.
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-x-2.5 gap-y-4">
+                {watchlist.map((item, idx) => (
+                  <MediaCard
+                    key={item.id}
+                    bookmarked
+                    compact
+                    staggerIndex={idx}
+                    item={{
+                      id: item.id,
+                      externalId: item.externalId,
+                      source: 'mock',
+                      mediaType: item.mediaType,
+                      title: item.title,
+                      overview: '',
+                      posterUrl: item.posterUrl,
+                      backdropUrl: item.backdropUrl,
+                      releaseYear: item.releaseYear,
+                      rating: item.rating,
+                      genres: item.genres,
+                      popularity: 0,
+                    }}
+                    onBookmarkToggle={(id, saved) => {
+                      if (!saved) {
+                        setWatchlist((prev) => prev.filter((x) => x.id !== id));
+                      }
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {mobileTab === 'playlists' && (
+          <section key="mobile-playlists" className="hig-view-fade space-y-4">
+            <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 hide-scrollbar">
               {playlists.map((pl) => {
                 const isSelected = activePlaylist?.id === pl.id;
                 return (
-                  <div
+                  <button
                     key={pl.id}
-                    className={`flex items-center justify-between gap-2 px-4 py-3 transition ${
-                      isSelected ? 'bg-white/[0.12]' : 'hover:bg-white/[0.05]'
+                    type="button"
+                    onClick={() => setActivePlaylistId(pl.id)}
+                    className={`hig-press shrink-0 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold transition ${
+                      isSelected
+                        ? 'bg-[#38bdf8]/22 text-[#e6f6ff] ring-1 ring-[#7dd3fc]/40'
+                        : 'bg-white/[0.06] text-[#c8e3fa]/70'
                     }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => setActivePlaylistId(pl.id)}
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <p className="truncate text-[14px] font-medium text-white">{pl.name}</p>
-                      <p className="text-[12px] text-[#ebebf5]/50">
-                        {pl.items.length} {pl.items.length === 1 ? 'title' : 'titles'}
-                      </p>
-                    </button>
-                    {playlists.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => void handleDeletePlaylist(pl)}
-                        aria-label={`Delete ${pl.name}`}
-                        className="rounded-full p-1.5 text-[#ebebf5]/40 transition hover:bg-white/[0.08] hover:text-[#ff453a]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
+                    {pl.name} <span className="opacity-60">({pl.items.length})</span>
+                  </button>
                 );
               })}
             </div>
-          </div>
 
-          {/* Right: Active Playlist Contents */}
-          <div className="hig-frosted rounded-[18px] p-5 lg:col-span-8">
-            {activePlaylist ? (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/[0.08] pb-3">
+            {activePlaylist && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-[18px] font-semibold text-white">{activePlaylist.name}</h3>
+                    <h2 className="text-[18px] font-semibold text-white">{activePlaylist.name}</h2>
                     {activePlaylist.description && (
-                      <p className="text-[13px] text-[#ebebf5]/55">{activePlaylist.description}</p>
+                      <p className="text-[12px] text-[#c8e3fa]/55">{activePlaylist.description}</p>
                     )}
                   </div>
-                  <span className="rounded-full bg-white/[0.08] px-3 py-1 text-[12px] font-medium text-[#ebebf5]/75">
-                    {activePlaylist.items.length}{' '}
-                    {activePlaylist.items.length === 1 ? 'item' : 'items'}
-                  </span>
+                  {playlists.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => void handleDeletePlaylist(activePlaylist)}
+                      aria-label={`Delete ${activePlaylist.name}`}
+                      className="hig-press rounded-full bg-[#ff453a]/15 p-2 text-[#ff453a]"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
 
                 {activePlaylist.items.length === 0 ? (
-                  <div className="py-10 text-center text-[13px] text-[#ebebf5]/50">
-                    This playlist is empty. Open any movie, series, or anime and click{' '}
+                  <div className="hig-frosted rounded-[20px] p-8 text-center text-[13px] text-[#c8e3fa]/55">
+                    This playlist is empty. Open any title and tap{' '}
                     <strong className="text-white">Playlist</strong> to add it here.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
-                    {activePlaylist.items.map((item) => (
-                      <div key={item.id} className="group relative">
+                  <div className="grid grid-cols-3 gap-x-2.5 gap-y-4">
+                    {activePlaylist.items.map((item, idx) => (
+                      <div key={item.id} className="relative">
                         <MediaCard
+                          compact
+                          staggerIndex={idx}
                           item={{
                             id: item.id,
                             externalId: item.externalId,
@@ -289,123 +372,423 @@ export function LibraryPage() {
                         <button
                           type="button"
                           onClick={() => void handleRemoveFromPlaylist(activePlaylist.id, item.id)}
-                          aria-label={`Remove ${item.title} from ${activePlaylist.name}`}
-                          className="absolute left-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-[#061222]/85 text-[#f0f7ff] opacity-0 ring-1 ring-[#94d8ff]/25 transition hover:bg-[#ff453a] group-hover:opacity-100"
+                          aria-label={`Remove ${item.title}`}
+                          className="absolute left-1.5 top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-[#061222]/85 text-white ring-1 ring-white/20"
                         >
-                          <X className="h-3.5 w-3.5" />
+                          <X className="h-3 w-3" />
                         </button>
                       </div>
                     ))}
                   </div>
                 )}
               </div>
-            ) : null}
-          </div>
-        </div>
-      </section>
-
-      {/* Bookmarked / Up Next */}
-      <section className="space-y-4">
-        <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-white">
-          Bookmarked / Up Next ({watchlist.length})
-        </h2>
-        {watchlist.length === 0 ? (
-          <div className="hig-frosted rounded-[18px] p-8 text-center text-[13px] text-[#ebebf5]/50">
-            Click the bookmark icon on any movie, series, or anime to save it here.
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {watchlist.map((item) => (
-              <MediaCard
-                key={item.id}
-                bookmarked
-                item={{
-                  id: item.id,
-                  externalId: item.externalId,
-                  source: 'mock',
-                  mediaType: item.mediaType,
-                  title: item.title,
-                  overview: '',
-                  posterUrl: item.posterUrl,
-                  backdropUrl: item.backdropUrl,
-                  releaseYear: item.releaseYear,
-                  rating: item.rating,
-                  genres: item.genres,
-                  popularity: 0,
-                }}
-                onBookmarkToggle={(id, saved) => {
-                  if (!saved) {
-                    setWatchlist((prev) => prev.filter((x) => x.id !== id));
-                  }
-                }}
-              />
-            ))}
-          </div>
+            )}
+          </section>
         )}
-      </section>
 
-      {/* Recently Watched */}
-      <section className="space-y-3">
-        <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-white">
-          Recently Watched ({history.length})
-        </h2>
-        {history.length === 0 ? (
-          <div className="hig-frosted rounded-[18px] p-8 text-center text-[13px] text-[#ebebf5]/50">
-            Titles you watch appear here automatically.
-          </div>
-        ) : (
-          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-            {history.map((item) => (
-              <div
-                key={item.id}
-                className="hig-frosted flex items-center justify-between gap-3 rounded-[16px] p-3"
-              >
-                <Link
-                  to="/watch/$type/$id"
-                  params={{ type: item.mediaType, id: item.externalId }}
-                  className="flex min-w-0 flex-1 items-center gap-3"
-                >
-                  <div className="flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[8px] bg-[#1c1c1e] ring-1 ring-white/[0.08]">
-                    {item.posterUrl ? (
-                      <img
-                        src={item.posterUrl}
-                        alt={item.title}
-                        referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <Play className="h-3.5 w-3.5 text-[#ebebf5]/35" />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-[14px] font-medium text-white">{item.title}</p>
-                    <p className="text-[12px] text-[#ebebf5]/50">
-                      {item.mediaType === 'tv'
-                        ? `S${item.season}, E${item.episode}`
-                        : item.mediaType === 'anime'
-                          ? `Ep ${item.episode} · ${item.audio.toUpperCase()}`
-                          : 'Movie'}
-                      {' · '}
-                      {new Date(item.updatedAt).toLocaleDateString()}
-                    </p>
-                  </div>
-                </Link>
+        {mobileTab === 'hls' && (
+          <section key="mobile-hls" className="hig-view-fade space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[18px] font-semibold text-white">Captured HLS Links</h2>
+              <Link to="/hls" className="text-[13px] font-medium text-[#7dd3fc]">
+                Open Studio
+              </Link>
+            </div>
+            {capturedHls.length === 0 ? (
+              <div className="hig-frosted rounded-[20px] p-8 text-center text-[13px] text-[#c8e3fa]/55">
+                Captured or pasted direct .m3u8 streams from your watched titles appear here.
+              </div>
+            ) : (
+              <div className="hig-frosted divide-y divide-white/[0.08] overflow-hidden rounded-[18px]">
+                {capturedHls.map((rec) => (
+                  <Link
+                    key={rec.mediaKey}
+                    to="/hls"
+                    search={{ stream: rec.url, title: rec.title }}
+                    className="hig-press flex items-center justify-between gap-3 p-3.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[14px] font-semibold text-white">{rec.title}</p>
+                      <p className="truncate font-mono text-[11px] text-[#c8e3fa]/50">{rec.url}</p>
+                    </div>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#38bdf8]/20 text-[#7dd3fc]">
+                      <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+
+      {/* Mobile iOS Detent Bottom Sheet (+ Create Playlist / Backup / Reset) */}
+      {mobileActionSheetOpen &&
+        createPortal(
+          <div
+            className="hig-backdrop-enter fixed inset-0 z-[100] flex items-end bg-black/65 backdrop-blur-sm md:hidden"
+            onClick={() => setMobileActionSheetOpen(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="hig-frosted-popover hig-sheet-enter w-full rounded-t-[28px] px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-3"
+            >
+              <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/25" />
+
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-[18px] font-bold text-white">Library Actions</h2>
                 <button
                   type="button"
-                  onClick={async () => {
-                    await removeHistoryItem(item.id);
-                    setHistory((prev) => prev.filter((x) => x.id !== item.id));
-                  }}
-                  aria-label="Remove item"
-                  className="rounded-full p-2 text-[#ebebf5]/40 transition hover:bg-white/[0.08] hover:text-[#ff453a]"
+                  onClick={() => setMobileActionSheetOpen(false)}
+                  aria-label="Close sheet"
+                  className="hig-pill flex h-8 w-8 items-center justify-center rounded-full text-[#d4ecff]"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <X className="h-4 w-4" />
                 </button>
               </div>
-            ))}
-          </div>
+
+              <form onSubmit={handleCreatePlaylist} className="space-y-2.5">
+                <p className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.07em] text-[#94d8ff]/65">
+                  <FolderPlus className="h-3.5 w-3.5" />
+                  Create New Playlist
+                </p>
+                <input
+                  type="text"
+                  value={newPlaylistName}
+                  onChange={(e) => setNewPlaylistName(e.target.value)}
+                  placeholder="Playlist name (e.g. Weekend Sci-Fi)"
+                  className="hig-input w-full rounded-[13px] px-3.5 py-2.5 text-[14px]"
+                />
+                <input
+                  type="text"
+                  value={newPlaylistDesc}
+                  onChange={(e) => setNewPlaylistDesc(e.target.value)}
+                  placeholder="Optional description…"
+                  className="hig-input w-full rounded-[13px] px-3.5 py-2.5 text-[14px]"
+                />
+                <button
+                  type="submit"
+                  disabled={!newPlaylistName.trim()}
+                  className="hig-btn-opal inline-flex w-full items-center justify-center gap-1.5 rounded-[13px] px-4 py-2.5 text-[14px] font-semibold disabled:opacity-35"
+                >
+                  <Plus className="h-4 w-4" />
+                  Create Playlist
+                </button>
+              </form>
+
+              <div className="mt-5 grid grid-cols-3 gap-2 border-t border-white/[0.09] pt-4">
+                <button
+                  type="button"
+                  onClick={() => void handleExport()}
+                  className="hig-pill hig-press flex flex-col items-center gap-1.5 rounded-[14px] py-3 text-[12px] font-medium text-white"
+                >
+                  <Download className="h-4 w-4 text-[#7dd3fc]" />
+                  Export
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="hig-pill hig-press flex flex-col items-center gap-1.5 rounded-[14px] py-3 text-[12px] font-medium text-white"
+                >
+                  <Upload className="h-4 w-4 text-[#7dd3fc]" />
+                  Import
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleClearAll()}
+                  className="hig-press flex flex-col items-center gap-1.5 rounded-[14px] bg-[#ff453a]/15 py-3 text-[12px] font-medium text-[#ff453a]"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Reset
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
         )}
-      </section>
+
+      {/* =====================================================================
+       * DESKTOP / TABLET LIBRARY LAYOUT (>= 768px)
+       * ===================================================================== */}
+      <div className="hidden space-y-10 md:block">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#ebebf5]/45">
+              Saved in Your Browser
+            </p>
+            <h1 className="mt-1 text-[32px] font-bold tracking-[-0.03em] text-white">Library</h1>
+            <p className="mt-0.5 text-[14px] text-[#ebebf5]/55">
+              Organize movies, series, and anime into playlists and back them up anytime as JSON.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleExport()}
+              className="hig-btn-opal inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export JSON
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="hig-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-medium text-white"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              Import JSON
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleClearAll()}
+              className="hig-press inline-flex items-center gap-1.5 rounded-full bg-[#ff453a]/15 px-4 py-2 text-[13px] font-medium text-[#ff453a] transition hover:bg-[#ff453a]/25"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Reset
+            </button>
+          </div>
+        </div>
+
+        {/* Custom Playlists Section */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 text-[22px] font-semibold tracking-[-0.02em] text-[#f0f7ff]">
+              <ListVideo className="h-5 w-5 text-[#7dd3fc]" />
+              Playlists ({playlists.length})
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <div className="space-y-3 lg:col-span-4">
+              <form
+                onSubmit={handleCreatePlaylist}
+                className="hig-frosted space-y-2.5 rounded-[18px] p-4"
+              >
+                <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/50">
+                  <FolderPlus className="h-3.5 w-3.5" />
+                  New Playlist
+                </p>
+                <input
+                  type="text"
+                  value={newPlaylistName}
+                  onChange={(e) => setNewPlaylistName(e.target.value)}
+                  placeholder="e.g. Weekend Sci-Fi"
+                  className="hig-input w-full rounded-[12px] px-3 py-2 text-[13px]"
+                />
+                <input
+                  type="text"
+                  value={newPlaylistDesc}
+                  onChange={(e) => setNewPlaylistDesc(e.target.value)}
+                  placeholder="Optional note…"
+                  className="hig-input w-full rounded-[12px] px-3 py-2 text-[13px]"
+                />
+                <button
+                  type="submit"
+                  disabled={!newPlaylistName.trim()}
+                  className="hig-btn-opal inline-flex w-full items-center justify-center gap-1.5 rounded-[12px] px-4 py-2 text-[13px] font-semibold disabled:opacity-35"
+                >
+                  <Plus className="h-4 w-4" />
+                  Create Playlist
+                </button>
+              </form>
+
+              <div className="hig-frosted divide-y divide-white/[0.08] overflow-hidden rounded-[18px]">
+                {playlists.map((pl) => {
+                  const isSelected = activePlaylist?.id === pl.id;
+                  return (
+                    <div
+                      key={pl.id}
+                      className={`flex items-center justify-between gap-2 px-4 py-3 transition ${
+                        isSelected ? 'bg-white/[0.12]' : 'hover:bg-white/[0.05]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setActivePlaylistId(pl.id)}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <p className="truncate text-[14px] font-medium text-white">{pl.name}</p>
+                        <p className="text-[12px] text-[#ebebf5]/50">
+                          {pl.items.length} {pl.items.length === 1 ? 'title' : 'titles'}
+                        </p>
+                      </button>
+                      {playlists.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDeletePlaylist(pl)}
+                          aria-label={`Delete ${pl.name}`}
+                          className="rounded-full p-1.5 text-[#ebebf5]/40 transition hover:bg-white/[0.08] hover:text-[#ff453a]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="hig-frosted rounded-[18px] p-5 lg:col-span-8">
+              {activePlaylist ? (
+                <div key={activePlaylist.id} className="hig-view-fade space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/[0.08] pb-3">
+                    <div>
+                      <h3 className="text-[18px] font-semibold text-white">{activePlaylist.name}</h3>
+                      {activePlaylist.description && (
+                        <p className="text-[13px] text-[#ebebf5]/55">{activePlaylist.description}</p>
+                      )}
+                    </div>
+                    <span className="rounded-full bg-white/[0.08] px-3 py-1 text-[12px] font-medium text-[#ebebf5]/75">
+                      {activePlaylist.items.length}{' '}
+                      {activePlaylist.items.length === 1 ? 'item' : 'items'}
+                    </span>
+                  </div>
+
+                  {activePlaylist.items.length === 0 ? (
+                    <div className="py-10 text-center text-[13px] text-[#ebebf5]/50">
+                      This playlist is empty. Open any movie, series, or anime and click{' '}
+                      <strong className="text-white">Playlist</strong> to add it here.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-4 md:grid-cols-4">
+                      {activePlaylist.items.map((item, idx) => (
+                        <div key={item.id} className="group relative">
+                          <MediaCard
+                            staggerIndex={idx}
+                            item={{
+                              id: item.id,
+                              externalId: item.externalId,
+                              source: 'mock',
+                              mediaType: item.mediaType,
+                              title: item.title,
+                              overview: '',
+                              posterUrl: item.posterUrl,
+                              backdropUrl: item.backdropUrl,
+                              releaseYear: item.releaseYear,
+                              rating: item.rating,
+                              genres: item.genres,
+                              popularity: 0,
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void handleRemoveFromPlaylist(activePlaylist.id, item.id)}
+                            aria-label={`Remove ${item.title} from ${activePlaylist.name}`}
+                            className="absolute left-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-[#061222]/85 text-[#f0f7ff] opacity-0 ring-1 ring-[#94d8ff]/25 transition hover:bg-[#ff453a] group-hover:opacity-100"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </section>
+
+        {/* Bookmarked / Up Next */}
+        <section className="space-y-4">
+          <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-white">
+            Bookmarked / Up Next ({watchlist.length})
+          </h2>
+          {watchlist.length === 0 ? (
+            <div className="hig-frosted rounded-[18px] p-8 text-center text-[13px] text-[#ebebf5]/50">
+              Click the bookmark icon on any movie, series, or anime to save it here.
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-x-5 gap-y-7 md:grid-cols-4 lg:grid-cols-5">
+              {watchlist.map((item, idx) => (
+                <MediaCard
+                  key={item.id}
+                  bookmarked
+                  staggerIndex={idx}
+                  item={{
+                    id: item.id,
+                    externalId: item.externalId,
+                    source: 'mock',
+                    mediaType: item.mediaType,
+                    title: item.title,
+                    overview: '',
+                    posterUrl: item.posterUrl,
+                    backdropUrl: item.backdropUrl,
+                    releaseYear: item.releaseYear,
+                    rating: item.rating,
+                    genres: item.genres,
+                    popularity: 0,
+                  }}
+                  onBookmarkToggle={(id, saved) => {
+                    if (!saved) {
+                      setWatchlist((prev) => prev.filter((x) => x.id !== id));
+                    }
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Recently Watched */}
+        <section className="space-y-3">
+          <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-white">
+            Recently Watched ({history.length})
+          </h2>
+          {history.length === 0 ? (
+            <div className="hig-frosted rounded-[18px] p-8 text-center text-[13px] text-[#ebebf5]/50">
+              Titles you watch appear here automatically.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+              {history.map((item) => (
+                <div
+                  key={item.id}
+                  className="hig-frosted flex items-center justify-between gap-3 rounded-[16px] p-3"
+                >
+                  <Link
+                    to="/watch/$type/$id"
+                    params={{ type: item.mediaType, id: item.externalId }}
+                    className="flex min-w-0 flex-1 items-center gap-3"
+                  >
+                    <div className="flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[8px] bg-[#1c1c1e] ring-1 ring-white/[0.08]">
+                      {item.posterUrl ? (
+                        <img
+                          src={item.posterUrl}
+                          alt={item.title}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <Play className="h-3.5 w-3.5 text-[#ebebf5]/35" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-[14px] font-medium text-white">{item.title}</p>
+                      <p className="text-[12px] text-[#ebebf5]/50">
+                        {historySubtitle(item)}
+                        {' · '}
+                        {new Date(item.updatedAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await removeHistoryItem(item.id);
+                      setHistory((prev) => prev.filter((x) => x.id !== item.id));
+                    }}
+                    aria-label="Remove item"
+                    className="rounded-full p-2 text-[#ebebf5]/40 transition hover:bg-white/[0.08] hover:text-[#ff453a]"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

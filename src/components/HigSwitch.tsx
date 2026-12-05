@@ -19,7 +19,7 @@ export function HigSwitch({ checked, onChange, ariaLabel }: HigSwitchProps) {
       }`}
     >
       <span
-        className={`h-[24px] w-[24px] rounded-full bg-white shadow-sm transition-transform duration-200 ${
+        className={`h-[24px] w-[24px] rounded-full bg-white shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.22,1.08,0.36,1)] ${
           checked ? 'translate-x-[20px]' : 'translate-x-0'
         }`}
       />

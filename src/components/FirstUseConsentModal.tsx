@@ -130,10 +130,10 @@ export function FirstUseConsentModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="playpool-consent-title"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#040a14]/88 p-4"
+      className="hig-backdrop-enter fixed inset-0 z-[100] flex items-stretch justify-center bg-[#040a14]/88 p-0 sm:items-center sm:p-4"
     >
       {phase === 'closing' || phase === 'closed' ? (
-        <div className="hig-frosted w-full max-w-md rounded-[24px] border border-white/[0.12] p-6 text-center shadow-2xl">
+        <div className="hig-frosted flex h-[100dvh] w-full max-w-none flex-col items-center justify-center rounded-none border-0 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] text-center shadow-2xl sm:h-auto sm:max-w-md sm:rounded-[24px] sm:border sm:border-white/[0.12]">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] bg-[#ff453a]/15 text-[#ff453a]">
             <AlertTriangle className="h-6 w-6" />
           </div>
@@ -177,9 +177,9 @@ export function FirstUseConsentModal({
           </div>
         </div>
       ) : (
-        <div className="hig-frosted flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[24px] border border-white/[0.12] shadow-2xl">
+        <div className="hig-frosted hig-sheet-enter flex h-[100dvh] max-h-none w-full max-w-none flex-col overflow-hidden rounded-none border-0 shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-2xl sm:rounded-[24px] sm:border sm:border-white/[0.12]">
           {/* Header */}
-          <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] px-6 py-5">
+          <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] px-5 pb-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6 sm:py-5">
             <div className="space-y-1.5">
               <div className="flex items-center gap-2.5">
                 <PlayPoolLogo size="sm" />
@@ -212,7 +212,7 @@ export function FirstUseConsentModal({
           </div>
 
           {/* Segmented Policy Tabs */}
-          <div className="border-b border-white/[0.08] px-6 py-3">
+          <div className="border-b border-white/[0.08] px-5 py-3 sm:px-6">
             <div className="hig-segmented inline-flex w-full rounded-[11px] p-1 text-[12px] sm:w-auto">
               <button
                 type="button"
@@ -234,7 +234,7 @@ export function FirstUseConsentModal({
                     : 'text-[#ebebf5]/60 hover:text-white'
                 }`}
               >
-                Data Privacy Policy
+                Privacy
               </button>
               <button
                 type="button"
@@ -251,7 +251,7 @@ export function FirstUseConsentModal({
           </div>
 
           {/* Scrollable Body */}
-          <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5 text-[13px] leading-relaxed text-[#ebebf5]/75">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5 text-[13px] leading-relaxed text-[#ebebf5]/75 sm:px-6">
             {activeTab === 'overview' && (
               <>
                 <div className="rounded-[16px] border border-[#30d158]/25 bg-[#30d158]/10 p-4">
@@ -281,7 +281,7 @@ export function FirstUseConsentModal({
                     PlayPool only stores app data directly on your own device so your library stays
                     available between visits:
                   </p>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div className="flex items-start gap-2.5 rounded-[12px] bg-white/[0.045] p-3">
                       <ListVideo className="mt-0.5 h-4 w-4 shrink-0 text-[#0a84ff]" />
                       <div>
@@ -440,7 +440,7 @@ export function FirstUseConsentModal({
           </div>
 
           {/* Footer Actions */}
-          <div className="border-t border-white/[0.08] bg-white/[0.025] px-6 py-4">
+          <div className="border-t border-white/[0.08] bg-white/[0.025] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pb-4">
             {blocking ? (
               <div className="space-y-3.5">
                 <label className="flex cursor-pointer items-start gap-3 select-none">
