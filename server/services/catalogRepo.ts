@@ -1,4 +1,7 @@
-import { and, desc, eq, ilike, or } from 'drizzle-orm';
+import { and, desc, eq, gte, ilike, lte, or, sql } from 'drizzle-orm';
+import { escapeLike } from '../db/sqlUtils.js';
+import { runInBackground } from './background.js';
+import { matchesGenre, normalizeGenre } from './genres.js';
 import type {
   CatalogResponse,
   HlsStreamItem,
@@ -60,56 +63,76 @@ export async function cacheItemsToNeon(items: MediaItem[]): Promise<void> {
   const db = getDb();
   if (!db || items.length === 0) return;
 
-  try {
-    // Upsert top items asynchronously without failing the user request
-    const batch = items.slice(0, 20);
-    for (const item of batch) {
-      await db
-        .insert(mediaItems)
-        .values({
-          slug: item.id,
-          externalId: item.externalId,
-          source: item.source,
-          mediaType: item.mediaType,
-          title: item.title,
-          originalTitle: item.originalTitle ?? null,
-          overview: item.overview,
-          posterUrl: item.posterUrl,
-          backdropUrl: item.backdropUrl,
-          releaseYear: item.releaseYear,
-          rating: item.rating,
-          genres: item.genres,
-          popularity: item.popularity,
-          tmdbId: item.tmdbId ?? null,
-          malId: item.malId ?? null,
-          anilistId: item.anilistId ?? null,
-          imdbId: item.imdbId ?? null,
-          seasonsCount: item.seasonsCount ?? null,
-          episodesCount: item.episodesCount ?? null,
-          status: item.status ?? null,
-          hasDub: Boolean(item.hasDub),
-          format: item.format ?? null,
-        })
-        .onConflictDoUpdate({
-          target: mediaItems.slug,
-          set: {
-            title: item.title,
-            overview: item.overview,
-            posterUrl: item.posterUrl,
-            backdropUrl: item.backdropUrl,
-            rating: item.rating,
-            popularity: item.popularity,
-            malId: item.malId ?? null,
-            tmdbId: item.tmdbId ?? null,
-            format: item.format ?? null,
-            releaseYear: item.releaseYear ?? null,
-            updatedAt: new Date(),
-          },
-        });
-    }
-  } catch {
-    // Swallow DB cache-write errors gracefully when Neon tables aren't pushed yet
+  // A single multi-row upsert cannot contain the same slug twice.
+  const unique = new Map<string, MediaItem>();
+  for (const item of items) {
+    if (!unique.has(item.id)) unique.set(item.id, item);
   }
+
+  const rows = Array.from(unique.values())
+    .slice(0, 40)
+    .map((item) => ({
+      slug: item.id,
+      externalId: item.externalId,
+      source: item.source,
+      mediaType: item.mediaType,
+      title: item.title,
+      originalTitle: item.originalTitle ?? null,
+      overview: item.overview,
+      posterUrl: item.posterUrl,
+      backdropUrl: item.backdropUrl,
+      releaseYear: item.releaseYear,
+      rating: item.rating,
+      genres: item.genres,
+      popularity: item.popularity,
+      tmdbId: item.tmdbId ?? null,
+      malId: item.malId ?? null,
+      anilistId: item.anilistId ?? null,
+      imdbId: item.imdbId ?? null,
+      seasonsCount: item.seasonsCount ?? null,
+      episodesCount: item.episodesCount ?? null,
+      status: item.status ?? null,
+      hasDub: Boolean(item.hasDub),
+      format: item.format ?? null,
+    }));
+
+  try {
+    await db
+      .insert(mediaItems)
+      .values(rows)
+      .onConflictDoUpdate({
+        target: mediaItems.slug,
+        set: {
+          title: sql`excluded.title`,
+          originalTitle: sql`excluded.original_title`,
+          overview: sql`excluded.overview`,
+          posterUrl: sql`excluded.poster_url`,
+          backdropUrl: sql`excluded.backdrop_url`,
+          releaseYear: sql`excluded.release_year`,
+          rating: sql`excluded.rating`,
+          genres: sql`excluded.genres`,
+          popularity: sql`excluded.popularity`,
+          tmdbId: sql`coalesce(excluded.tmdb_id, ${mediaItems.tmdbId})`,
+          malId: sql`coalesce(excluded.mal_id, ${mediaItems.malId})`,
+          anilistId: sql`coalesce(excluded.anilist_id, ${mediaItems.anilistId})`,
+          imdbId: sql`coalesce(excluded.imdb_id, ${mediaItems.imdbId})`,
+          seasonsCount: sql`coalesce(excluded.seasons_count, ${mediaItems.seasonsCount})`,
+          episodesCount: sql`coalesce(excluded.episodes_count, ${mediaItems.episodesCount})`,
+          status: sql`coalesce(excluded.status, ${mediaItems.status})`,
+          hasDub: sql`excluded.has_dub`,
+          format: sql`coalesce(excluded.format, ${mediaItems.format})`,
+          updatedAt: new Date(),
+        },
+      });
+  } catch (err) {
+    // Never fail the user request on cache writes (e.g. tables not pushed yet), but leave a trace.
+    console.warn('[catalog] Neon cache write failed:', err instanceof Error ? err.message : err);
+  }
+}
+
+export function scheduleCacheToNeon(items: MediaItem[]): void {
+  if (!isDatabaseConfigured() || items.length === 0) return;
+  runInBackground(cacheItemsToNeon(items));
 }
 
 async function queryNeonCatalog(options: {
@@ -120,7 +143,7 @@ async function queryNeonCatalog(options: {
   sort?: string;
   page: number;
   limit: number;
-}): Promise<MediaItem[] | null> {
+}): Promise<{ items: MediaItem[]; hasNextPage: boolean } | null> {
   const db = getDb();
   if (!db) return null;
 
@@ -129,8 +152,22 @@ async function queryNeonCatalog(options: {
     if (options.category !== 'all') {
       conditions.push(eq(mediaItems.mediaType, options.category));
     }
+    const yearFilter = parseYearFilter(options.year);
+    if (yearFilter) {
+      conditions.push(gte(mediaItems.releaseYear, yearFilter.minYear));
+      conditions.push(lte(mediaItems.releaseYear, yearFilter.maxYear));
+    }
+    if (options.genre && options.genre !== 'all') {
+      // Whole-component match (same rules as services/genres.ts), evaluated inside Postgres.
+      conditions.push(sql`EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements_text(${mediaItems.genres}) AS g(name),
+             regexp_split_to_table(g.name, '[[:space:]]*&[[:space:]]*') AS part
+        WHERE regexp_replace(lower(part), '[^a-z0-9]', '', 'g') = ${normalizeGenre(options.genre)}
+      )`);
+    }
     if (options.query?.trim()) {
-      const pattern = `%${options.query.trim()}%`;
+      const pattern = `%${escapeLike(options.query.trim())}%`;
       conditions.push(
         or(
           ilike(mediaItems.title, pattern),
@@ -152,19 +189,11 @@ async function queryNeonCatalog(options: {
       .from(mediaItems)
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(...orderBy)
-      .limit(options.limit)
+      .limit(options.limit + 1)
       .offset((options.page - 1) * options.limit);
 
-    let items = rows.map(rowToMediaItem);
-    const yearFilter = parseYearFilter(options.year);
-    if (yearFilter) {
-      items = items.filter((item) => matchesYearFilter(item.releaseYear, yearFilter));
-    }
-    if (options.genre && options.genre !== 'all') {
-      const target = options.genre.toLowerCase();
-      items = items.filter((item) => item.genres.some((g) => g.toLowerCase().includes(target)));
-    }
-    return items;
+    const hasNextPage = rows.length > options.limit;
+    return { items: rows.slice(0, options.limit).map(rowToMediaItem), hasNextPage };
   } catch {
     return null;
   }
@@ -203,8 +232,8 @@ function filterMockCatalog(options: {
   }
 
   if (options.genre && options.genre !== 'all') {
-    const target = options.genre.toLowerCase();
-    pool = pool.filter((item) => item.genres.some((g) => g.toLowerCase().includes(target)));
+    const target = options.genre;
+    pool = pool.filter((item) => matchesGenre(item.genres, target));
   }
 
   if (options.sort === 'top_rated') {
@@ -248,7 +277,7 @@ export async function getCatalog(options: {
     const out: MediaItem[] = [];
     const genreTarget =
       !opts?.skipGenre && options.genre && options.genre !== 'all'
-        ? options.genre.toLowerCase()
+        ? options.genre
         : null;
 
     for (const item of candidates) {
@@ -256,7 +285,7 @@ export async function getCatalog(options: {
       if (!opts?.skipYear && yearFilter && !matchesYearFilter(item.releaseYear, yearFilter)) {
         continue;
       }
-      if (genreTarget && !item.genres.some((g) => g.toLowerCase().includes(genreTarget))) {
+      if (genreTarget && !matchesGenre(item.genres, genreTarget)) {
         continue;
       }
       seen.add(item.id);
@@ -320,7 +349,7 @@ export async function getCatalog(options: {
 
     if (combined.length > 0) {
       if (hasDb && (live?.items.length || semantic.items.length)) {
-        void cacheItemsToNeon(combined);
+        scheduleCacheToNeon(combined);
       }
       return {
         items: combined.slice(0, limit),
@@ -381,7 +410,7 @@ export async function getCatalog(options: {
 
     if (filtered.length > 0) {
       if (hasDb && (live?.items.length || semantic.items.length)) {
-        void cacheItemsToNeon(filtered);
+        scheduleCacheToNeon(filtered);
       }
       return {
         items: filtered.slice(0, limit),
@@ -476,7 +505,7 @@ export async function getCatalog(options: {
     filtered = filtered.slice(0, limit);
 
     if (hasDb && (moviesLive || tvLive || animeLive || tmdbSemantic.items.length > 0)) {
-      void cacheItemsToNeon(filtered);
+      scheduleCacheToNeon(filtered);
     }
 
     const usedLive = Boolean(
@@ -509,7 +538,7 @@ export async function getCatalog(options: {
 
   // 4) Try Neon PostgreSQL cache if configured
   if (hasDb) {
-    const neonItems = await queryNeonCatalog({
+    const neon = await queryNeonCatalog({
       category: effectiveCategory,
       query: searchQuery,
       genre: options.genre,
@@ -518,12 +547,12 @@ export async function getCatalog(options: {
       page,
       limit,
     });
-    const dedupedNeon = neonItems ? applyFiltersAndDedupe(neonItems) : [];
+    const dedupedNeon = neon ? applyFiltersAndDedupe(neon.items) : [];
     if (dedupedNeon.length > 0) {
       return {
         items: dedupedNeon,
         page,
-        hasNextPage: neonItems!.length === limit,
+        hasNextPage: neon!.hasNextPage,
         totalEstimated: dedupedNeon.length,
         dataSource: 'neon',
       };
@@ -607,7 +636,7 @@ export async function getMediaDetail(
   if (isTmdbConfigured()) {
     const live = await fetchTmdbDetail(mediaType, externalId, seasonNumber);
     if (live) {
-      if (isDatabaseConfigured()) void cacheItemsToNeon([live]);
+      if (isDatabaseConfigured()) scheduleCacheToNeon([live]);
       return live;
     }
   }
@@ -637,7 +666,8 @@ export async function getMediaDetail(
     return buildMockDetail(mockItem, seasonNumber);
   }
 
-  if (/^\d+$/.test(externalId)) {
+  // Direct-ID stub is a zero-config convenience only. With TMDB configured, an unknown ID is a real 404.
+  if (!isTmdbConfigured() && /^\d+$/.test(externalId)) {
     return buildMockDetail(
       {
         id: `${mediaType}:${externalId}`,
@@ -664,11 +694,19 @@ export async function getMediaDetail(
   return null;
 }
 
+const HLS_DB_TIMEOUT_MS = 1500;
+
 export async function getHlsStreams(): Promise<HlsStreamItem[]> {
   const db = getDb();
   if (db) {
     try {
-      const rows = await db.select().from(customStreams).limit(30);
+      // A sleeping Neon compute can take seconds to wake; never let that block the homepage.
+      const rows = await Promise.race([
+        db.select().from(customStreams).limit(30),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Neon timeout')), HLS_DB_TIMEOUT_MS).unref?.()
+        ),
+      ]);
       if (rows.length > 0) {
         return rows.map((r) => ({
           id: r.slug,

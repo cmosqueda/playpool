@@ -6,6 +6,7 @@ import type {
   SearchSuggestResponse,
 } from '../../shared/types.js';
 import { getNeonSql, isDatabaseConfigured } from '../db/index.js';
+import { escapeLike } from '../db/sqlUtils.js';
 import { ALL_MOCK_MEDIA } from '../data/mockCatalog.js';
 import { fetchAniListCatalog, searchAniListSemantic } from './anilist.js';
 import {
@@ -14,7 +15,7 @@ import {
   searchTmdbMulti,
   searchTmdbSemantic,
 } from './tmdb.js';
-import { cacheItemsToNeon } from './catalogRepo.js';
+import { scheduleCacheToNeon } from './catalogRepo.js';
 
 export interface ParsedSearchIntent {
   rawQuery: string;
@@ -195,8 +196,9 @@ export async function searchNeonHybrid(options: {
 
   const category = options.category && options.category !== 'all' ? options.category : null;
   const limit = Math.min(Math.max(1, options.limit ?? 10), 25);
-  const prefixPattern = `${q}%`;
-  const containsPattern = `%${q}%`;
+  const escapedQ = escapeLike(q);
+  const prefixPattern = `${escapedQ}%`;
+  const containsPattern = `%${escapedQ}%`;
   const tsQuery = buildPrefixTsQuery(q);
 
   try {
@@ -471,7 +473,7 @@ export async function getSearchSuggestions(options: {
   }
 
   if (hasDb && newToCache.length > 0) {
-    void cacheItemsToNeon(newToCache);
+    scheduleCacheToNeon(newToCache);
   }
 
   // Fallback to local curated catalog only if neither Neon nor live APIs returned anything

@@ -13,7 +13,7 @@ import {
   isSafeHlsUrl,
   SANDBOX_STRICT_TOKENS,
 } from '../security/adShield.js';
-import { ANIME_ID_MAP, DEMO_HLS_STREAMS } from '../data/mockCatalog.js';
+import { ANIME_ID_MAP } from '../data/mockCatalog.js';
 
 export interface ResolveInput {
   mediaType: MediaType;
@@ -315,9 +315,7 @@ export function resolveEmbedProviders(input: ResolveInput): ProviderResolveRespo
   ];
 
   const validCustomHls =
-    input.customHlsUrl && isSafeHlsUrl(input.customHlsUrl)
-      ? input.customHlsUrl
-      : DEMO_HLS_STREAMS[0].streamUrl;
+    input.customHlsUrl && isSafeHlsUrl(input.customHlsUrl) ? input.customHlsUrl : null;
 
   return {
     mediaType,
@@ -345,7 +343,13 @@ const PROVIDER_TARGETS: Array<{ id: EmbedProviderId; name: string; domain: strin
   { id: 'vidsrcsh', name: 'VidSrc.sh', domain: 'vidsrc.sh', url: 'https://vidsrc.sh/' },
 ];
 
-let cachedProviderStatus: { expiresAt: number; payload: ProviderStatusResponse } | null = null;
+const MIN_FORCE_REFRESH_MS = 15_000;
+let cachedProviderStatus: {
+  checkedAtMs: number;
+  expiresAt: number;
+  payload: ProviderStatusResponse;
+} | null = null;
+let inflightProviderCheck: Promise<ProviderStatusResponse> | null = null;
 
 async function probeSingleProvider(target: {
   id: EmbedProviderId;
@@ -414,18 +418,29 @@ async function probeSingleProvider(target: {
 
 export async function checkProvidersStatus(forceRefresh = false): Promise<ProviderStatusResponse> {
   const now = Date.now();
-  if (!forceRefresh && cachedProviderStatus && cachedProviderStatus.expiresAt > now) {
-    return cachedProviderStatus.payload;
+  if (cachedProviderStatus) {
+    const age = now - cachedProviderStatus.checkedAtMs;
+    // A forced refresh is honored at most once per MIN_FORCE_REFRESH_MS so the public
+    // endpoint cannot be used to hammer the provider hosts.
+    const fresh = forceRefresh ? age < MIN_FORCE_REFRESH_MS : cachedProviderStatus.expiresAt > now;
+    if (fresh) return cachedProviderStatus.payload;
   }
 
-  const providers = await Promise.all(PROVIDER_TARGETS.map(probeSingleProvider));
-  const payload: ProviderStatusResponse = {
-    checkedAt: new Date().toISOString(),
-    providers,
-  };
-  cachedProviderStatus = {
-    expiresAt: now + 60_000,
-    payload,
-  };
-  return payload;
+  if (inflightProviderCheck) return inflightProviderCheck;
+
+  inflightProviderCheck = (async () => {
+    try {
+      const providers = await Promise.all(PROVIDER_TARGETS.map(probeSingleProvider));
+      const payload: ProviderStatusResponse = {
+        checkedAt: new Date().toISOString(),
+        providers,
+      };
+      const checkedAtMs = Date.now();
+      cachedProviderStatus = { checkedAtMs, expiresAt: checkedAtMs + 60_000, payload };
+      return payload;
+    } finally {
+      inflightProviderCheck = null;
+    }
+  })();
+  return inflightProviderCheck;
 }
