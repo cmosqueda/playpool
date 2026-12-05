@@ -2,18 +2,23 @@ import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import {
   ChevronRight,
+  Download,
+  ExternalLink,
   GlobeLock,
   HardDrive,
   Lock,
+  Puzzle,
   Radio,
   RefreshCw,
   Server,
   Settings,
   Shield,
+  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import type { ProviderStatusResponse } from '@shared/types';
 import { fetchProviderStatus } from '@/lib/api';
+import { subscribeCompanionShield, type CompanionShieldState } from '@/lib/adShieldClient';
 import {
   getBrowserStorageStats,
   getPreferences,
@@ -41,6 +46,11 @@ export function SettingsPage() {
   const [storageStats, setStorageStats] = useState<BrowserStorageStats | null>(null);
   const [providerStatus, setProviderStatus] = useState<ProviderStatusResponse | null>(null);
   const [checkingSources, setCheckingSources] = useState<boolean>(true);
+  const [companion, setCompanion] = useState<CompanionShieldState>({
+    active: false,
+    source: null,
+    version: null,
+  });
 
   const loadStorage = async () => {
     const stats = await getBrowserStorageStats();
@@ -71,6 +81,7 @@ export function SettingsPage() {
   useEffect(() => {
     void loadStorage();
     void loadSources(false);
+    return subscribeCompanionShield(setCompanion);
   }, []);
 
   const updatePref = (patch: Partial<UserPreferences>, feedbackTitle?: string, feedbackDesc?: string) => {
@@ -106,9 +117,9 @@ export function SettingsPage() {
                 <Lock className="h-4.5 w-4.5" />
               </span>
               <div>
-                <p className="text-[14px] font-medium text-white">Embed Ad &amp; Sandbox Shield</p>
+                <p className="text-[14px] font-medium text-white">Embed Sandbox Mode</p>
                 <p className="text-[12px] text-[#ebebf5]/50">
-                  Proxy (Beta) strips ad scripts &amp; click-trap overlays; Strict blocks pop-ups and ad cookies.
+                  Strict blocks pop-ups and redirects. Auto-relaxes when PlayPool Chrome Shield is active.
                 </p>
               </div>
             </div>
@@ -116,26 +127,9 @@ export function SettingsPage() {
               <button
                 type="button"
                 onClick={() =>
-                  updatePref(
-                    { adShieldMode: 'proxy' },
-                    'Proxy Shield Enabled (Beta)',
-                    'Sanitizes compatible embeds and injects runtime ad/overlay blocking.'
-                  )
+                  updatePref({ adShieldMode: 'strict' }, 'Strict Sandbox Enabled', 'Pop-ups and tab redirects blocked.')
                 }
-                className={`rounded-[8px] px-3 py-1 font-medium ${
-                  prefs.adShieldMode === 'proxy'
-                    ? 'hig-segmented-active font-semibold'
-                    : 'text-[#ebebf5]/60'
-                }`}
-              >
-                Proxy (Beta)
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  updatePref({ adShieldMode: 'strict' }, 'Strict Sandbox Enabled', 'Pop-ups, cookies, and tab redirects blocked.')
-                }
-                className={`rounded-[8px] px-3 py-1 font-medium ${
+                className={`rounded-[8px] px-3.5 py-1 font-medium ${
                   prefs.adShieldMode === 'strict'
                     ? 'hig-segmented-active font-semibold'
                     : 'text-[#ebebf5]/60'
@@ -152,7 +146,7 @@ export function SettingsPage() {
                     'Sandbox relaxed for anti-sandbox mirrors; Focus Hijack Guard active.'
                   )
                 }
-                className={`rounded-[8px] px-3 py-1 font-medium ${
+                className={`rounded-[8px] px-3.5 py-1 font-medium ${
                   prefs.adShieldMode === 'balanced'
                     ? 'hig-segmented-active font-semibold'
                     : 'text-[#ebebf5]/60'
@@ -161,6 +155,33 @@ export function SettingsPage() {
                 Balanced
               </button>
             </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 px-5 py-4">
+            <div className="flex items-center gap-3.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#ff9f0a]/15 text-[#ff9f0a]">
+                <GlobeLock className="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <p className="text-[14px] font-medium text-white">Credentialless Cookie Isolation</p>
+                <p className="text-[12px] text-[#ebebf5]/50">
+                  Optional Chrome iframe cookie isolation. Leave off if video servers fail to load.
+                </p>
+              </div>
+            </div>
+            <HigSwitch
+              checked={prefs.credentiallessEmbeds}
+              onChange={(checked) =>
+                updatePref(
+                  { credentiallessEmbeds: checked },
+                  checked ? 'Cookie Isolation Enabled' : 'Cookie Isolation Disabled',
+                  checked
+                    ? 'Embeds run credentialless (turn off if a mirror refuses playback).'
+                    : 'Standard embed compatibility restored.'
+                )
+              }
+              ariaLabel="Credentialless Cookie Isolation"
+            />
           </div>
 
           <div className="flex items-center justify-between gap-4 px-5 py-4">
@@ -266,6 +287,113 @@ export function SettingsPage() {
               >
                 DUB
               </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 1.5 Chrome & Browser Companion Ad Shield */}
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/45">
+            Chrome &amp; Browser Ad Shield Companion
+          </h2>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+              companion.active
+                ? 'bg-[#30d158]/15 text-[#30d158]'
+                : 'bg-white/[0.08] text-[#ebebf5]/60'
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                companion.active ? 'bg-[#30d158]' : 'bg-[#ff9f0a]'
+              }`}
+            />
+            {companion.active
+              ? companion.source === 'extension'
+                ? `Extension Active (v${companion.version ?? '1.0.0'})`
+                : `Userscript Active (v${companion.version ?? '1.0.0'})`
+              : 'Not Installed'}
+          </span>
+        </div>
+
+        <div className="hig-frosted space-y-4 rounded-[18px] p-5">
+          <div className="flex items-start gap-3.5">
+            <span
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] ${
+                companion.active
+                  ? 'bg-[#30d158]/15 text-[#30d158]'
+                  : 'bg-[#0a84ff]/15 text-[#409cff]'
+              }`}
+            >
+              {companion.active ? <ShieldCheck className="h-5 w-5" /> : <Puzzle className="h-5 w-5" />}
+            </span>
+            <div>
+              <p className="text-[15px] font-semibold text-white">
+                {companion.active
+                  ? 'Brave-Level Ad Blocking Active in This Browser'
+                  : 'Block 100% of Embed Ads in Chrome Without Breaking Playback'}
+              </p>
+              <p className="mt-0.5 text-[12px] leading-relaxed text-[#ebebf5]/60">
+                Browsers forbid a webpage from blocking scripts inside cross-origin video iframes.
+                Installing PlayPool&apos;s lightweight companion blocks 75+ ad networks, pop-unders,
+                VAST pre-rolls, and click-trap overlays directly inside every embed—so all 7 sources
+                stay playable in Chrome.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded-[14px] bg-white/[0.045] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[13px] font-semibold text-white">Chrome MV3 Extension</h3>
+                <span className="rounded-full bg-[#30d158]/15 px-2 py-0.5 text-[10px] font-semibold text-[#30d158]">
+                  Recommended
+                </span>
+              </div>
+              <ol className="mt-2 list-inside list-decimal space-y-1 text-[12px] text-[#ebebf5]/60">
+                <li>Download and extract the zip archive below.</li>
+                <li>
+                  Visit <code className="text-white">chrome://extensions</code> and toggle{' '}
+                  <strong className="text-white">Developer mode</strong> on.
+                </li>
+                <li>
+                  Click <strong className="text-white">Load unpacked</strong>, pick the extracted
+                  folder, and reload PlayPool.
+                </li>
+              </ol>
+              <a
+                href="/playpool-shield-extension.zip"
+                download="playpool-shield-extension.zip"
+                className="mt-3.5 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-[12px] font-semibold text-black transition hover:bg-white/90"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download Extension (.zip)
+              </a>
+            </div>
+
+            <div className="rounded-[14px] bg-white/[0.045] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[13px] font-semibold text-white">Tampermonkey Userscript</h3>
+                <span className="rounded-full bg-[#0a84ff]/15 px-2 py-0.5 text-[10px] font-semibold text-[#409cff]">
+                  Chrome · Edge · Safari · Firefox
+                </span>
+              </div>
+              <p className="mt-2 text-[12px] leading-relaxed text-[#ebebf5]/60">
+                Already using Tampermonkey or Violentmonkey? Install PlayPool&apos;s{' '}
+                <code className="text-white">document-start</code> shield script in one click for
+                automatic popup, network, and click-trap overlay blocking on all embed mirrors.
+              </p>
+              <a
+                href="/playpool-shield.user.js"
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3.5 inline-flex items-center gap-1.5 rounded-full bg-white/[0.12] px-4 py-1.5 text-[12px] font-semibold text-white transition hover:bg-white/[0.18]"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Install Userscript (.user.js)
+              </a>
             </div>
           </div>
         </div>
@@ -446,23 +574,23 @@ export function SettingsPage() {
         <div className="grid gap-4 md:grid-cols-3">
           <div className="hig-frosted rounded-[18px] p-5">
             <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#30d158]/15 text-[#30d158]">
-              <Lock className="h-4.5 w-4.5" />
+              <Puzzle className="h-4.5 w-4.5" />
             </span>
-            <h3 className="mt-3 text-[15px] font-semibold text-white">1. Credentialless Sandbox</h3>
+            <h3 className="mt-3 text-[15px] font-semibold text-white">1. Chrome MV3 &amp; Userscript</h3>
             <p className="mt-1.5 text-[13px] leading-relaxed text-[#ebebf5]/60">
-              Strict mode isolates video frames with browser sandboxing and credentialless cookie
-              isolation so pop-ups, trackers, downloads, and tab redirects are blocked natively.
+              Bundled Manifest V3 extension and Tampermonkey script block 75+ ad networks, popups,
+              VAST pre-rolls, and invisible click-traps directly inside embed frames.
             </p>
           </div>
 
           <div className="hig-frosted rounded-[18px] p-5">
             <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#0a84ff]/15 text-[#0a84ff]">
-              <GlobeLock className="h-4.5 w-4.5" />
+              <Lock className="h-4.5 w-4.5" />
             </span>
-            <h3 className="mt-3 text-[15px] font-semibold text-white">2. Sanitized Proxy Shield</h3>
+            <h3 className="mt-3 text-[15px] font-semibold text-white">2. Sandbox &amp; Hijack Guard</h3>
             <p className="mt-1.5 text-[13px] leading-relaxed text-[#ebebf5]/60">
-              Experimental Proxy Shield strips ad scripts server-side and injects a first-run
-              runtime blocker inside an opaque sandbox—with automatic fallback if blocked.
+              Without the companion, Strict Sandbox blocks popups natively while Balanced mode adds
+              unload prompts, pop-under hijack detection, and strict CSP/Referrer policies.
             </p>
           </div>
 
@@ -470,10 +598,10 @@ export function SettingsPage() {
             <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#bf5af2]/15 text-[#bf5af2]">
               <Radio className="h-4.5 w-4.5" />
             </span>
-            <h3 className="mt-3 text-[15px] font-semibold text-white">3. Direct HLS &amp; Hijack Guard</h3>
+            <h3 className="mt-3 text-[15px] font-semibold text-white">3. Direct HLS.js Option</h3>
             <p className="mt-1.5 text-[13px] leading-relaxed text-[#ebebf5]/60">
-              Native HLS.js plays streams with zero third-party frames, while Balanced mode watches
-              for background pop-under tab hijacks and verifies all player messages.
+              Native HLS.js streams video directly with zero third-party frames, while embed
+              watch-progress messages are origin-verified before saving locally.
             </p>
           </div>
         </div>

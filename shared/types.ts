@@ -9,7 +9,7 @@ export type EmbedProviderId =
   | 'vidsrcme'
   | 'vidsrcto'
   | 'vidsrcsh';
-export type AdShieldMode = 'proxy' | 'strict' | 'balanced';
+export type AdShieldMode = 'strict' | 'balanced';
 
 export interface MediaItem {
   id: string;
@@ -69,13 +69,11 @@ export interface ResolvedProvider {
   name: string;
   domain: string;
   embedUrl: string | null;
-  proxyUrl: string | null;
   available: boolean;
   reason?: string;
   supportsSubDub: boolean;
   supportsProgressPostMessage: boolean;
   sandboxCompatible: boolean;
-  proxySupported: boolean;
   adPressure: 'low' | 'medium' | 'high';
   recommendedShieldMode: AdShieldMode;
   notes: string;
@@ -92,8 +90,6 @@ export interface ProviderResolveResponse {
   securityPolicy: {
     allowedEmbedOrigins: string[];
     sandboxStrictTokens: string;
-    sandboxProxyTokens: string;
-    proxyEndpoint: string;
     recommendedMode: AdShieldMode;
   };
 }

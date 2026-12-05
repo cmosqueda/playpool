@@ -11,7 +11,6 @@ import {
   getAllowedEmbedOrigins,
   isAllowedEmbedUrl,
   isSafeHlsUrl,
-  SANDBOX_PROXY_TOKENS,
   SANDBOX_STRICT_TOKENS,
 } from '../security/adShield.js';
 import { ANIME_ID_MAP, DEMO_HLS_STREAMS } from '../data/mockCatalog.js';
@@ -32,11 +31,6 @@ export interface ResolveInput {
 function validateUrl(url: string | null): string | null {
   if (!url) return null;
   return isAllowedEmbedUrl(url) ? url : null;
-}
-
-function buildProxyUrl(url: string | null): string | null {
-  if (!url) return null;
-  return `/api/embed/proxy?url=${encodeURIComponent(url)}`;
 }
 
 export function resolveEmbedProviders(input: ResolveInput): ProviderResolveResponse {
@@ -195,119 +189,101 @@ export function resolveEmbedProviders(input: ResolveInput): ProviderResolveRespo
       name: 'VidLink',
       domain: 'vidlink.pro',
       embedUrl: safeVidlink,
-      proxyUrl: buildProxyUrl(safeVidlink),
       available: Boolean(safeVidlink),
       reason: vidlinkReason,
       supportsSubDub: mediaType === 'anime' && Boolean(malId),
       supportsProgressPostMessage: true,
       sandboxCompatible: true,
-      proxySupported: true,
       adPressure: 'low',
       recommendedShieldMode: 'strict',
       notes:
         mediaType === 'anime'
           ? `Direct MAL anime endpoint (${audio.toUpperCase()}) with watch-progress events.`
-          : 'Cleanest default source. Supports Strict Sandbox and watch-progress sync.',
+          : 'Cleanest default source. Works with Strict Sandbox and watch-progress sync.',
     },
     {
       id: 'vidfast',
       name: 'VidFast',
       domain: 'vidfast.pro',
       embedUrl: safeVidfast,
-      proxyUrl: buildProxyUrl(safeVidfast),
       available: Boolean(safeVidfast),
       reason: vidfastReason,
       supportsSubDub: false,
       supportsProgressPostMessage: true,
       sandboxCompatible: true,
-      proxySupported: true,
       adPressure: 'low',
       recommendedShieldMode: 'strict',
-      notes: 'High-speed TMDB embed player with adaptive streams, Strict Sandbox, and progress sync.',
+      notes: 'High-speed TMDB embed player with adaptive streams and watch-progress sync.',
     },
     {
       id: 'cinesrc',
       name: 'CineSrc',
       domain: 'cinesrc.st',
       embedUrl: safeCinesrc,
-      proxyUrl: buildProxyUrl(safeCinesrc),
       available: Boolean(safeCinesrc),
       reason: cinesrcReason,
       supportsSubDub: false,
       supportsProgressPostMessage: false,
       sandboxCompatible: true,
-      proxySupported: true,
       adPressure: 'medium',
       recommendedShieldMode: 'strict',
-      notes:
-        'TMDB-backed embed mirror. Works with Strict Sandbox and experimental Proxy Shield.',
+      notes: 'TMDB-backed embed mirror. Pair with PlayPool Chrome Shield for zero pop-ups.',
     },
     {
       id: 'twoembed',
       name: '2Embed',
       domain: 'www.2embed.cc',
       embedUrl: safeTwoembed,
-      proxyUrl: buildProxyUrl(safeTwoembed),
       available: Boolean(safeTwoembed),
       reason: twoembedReason,
       supportsSubDub: false,
       supportsProgressPostMessage: false,
       sandboxCompatible: true,
-      proxySupported: true,
       adPressure: 'medium',
-      recommendedShieldMode: 'proxy',
-      notes: 'Multi-mirror TMDB embed. Proxy Shield strips injected popunder scripts.',
+      recommendedShieldMode: 'strict',
+      notes: 'Multi-mirror TMDB embed. Pair with PlayPool Chrome Shield to remove overlays.',
     },
     {
       id: 'vidsrcme',
       name: 'VidSrc.me',
       domain: 'vidsrc.me',
       embedUrl: safeVidsrcme,
-      proxyUrl: buildProxyUrl(safeVidsrcme),
       available: Boolean(safeVidsrcme),
       reason: vidsrcmeReason,
       supportsSubDub: false,
       supportsProgressPostMessage: false,
       sandboxCompatible: false,
-      proxySupported: true,
       adPressure: 'high',
-      recommendedShieldMode: 'proxy',
-      notes:
-        'Classic VidSrc embed (anti-sandbox). Try Proxy Shield first; switch to Balanced if blocked.',
+      recommendedShieldMode: 'balanced',
+      notes: 'Anti-sandbox mirror. Use PlayPool Chrome Shield (or Balanced mode) for playback.',
     },
     {
       id: 'vidsrcto',
       name: 'VidSrc.to',
       domain: 'vidsrc.to',
       embedUrl: safeVidsrcto,
-      proxyUrl: buildProxyUrl(safeVidsrcto),
       available: Boolean(safeVidsrcto),
       reason: vidsrctoReason,
       supportsSubDub: false,
       supportsProgressPostMessage: false,
       sandboxCompatible: false,
-      proxySupported: true,
       adPressure: 'high',
-      recommendedShieldMode: 'proxy',
-      notes:
-        'Mirror embed (anti-sandbox). Try Proxy Shield first; switch to Balanced if the mirror blocks sandboxing.',
+      recommendedShieldMode: 'balanced',
+      notes: 'Anti-sandbox mirror. Use PlayPool Chrome Shield (or Balanced mode) for playback.',
     },
     {
       id: 'vidsrcsh',
       name: 'VidSrc.sh',
       domain: 'vidsrc.sh',
       embedUrl: safeVidsrcsh,
-      proxyUrl: buildProxyUrl(safeVidsrcsh),
       available: Boolean(safeVidsrcsh),
       reason: vidsrcshReason,
       supportsSubDub: false,
       supportsProgressPostMessage: false,
       sandboxCompatible: false,
-      proxySupported: true,
       adPressure: 'high',
-      recommendedShieldMode: 'proxy',
-      notes:
-        'Backup embed (anti-sandbox). Try Proxy Shield first or switch to Balanced with Focus Guard.',
+      recommendedShieldMode: 'balanced',
+      notes: 'Anti-sandbox backup mirror. Use PlayPool Chrome Shield (or Balanced mode) for playback.',
     },
   ];
 
@@ -327,8 +303,6 @@ export function resolveEmbedProviders(input: ResolveInput): ProviderResolveRespo
     securityPolicy: {
       allowedEmbedOrigins: getAllowedEmbedOrigins(),
       sandboxStrictTokens: SANDBOX_STRICT_TOKENS,
-      sandboxProxyTokens: SANDBOX_PROXY_TOKENS,
-      proxyEndpoint: '/api/embed/proxy',
       recommendedMode: 'strict',
     },
   };

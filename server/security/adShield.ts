@@ -24,14 +24,6 @@ export const CORE_EMBED_ORIGINS = [
 export const SANDBOX_STRICT_TOKENS =
   'allow-scripts allow-same-origin allow-forms allow-presentation';
 
-/**
- * Opaque-origin sandbox tokens for Sanitized Proxy Shield mode.
- * Deliberately OMITS allow-same-origin (so proxied third-party scripts CANNOT access
- * PlayPool's IndexedDB, localStorage, cookies, or parent DOM), plus omits popups,
- * top-navigation, modals, and downloads.
- */
-export const SANDBOX_PROXY_TOKENS = 'allow-scripts allow-forms allow-presentation';
-
 export function getAllowedEmbedOrigins(): string[] {
   const extra = (process.env.EXTRA_FRAME_ORIGINS ?? '')
     .split(',')

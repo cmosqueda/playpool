@@ -1,0 +1,32 @@
+/* Cosmetic ad & click-trap hiding injected into supported streaming embed frames */
+[id*="ad-banner"],
+[class*="ad-banner"],
+[id*="ad_banner"],
+[class*="ad_banner"],
+[id*="popunder"],
+[class*="popunder"],
+[id*="ad-overlay"],
+[class*="ad-overlay"],
+.ad-container,
+.ads-wrapper,
+.video-ad-overlay,
+.vast-blocker,
+iframe[src*="doubleclick"],
+iframe[src*="googlesyndication"],
+iframe[src*="exoclick"],
+iframe[src*="popads"],
+iframe[src*="popcash"],
+iframe[src*="adsterra"],
+iframe[src*="hilltopads"],
+iframe[src*="monetag"],
+iframe[src*="chaturbate"],
+iframe[src*="stripchat"],
+iframe[src*="bongacams"],
+iframe[src*="tsyndicate"] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  opacity: 0 !important;
+}

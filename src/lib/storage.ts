@@ -63,6 +63,7 @@ export interface UserPreferences {
   preferredProvider: EmbedProviderId;
   preferredAudio: AudioTrack;
   blockUnloadRedirects: boolean;
+  credentiallessEmbeds: boolean;
   showSecurityTips: boolean;
   fluidAnimations: boolean;
 }
@@ -77,6 +78,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   preferredProvider: 'vidlink',
   preferredAudio: 'sub',
   blockUnloadRedirects: true,
+  credentiallessEmbeds: false,
   showSecurityTips: true,
   fluidAnimations: true,
 };
@@ -181,10 +183,7 @@ export function getPreferences(): UserPreferences {
     }
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
     return {
-      adShieldMode:
-        parsed.adShieldMode === 'proxy' || parsed.adShieldMode === 'balanced'
-          ? parsed.adShieldMode
-          : 'strict',
+      adShieldMode: parsed.adShieldMode === 'balanced' ? 'balanced' : 'strict',
       preferredProvider:
         parsed.preferredProvider === 'vidfast' ||
         parsed.preferredProvider === 'cinesrc' ||
@@ -196,6 +195,7 @@ export function getPreferences(): UserPreferences {
           : 'vidlink',
       preferredAudio: parsed.preferredAudio === 'dub' ? 'dub' : 'sub',
       blockUnloadRedirects: parsed.blockUnloadRedirects ?? true,
+      credentiallessEmbeds: parsed.credentiallessEmbeds ?? false,
       showSecurityTips: parsed.showSecurityTips ?? true,
       fluidAnimations: parsed.fluidAnimations ?? !prefersReduced,
     };

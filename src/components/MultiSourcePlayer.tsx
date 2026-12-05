@@ -4,15 +4,16 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Download,
+  ExternalLink,
   Lock,
+  Puzzle,
   Radio,
   RefreshCw,
   Server,
   Shield,
   ShieldAlert,
   ShieldCheck,
-  ShieldPlus,
-  Sparkles,
 } from 'lucide-react';
 import type {
   AdShieldMode,
@@ -23,13 +24,12 @@ import type {
 } from '@shared/types';
 import {
   attachPopunderDetector,
-  isProxyReadyEvent,
-  parseProxyFallbackEvent,
-  parseProxyShieldTelemetry,
+  parseCompanionTelemetry,
   parseValidatedProgressEvent,
-  SANDBOX_PROXY_ATTR,
   SANDBOX_STRICT_ATTR,
   subscribeBlockedPopups,
+  subscribeCompanionShield,
+  type CompanionShieldState,
   type ShieldTelemetryCounts,
 } from '@/lib/adShieldClient';
 import { getPreferences, savePreferences, saveWatchProgress } from '@/lib/storage';
@@ -73,14 +73,19 @@ export function MultiSourcePlayer({
   );
   const [shieldMode, setShieldMode] = useState<AdShieldMode>(initialPrefs.adShieldMode);
   const [redirectGuard, setRedirectGuard] = useState<boolean>(initialPrefs.blockUnloadRedirects);
+  const [credentialless, setCredentialless] = useState<boolean>(initialPrefs.credentiallessEmbeds);
   const [iframeKey, setIframeKey] = useState<number>(0);
   const [blockedPopups, setBlockedPopups] = useState<number>(0);
-  const [proxyStats, setProxyStats] = useState<ShieldTelemetryCounts>(EMPTY_TELEMETRY);
-  const [proxyReady, setProxyReady] = useState<boolean>(false);
-  const [proxyFallbacks, setProxyFallbacks] = useState<Partial<Record<EmbedProviderId, string>>>({});
+  const [companion, setCompanion] = useState<CompanionShieldState>({
+    active: false,
+    source: null,
+    version: null,
+  });
+  const [companionStats, setCompanionStats] = useState<ShieldTelemetryCounts>(EMPTY_TELEMETRY);
   const [hijacksDetected, setHijacksDetected] = useState<number>(0);
   const [lastSyncedSeconds, setLastSyncedSeconds] = useState<number | null>(null);
   const [showShieldDetails, setShowShieldDetails] = useState<boolean>(false);
+  const [showCompanionSetup, setShowCompanionSetup] = useState<boolean>(false);
 
   const providers = resolved?.providers ?? [];
 
@@ -96,116 +101,78 @@ export function MultiSourcePlayer({
   }, [providers, selectedProvider]);
 
   useEffect(() => subscribeBlockedPopups(setBlockedPopups), []);
+  useEffect(() => subscribeCompanionShield(setCompanion), []);
 
   const activeProvider = providers.find((p) => p.id === selectedProvider) ?? providers[0] ?? null;
 
-  const fallbackReason = activeProvider ? proxyFallbacks[activeProvider.id] : undefined;
-  const effectiveMode: AdShieldMode = useMemo(() => {
-    if (shieldMode !== 'proxy') return shieldMode;
-    if (!activeProvider?.proxyUrl || fallbackReason) {
-      return activeProvider?.sandboxCompatible === false ? 'balanced' : 'strict';
-    }
-    return 'proxy';
-  }, [shieldMode, activeProvider, fallbackReason]);
-
-  const effectiveIframeSrc = useMemo(() => {
-    if (!activeProvider?.available) return null;
-    if (effectiveMode === 'proxy' && activeProvider.proxyUrl) {
-      return activeProvider.proxyUrl;
-    }
-    return activeProvider.embedUrl;
-  }, [activeProvider, effectiveMode]);
-
-  // Reset per-frame telemetry when switching provider / mode / reloading
+  // Reset per-frame telemetry when switching provider / reloading
   useEffect(() => {
-    setProxyStats(EMPTY_TELEMETRY);
-    setProxyReady(false);
-  }, [selectedProvider, effectiveMode, iframeKey, media.id, season, episode, audio]);
+    setCompanionStats(EMPTY_TELEMETRY);
+    setHijacksDetected(0);
+  }, [selectedProvider, iframeKey, media.id, season, episode, audio]);
 
-  // Apply Chrome 110+ credentialless attribute on direct cross-origin embeds to isolate ad cookies/storage
+  // Opt-in Chrome credentialless isolation (OFF by default for maximum stream compatibility)
   const setIframeElement = useCallback(
     (node: HTMLIFrameElement | null) => {
       iframeRef.current = node;
       if (!node) return;
-      if (effectiveMode !== 'proxy') {
+      if (credentialless && !companion.active) {
         node.setAttribute('credentialless', '');
       } else {
         node.removeAttribute('credentialless');
       }
     },
-    [effectiveMode]
+    [credentialless, companion.active]
   );
 
-  // Unload redirect guard (active when sandbox is relaxed in Balanced mode)
+  // When the PlayPool Companion Extension/Userscript is active, omit restrictive sandbox so all 7
+  // sources remain 100% playable while the companion blocks ads, popups, and overlays natively.
+  const applySandbox = !companion.active && shieldMode === 'strict';
+
+  // Unload redirect guard (active when iframe sandbox is relaxed)
   useEffect(() => {
-    if (!redirectGuard || playerMode !== 'embed' || effectiveMode !== 'balanced') return;
+    if (!redirectGuard || playerMode !== 'embed' || applySandbox) return;
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = '';
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [redirectGuard, playerMode, effectiveMode]);
+  }, [redirectGuard, playerMode, applySandbox]);
 
-  // Popunder / focus-hijack heuristic detector in Balanced mode
+  // Pop-under / focus-hijack heuristic detector when running unsandboxed without companion
   useEffect(() => {
-    if (playerMode !== 'embed' || effectiveMode !== 'balanced') return;
+    if (playerMode !== 'embed' || applySandbox || companion.active) return;
     return attachPopunderDetector({
       isPointerOverPlayer: () => pointerOverPlayerRef.current,
       onHijackDetected: () => {
         setHijacksDetected((c) => c + 1);
         toast.warning(
           'Pop-under Tab Hijack Detected',
-          'Switch to Proxy Shield or a Strict-compatible source like VidLink for cleaner playback.'
+          'Install the PlayPool Chrome Shield extension or switch to a Strict-compatible source.'
         );
       },
     });
-  }, [playerMode, effectiveMode]);
+  }, [playerMode, applySandbox, companion.active]);
 
-  // Unified postMessage listener: proxy telemetry, proxy auto-fallback, and validated watch progress
+  // Unified postMessage listener: companion blocked telemetry + origin-validated watch progress
   useEffect(() => {
     if (playerMode !== 'embed') return;
     const allowedOrigins = resolved?.securityPolicy.allowedEmbedOrigins;
 
     const handleMessage = (event: MessageEvent) => {
-      const activeWin = iframeRef.current?.contentWindow ?? null;
-
-      // 1) Proxy Shield live telemetry
-      if (effectiveMode === 'proxy') {
-        const telemetry = parseProxyShieldTelemetry(event, activeWin);
-        if (telemetry) {
-          setProxyStats((prev) => ({
-            scripts: prev.scripts + telemetry.scripts,
-            requests: prev.requests + telemetry.requests,
-            popups: prev.popups + telemetry.popups,
-            overlays: prev.overlays + telemetry.overlays,
-          }));
-          return;
-        }
-
-        if (isProxyReadyEvent(event, activeWin)) {
-          setProxyReady(true);
-          return;
-        }
-
-        const fallback = parseProxyFallbackEvent(event, activeWin);
-        if (fallback && activeProvider) {
-          const fallbackTarget = activeProvider.sandboxCompatible ? 'Strict Sandbox' : 'Balanced Mode';
-          setProxyFallbacks((prev) => ({ ...prev, [activeProvider.id]: fallback.reason }));
-          toast.info(
-            `Proxy bypassed by ${activeProvider.name}`,
-            `Automatically switched to ${fallbackTarget} so playback continues smoothly.`
-          );
-          return;
-        }
+      const telemetry = parseCompanionTelemetry(event);
+      if (telemetry) {
+        setCompanionStats((prev) => ({
+          scripts: prev.scripts + telemetry.scripts,
+          requests: prev.requests + telemetry.requests,
+          popups: prev.popups + telemetry.popups,
+          overlays: prev.overlays + telemetry.overlays,
+        }));
+        return;
       }
 
-      // 2) Validated watch-progress sync
-      const parsed = parseValidatedProgressEvent(
-        event,
-        allowedOrigins,
-        effectiveMode === 'proxy' ? activeWin : null
-      );
+      const parsed = parseValidatedProgressEvent(event, allowedOrigins);
       if (!parsed) return;
       setLastSyncedSeconds(Math.floor(parsed.currentTime));
       void saveWatchProgress({
@@ -225,7 +192,7 @@ export function MultiSourcePlayer({
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [playerMode, resolved, media, season, episode, audio, selectedProvider, effectiveMode, activeProvider]);
+  }, [playerMode, resolved, media, season, episode, audio, selectedProvider]);
 
   useEffect(() => {
     void saveWatchProgress({
@@ -268,23 +235,11 @@ export function MultiSourcePlayer({
   const handleToggleShield = (mode: AdShieldMode) => {
     setShieldMode(mode);
     savePreferences({ adShieldMode: mode });
-    if (mode === 'proxy' && activeProvider) {
-      setProxyFallbacks((prev) => {
-        const next = { ...prev };
-        delete next[activeProvider.id];
-        return next;
-      });
-    }
     setIframeKey((k) => k + 1);
-    if (mode === 'proxy') {
-      toast.success(
-        'Proxy Shield Active (Beta)',
-        'Strips ad scripts, intercepts ad requests, and removes click-trap overlays.'
-      );
-    } else if (mode === 'strict') {
-      toast.success('Strict Sandbox Active', 'Pop-ups, cookies, and tab redirects isolated.');
+    if (mode === 'strict') {
+      toast.success('Strict Sandbox Active', 'Pop-ups and tab redirects blocked by browser sandbox.');
     } else {
-      toast.warning('Balanced Mode Active', 'Sandbox relaxed; Focus Hijack Guard active.');
+      toast.warning('Balanced Mode Active', 'Sandbox relaxed for mirror compatibility.');
     }
   };
 
@@ -293,21 +248,27 @@ export function MultiSourcePlayer({
     savePreferences({ blockUnloadRedirects: checked });
   };
 
-  const sandboxStrictTokens =
+  const handleToggleCredentialless = (checked: boolean) => {
+    setCredentialless(checked);
+    savePreferences({ credentiallessEmbeds: checked });
+    setIframeKey((k) => k + 1);
+    toast.info(
+      checked ? 'Cookie Isolation Enabled' : 'Cookie Isolation Disabled',
+      checked
+        ? 'Embeds run credentialless. Turn off if a player refuses to load.'
+        : 'Standard embed storage restored for full compatibility.'
+    );
+  };
+
+  const sandboxTokens =
     resolved?.securityPolicy.sandboxStrictTokens || SANDBOX_STRICT_ATTR;
-  const sandboxProxyTokens =
-    resolved?.securityPolicy.sandboxProxyTokens || SANDBOX_PROXY_ATTR;
 
-  const activeSandboxAttr =
-    effectiveMode === 'proxy'
-      ? sandboxProxyTokens
-      : effectiveMode === 'strict'
-        ? sandboxStrictTokens
-        : undefined;
-
-  const totalProxyBlocked =
-    proxyStats.scripts + proxyStats.requests + proxyStats.popups + proxyStats.overlays;
-  const totalBlockedCount = totalProxyBlocked + blockedPopups;
+  const companionTotalBlocked =
+    companionStats.scripts +
+    companionStats.requests +
+    companionStats.popups +
+    companionStats.overlays;
+  const totalBlockedCount = companionTotalBlocked + blockedPopups;
 
   const cleanStrictFallbackProvider = providers.find(
     (p) => p.available && p.sandboxCompatible && p.id !== activeProvider?.id
@@ -412,17 +373,17 @@ export function MultiSourcePlayer({
             }}
             className="relative aspect-video w-full overflow-hidden rounded-[20px] bg-black ring-1 ring-white/[0.1]"
           >
-            {activeProvider?.available && effectiveIframeSrc ? (
+            {activeProvider?.available && activeProvider.embedUrl ? (
               <iframe
                 ref={setIframeElement}
-                key={`${activeProvider.id}-${effectiveIframeSrc}-${effectiveMode}-${iframeKey}`}
-                src={effectiveIframeSrc}
+                key={`${activeProvider.id}-${activeProvider.embedUrl}-${applySandbox}-${credentialless}-${iframeKey}`}
+                src={activeProvider.embedUrl}
                 title={`${media.title} — ${activeProvider.name}`}
                 className="h-full w-full border-0"
                 allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
                 allowFullScreen
                 referrerPolicy="no-referrer"
-                sandbox={activeSandboxAttr}
+                sandbox={applySandbox ? sandboxTokens : undefined}
               />
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
@@ -472,7 +433,7 @@ export function MultiSourcePlayer({
                           className={`h-1.5 w-1.5 rounded-full ${
                             !provider.available
                               ? 'bg-white/20'
-                              : provider.sandboxCompatible
+                              : companion.active || provider.sandboxCompatible
                                 ? 'bg-[#30d158]'
                                 : 'bg-[#ff9f0a]'
                           }`}
@@ -513,15 +474,8 @@ export function MultiSourcePlayer({
                   <span className="font-medium text-[#ebebf5]/75">{activeProvider.domain}</span> —{' '}
                   {activeProvider.notes}
                 </p>
-                {!activeProvider.sandboxCompatible && effectiveMode === 'strict' && (
+                {!companion.active && !activeProvider.sandboxCompatible && shieldMode === 'strict' && (
                   <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleShield('proxy')}
-                      className="rounded-full bg-[#0a84ff]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#409cff] hover:bg-[#0a84ff]/25"
-                    >
-                      Try Proxy Shield
-                    </button>
                     <button
                       type="button"
                       onClick={() => handleToggleShield('balanced')}
@@ -529,28 +483,31 @@ export function MultiSourcePlayer({
                     >
                       Use Balanced
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowCompanionSetup(true)}
+                      className="rounded-full bg-[#0a84ff]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#409cff] hover:bg-[#0a84ff]/25"
+                    >
+                      Get Chrome Shield
+                    </button>
                   </div>
                 )}
               </div>
             )}
           </div>
 
-          {/* Flat Frosted Popup, Overlay & Proxy Shield Strip */}
+          {/* Flat Frosted Popup, Companion & Redirect Shield Strip */}
           <div className="hig-frosted rounded-[16px] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
-                    effectiveMode === 'proxy'
-                      ? 'bg-[#0a84ff]/15 text-[#409cff]'
-                      : effectiveMode === 'strict'
-                        ? 'bg-[#30d158]/15 text-[#30d158]'
-                        : 'bg-[#ff9f0a]/15 text-[#ff9f0a]'
+                    companion.active || shieldMode === 'strict'
+                      ? 'bg-[#30d158]/15 text-[#30d158]'
+                      : 'bg-[#ff9f0a]/15 text-[#ff9f0a]'
                   }`}
                 >
-                  {effectiveMode === 'proxy' ? (
-                    <ShieldPlus className="h-4.5 w-4.5" />
-                  ) : effectiveMode === 'strict' ? (
+                  {companion.active || shieldMode === 'strict' ? (
                     <ShieldCheck className="h-4.5 w-4.5" />
                   ) : (
                     <ShieldAlert className="h-4.5 w-4.5" />
@@ -559,90 +516,86 @@ export function MultiSourcePlayer({
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[13px] font-semibold text-[#f5f5f7]">
-                      Ad, Popup &amp; Redirect Shield
+                      Ad &amp; Popup Shield
                     </span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                        effectiveMode === 'proxy'
-                          ? 'bg-[#0a84ff]/15 text-[#409cff]'
-                          : effectiveMode === 'strict'
+                        companion.active
+                          ? 'bg-[#30d158]/20 text-[#30d158]'
+                          : shieldMode === 'strict'
                             ? 'bg-[#30d158]/15 text-[#30d158]'
                             : 'bg-[#ff9f0a]/15 text-[#ff9f0a]'
                       }`}
                     >
-                      {effectiveMode === 'proxy'
-                        ? proxyReady
-                          ? 'Proxy Shield Active'
-                          : 'Proxy Shield (Beta)'
-                        : effectiveMode === 'strict'
+                      {companion.active
+                        ? companion.source === 'extension'
+                          ? `Chrome Extension Active`
+                          : `Userscript Shield Active`
+                        : shieldMode === 'strict'
                           ? 'Strict Sandbox'
                           : 'Balanced'}
                     </span>
-                    {shieldMode === 'proxy' && fallbackReason && (
-                      <span className="rounded-full bg-[#ff9f0a]/15 px-2 py-0.5 text-[10px] font-medium text-[#ffb340]">
-                        Auto-fallback
-                      </span>
-                    )}
                     {totalBlockedCount > 0 && (
                       <span className="rounded-full bg-[#30d158]/15 px-2 py-0.5 text-[10px] font-semibold text-[#30d158]">
                         {totalBlockedCount} blocked
                       </span>
                     )}
-                    {hijacksDetected > 0 && effectiveMode === 'balanced' && (
+                    {hijacksDetected > 0 && !companion.active && shieldMode === 'balanced' && (
                       <span className="rounded-full bg-[#ff453a]/15 px-2 py-0.5 text-[10px] font-semibold text-[#ff6961]">
                         {hijacksDetected} hijack{hijacksDetected > 1 ? 's' : ''} detected
                       </span>
                     )}
                   </div>
                   <p className="mt-0.5 text-[12px] text-[#ebebf5]/55">
-                    {effectiveMode === 'proxy'
-                      ? 'Sanitizes embed HTML, strips ad scripts, intercepts ad requests, and kills click-trap overlays inside an opaque sandbox.'
-                      : effectiveMode === 'strict'
-                        ? 'Blocks popups, tab redirects, and third-party ad cookies via Strict Sandbox + credentialless isolation.'
-                        : 'Sandbox relaxed for anti-sandbox mirrors. Credentialless isolation, unload guard, and focus-hijack detection stay active.'}
+                    {companion.active
+                      ? 'PlayPool Companion is blocking ad networks, pop-ups, VAST pre-rolls, and overlays natively across all 7 sources with full playback compatibility.'
+                      : shieldMode === 'strict'
+                        ? 'Blocks popups and redirects via browser sandbox. For zero in-player ads in Chrome on every mirror, install PlayPool Chrome Shield.'
+                        : 'Sandbox relaxed for mirror compatibility. Unload & Focus Hijack Guards stay active.'}
                   </p>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="hig-segmented inline-flex rounded-[10px] p-0.5 text-[12px]">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleShield('proxy')}
-                    className={`inline-flex items-center gap-1 rounded-[8px] px-2.5 py-1 font-medium transition ${
-                      shieldMode === 'proxy'
-                        ? 'hig-segmented-active font-semibold'
-                        : 'text-[#ebebf5]/55 hover:text-white'
-                    }`}
-                  >
-                    <Sparkles className="h-3 w-3 text-[#409cff]" />
-                    Proxy
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleShield('strict')}
-                    className={`inline-flex items-center gap-1 rounded-[8px] px-2.5 py-1 font-medium transition ${
-                      shieldMode === 'strict'
-                        ? 'hig-segmented-active font-semibold'
-                        : 'text-[#ebebf5]/55 hover:text-white'
-                    }`}
-                  >
-                    <Lock className="h-3 w-3 text-[#30d158]" />
-                    Strict
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleShield('balanced')}
-                    className={`inline-flex items-center gap-1 rounded-[8px] px-2.5 py-1 font-medium transition ${
-                      shieldMode === 'balanced'
-                        ? 'hig-segmented-active font-semibold'
-                        : 'text-[#ebebf5]/55 hover:text-white'
-                    }`}
-                  >
-                    <Shield className="h-3 w-3 text-[#ff9f0a]" />
-                    Balanced
-                  </button>
-                </div>
+                {!companion.active && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setShowCompanionSetup((s) => !s)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#0a84ff] px-3 py-1.5 text-[12px] font-semibold text-white transition hover:bg-[#0071e3]"
+                    >
+                      <Puzzle className="h-3.5 w-3.5" />
+                      Chrome Shield
+                    </button>
+
+                    <div className="hig-segmented inline-flex rounded-[10px] p-0.5 text-[12px]">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleShield('strict')}
+                        className={`inline-flex items-center gap-1 rounded-[8px] px-2.5 py-1 font-medium transition ${
+                          shieldMode === 'strict'
+                            ? 'hig-segmented-active font-semibold'
+                            : 'text-[#ebebf5]/55 hover:text-white'
+                        }`}
+                      >
+                        <Lock className="h-3 w-3 text-[#30d158]" />
+                        Strict
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleShield('balanced')}
+                        className={`inline-flex items-center gap-1 rounded-[8px] px-2.5 py-1 font-medium transition ${
+                          shieldMode === 'balanced'
+                            ? 'hig-segmented-active font-semibold'
+                            : 'text-[#ebebf5]/55 hover:text-white'
+                        }`}
+                      >
+                        <Shield className="h-3 w-3 text-[#ff9f0a]" />
+                        Balanced
+                      </button>
+                    </div>
+                  </>
+                )}
 
                 <button
                   type="button"
@@ -659,18 +612,16 @@ export function MultiSourcePlayer({
               </div>
             </div>
 
-            {hijacksDetected > 0 && effectiveMode === 'balanced' && (
+            {hijacksDetected > 0 && !companion.active && shieldMode === 'balanced' && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-[#ff453a]/10 px-3.5 py-2.5 text-[12px] text-[#ffb4af]">
-                <span>
-                  This mirror attempted a pop-under tab hijack in Balanced mode.
-                </span>
+                <span>Pop-under tab hijack detected in Balanced mode.</span>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => handleToggleShield('proxy')}
+                    onClick={() => setShowCompanionSetup(true)}
                     className="rounded-full bg-[#0a84ff]/20 px-2.5 py-1 text-[11px] font-semibold text-[#64b0ff] hover:bg-[#0a84ff]/30"
                   >
-                    Try Proxy Shield
+                    Install Chrome Shield
                   </button>
                   {cleanStrictFallbackProvider && (
                     <button
@@ -688,32 +639,92 @@ export function MultiSourcePlayer({
               </div>
             )}
 
+            {/* Bundled Chrome Extension & Tampermonkey Userscript Quick Install Card */}
+            {showCompanionSetup && !companion.active && (
+              <div className="mt-3.5 grid gap-3 border-t border-white/[0.08] pt-3.5 text-[12px] md:grid-cols-2">
+                <div className="rounded-[12px] bg-white/[0.045] p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-semibold text-white">1. Chrome MV3 Extension (Recommended)</p>
+                    <span className="rounded-full bg-[#30d158]/15 px-2 py-0.5 text-[10px] font-semibold text-[#30d158]">
+                      100% Blocking
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[#ebebf5]/60">
+                    Blocks 75+ ad networks at Chrome&apos;s network layer before they load, plus
+                    pop-ups, VAST pre-rolls, and click-trap overlays—without breaking any video.
+                  </p>
+                  <ol className="mt-2 list-inside list-decimal space-y-0.5 text-[11px] text-[#ebebf5]/55">
+                    <li>Download and unzip the extension folder below.</li>
+                    <li>
+                      Open <code className="text-white">chrome://extensions</code> and enable{' '}
+                      <strong className="text-white">Developer mode</strong>.
+                    </li>
+                    <li>
+                      Click <strong className="text-white">Load unpacked</strong>, select the
+                      unzipped folder, then refresh PlayPool.
+                    </li>
+                  </ol>
+                  <a
+                    href="/playpool-shield-extension.zip"
+                    download="playpool-shield-extension.zip"
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-semibold text-black transition hover:bg-white/90"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Download Chrome Extension (.zip)
+                  </a>
+                </div>
+
+                <div className="rounded-[12px] bg-white/[0.045] p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-semibold text-white">2. Tampermonkey Userscript</p>
+                    <span className="rounded-full bg-[#0a84ff]/15 px-2 py-0.5 text-[10px] font-semibold text-[#409cff]">
+                      1-Click Install
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[#ebebf5]/60">
+                    Works in Chrome, Edge, Safari, and Firefox with Tampermonkey or Violentmonkey.
+                    Injects <code className="text-white">document-start</code> popup, network, and
+                    overlay blocking directly into embed frames.
+                  </p>
+                  <a
+                    href="/playpool-shield.user.js"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/[0.12] px-3.5 py-1.5 text-[12px] font-semibold text-white transition hover:bg-white/[0.18]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Install Userscript (.user.js)
+                  </a>
+                </div>
+              </div>
+            )}
+
             {showShieldDetails && (
               <div className="mt-3.5 space-y-3 border-t border-white/[0.08] pt-3.5 text-[12px]">
-                {effectiveMode === 'proxy' && (
+                {companion.active && (
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                     <div className="rounded-[10px] bg-white/[0.04] px-3 py-2">
-                      <p className="text-[11px] text-[#ebebf5]/45">Ad Scripts Stripped</p>
+                      <p className="text-[11px] text-[#ebebf5]/45">Ad Scripts Blocked</p>
                       <p className="mt-0.5 text-[16px] font-semibold text-white">
-                        {proxyStats.scripts}
+                        {companionStats.scripts}
                       </p>
                     </div>
                     <div className="rounded-[10px] bg-white/[0.04] px-3 py-2">
                       <p className="text-[11px] text-[#ebebf5]/45">Ad Requests Blocked</p>
                       <p className="mt-0.5 text-[16px] font-semibold text-white">
-                        {proxyStats.requests}
+                        {companionStats.requests}
                       </p>
                     </div>
                     <div className="rounded-[10px] bg-white/[0.04] px-3 py-2">
                       <p className="text-[11px] text-[#ebebf5]/45">Popups Neutered</p>
                       <p className="mt-0.5 text-[16px] font-semibold text-white">
-                        {proxyStats.popups + blockedPopups}
+                        {companionStats.popups + blockedPopups}
                       </p>
                     </div>
                     <div className="rounded-[10px] bg-white/[0.04] px-3 py-2">
                       <p className="text-[11px] text-[#ebebf5]/45">Overlays Killed</p>
                       <p className="mt-0.5 text-[16px] font-semibold text-white">
-                        {proxyStats.overlays}
+                        {companionStats.overlays}
                       </p>
                     </div>
                   </div>
@@ -721,20 +732,25 @@ export function MultiSourcePlayer({
 
                 <div className="grid gap-3 md:grid-cols-3">
                   <div className="rounded-[12px] bg-white/[0.04] p-3">
-                    <p className="font-semibold text-[#f5f5f7]">Sanitized Proxy Shield (Beta)</p>
+                    <p className="font-semibold text-[#f5f5f7]">Iframe Sandbox Lock</p>
                     <p className="mt-1 text-[#ebebf5]/55">
-                      Strips ad scripts server-side and injects a{' '}
-                      <code className="text-[#f5f5f7]">document_start</code> filter inside an
-                      opaque-origin sandbox. Auto-falls back if a mirror blocks proxying.
+                      Strict mode omits <code className="text-[#f5f5f7]">allow-popups</code> &amp;{' '}
+                      <code className="text-[#f5f5f7]">allow-top-navigation</code>. Auto-relaxes
+                      when PlayPool Chrome Shield is detected so all mirrors play smoothly.
                     </p>
                   </div>
                   <div className="rounded-[12px] bg-white/[0.04] p-3">
-                    <p className="font-semibold text-[#f5f5f7]">Credentialless Sandbox</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-semibold text-[#f5f5f7]">Cookie Isolation</p>
+                      <HigSwitch
+                        checked={credentialless}
+                        onChange={handleToggleCredentialless}
+                        ariaLabel="Toggle credentialless cookie isolation"
+                      />
+                    </div>
                     <p className="mt-1 text-[#ebebf5]/55">
-                      Direct embeds run with <code className="text-[#f5f5f7]">credentialless</code>{' '}
-                      isolation (Chrome 110+) + Strict Sandbox omitting{' '}
-                      <code className="text-[#f5f5f7]">allow-popups</code> &amp;{' '}
-                      <code className="text-[#f5f5f7]">allow-top-navigation</code>.
+                      Optional Chrome <code className="text-[#f5f5f7]">credentialless</code> frame
+                      isolation to block ad tracker cookies. Off by default for stream compatibility.
                     </p>
                   </div>
                   <div className="rounded-[12px] bg-white/[0.04] p-3">
@@ -747,8 +763,8 @@ export function MultiSourcePlayer({
                       />
                     </div>
                     <p className="mt-1 text-[#ebebf5]/55">
-                      In Balanced mode, prompts before tab redirects and alerts when a click triggers
-                      a background pop-under hijack.
+                      In Balanced mode, confirms unexpected tab redirects and detects pop-under tab
+                      hijacks automatically.
                     </p>
                   </div>
                 </div>

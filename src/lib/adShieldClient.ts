@@ -15,13 +15,6 @@ export const ALLOWED_EMBED_ORIGINS = [
 export const SANDBOX_STRICT_ATTR =
   'allow-scripts allow-same-origin allow-forms allow-presentation';
 
-/**
- * Opaque-origin sandbox tokens for Sanitized Proxy Shield mode.
- * Deliberately OMITS allow-same-origin so proxied third-party code cannot access
- * PlayPool's IndexedDB, localStorage, cookies, or parent DOM.
- */
-export const SANDBOX_PROXY_ATTR = 'allow-scripts allow-forms allow-presentation';
-
 export interface ValidatedProgressPayload {
   currentTime: number;
   duration: number;
@@ -35,24 +28,21 @@ export interface ShieldTelemetryCounts {
   overlays: number;
 }
 
-export interface ProxyFallbackEvent {
-  reason: string;
-  url: string;
+export interface CompanionShieldState {
+  active: boolean;
+  source: 'extension' | 'userscript' | null;
+  version: string | null;
 }
 
 /**
  * Strictly validates cross-origin postMessage events from allowlisted embed players
- * (or the active proxied player iframe verified by exact event.source match).
+ * (e.g. VidLink PLAYER_EVENT / MEDIA_DATA) so untrusted origins cannot inject data into IndexedDB.
  */
 export function parseValidatedProgressEvent(
   event: MessageEvent,
-  allowedOrigins: string[] = [...ALLOWED_EMBED_ORIGINS],
-  expectedProxySource?: Window | null
+  allowedOrigins: string[] = [...ALLOWED_EMBED_ORIGINS]
 ): ValidatedProgressPayload | null {
-  const isTrustedProxySource =
-    Boolean(expectedProxySource) && event.source === expectedProxySource;
-
-  if (!isTrustedProxySource && !allowedOrigins.includes(event.origin)) {
+  if (!allowedOrigins.includes(event.origin)) {
     return null;
   }
 
@@ -68,7 +58,6 @@ export function parseValidatedProgressEvent(
   if (!data || typeof data !== 'object') return null;
   const record = data as Record<string, unknown>;
 
-  // VidLink PLAYER_EVENT format: { type: 'PLAYER_EVENT', data: { event, currentTime, duration } }
   if (record.type === 'PLAYER_EVENT' && record.data && typeof record.data === 'object') {
     const inner = record.data as Record<string, unknown>;
     const currentTime = Number(inner.currentTime);
@@ -82,7 +71,6 @@ export function parseValidatedProgressEvent(
     }
   }
 
-  // Fallback progress shape: { currentTime, duration }
   if (typeof record.currentTime === 'number' && Number.isFinite(record.currentTime)) {
     return {
       currentTime: Math.max(0, record.currentTime),
@@ -98,19 +86,21 @@ export function parseValidatedProgressEvent(
 }
 
 /**
- * Parses live ad-blocking counts posted by PlayPool's injected proxy runtime.
- * Verified via strict event.source === iframe.contentWindow check (safe for opaque-origin iframes).
+ * Parses live blocked ad/popup telemetry posted by the PlayPool Shield Chrome Extension
+ * or Tampermonkey userscript running inside embed frames.
  */
-export function parseProxyShieldTelemetry(
-  event: MessageEvent,
-  expectedSource: Window | null
-): ShieldTelemetryCounts | null {
-  if (!expectedSource || event.source !== expectedSource) return null;
+export function parseCompanionTelemetry(event: MessageEvent): ShieldTelemetryCounts | null {
   if (!event.data || typeof event.data !== 'object') return null;
   const record = event.data as Record<string, unknown>;
-  if (record.type !== 'PLAYPOOL_SHIELD_TELEMETRY' || !record.counts || typeof record.counts !== 'object') {
+  if (
+    record.type !== 'PLAYPOOL_COMPANION_TELEMETRY' ||
+    !record.counts ||
+    typeof record.counts !== 'object'
+  ) {
     return null;
   }
+  if (record.source !== 'extension' && record.source !== 'userscript') return null;
+
   const c = record.counts as Record<string, unknown>;
   const safeNum = (v: unknown) =>
     typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 10000 ? Math.floor(v) : 0;
@@ -123,24 +113,65 @@ export function parseProxyShieldTelemetry(
   };
 }
 
-export function parseProxyFallbackEvent(
-  event: MessageEvent,
-  expectedSource: Window | null
-): ProxyFallbackEvent | null {
-  if (!expectedSource || event.source !== expectedSource) return null;
-  if (!event.data || typeof event.data !== 'object') return null;
-  const record = event.data as Record<string, unknown>;
-  if (record.type !== 'PLAYPOOL_PROXY_FALLBACK') return null;
-  return {
-    reason: typeof record.reason === 'string' ? record.reason : 'upstream_blocked',
-    url: typeof record.url === 'string' ? record.url : '',
-  };
-}
+/**
+ * Detects whether the PlayPool Chrome MV3 Extension or Tampermonkey Userscript is installed
+ * and subscribes to live handshake updates.
+ */
+export function subscribeCompanionShield(cb: (state: CompanionShieldState) => void): () => void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    cb({ active: false, source: null, version: null });
+    return () => {};
+  }
 
-export function isProxyReadyEvent(event: MessageEvent, expectedSource: Window | null): boolean {
-  if (!expectedSource || event.source !== expectedSource) return false;
-  if (!event.data || typeof event.data !== 'object') return false;
-  return (event.data as Record<string, unknown>).type === 'PLAYPOOL_PROXY_READY';
+  const readFromDataset = (): CompanionShieldState => {
+    const src = document.documentElement.dataset.playpoolShield;
+    if (src === 'extension' || src === 'userscript') {
+      return {
+        active: true,
+        source: src,
+        version: document.documentElement.dataset.playpoolShieldVersion || '1.0.0',
+      };
+    }
+    return { active: false, source: null, version: null };
+  };
+
+  cb(readFromDataset());
+
+  const handleMessage = (event: MessageEvent) => {
+    if (event.origin !== window.location.origin || !event.data || typeof event.data !== 'object') {
+      return;
+    }
+    const record = event.data as Record<string, unknown>;
+    if (
+      record.type === 'PLAYPOOL_COMPANION_HELLO' &&
+      (record.source === 'extension' || record.source === 'userscript')
+    ) {
+      cb({
+        active: true,
+        source: record.source,
+        version: typeof record.version === 'string' ? record.version : '1.0.0',
+      });
+    }
+  };
+
+  window.addEventListener('message', handleMessage);
+
+  // Ping any already-loaded companion content script
+  try {
+    window.postMessage({ type: 'PLAYPOOL_COMPANION_PING' }, window.location.origin);
+  } catch {
+    // ignore
+  }
+
+  const retryTimer = window.setTimeout(() => {
+    const current = readFromDataset();
+    if (current.active) cb(current);
+  }, 600);
+
+  return () => {
+    window.removeEventListener('message', handleMessage);
+    window.clearTimeout(retryTimer);
+  };
 }
 
 export function validateClientHlsUrl(rawUrl: string): { valid: boolean; reason?: string } {
@@ -217,7 +248,6 @@ export function attachPopunderDetector(options: {
   const handleVisibilityChange = () => {
     if (document.visibilityState !== 'hidden') return;
     const now = Date.now();
-    // Classic popunder/popup-tab signature: user clicks inside iframe (blur) and <1.2s later tab hides
     if (now - lastIframeFocusAt <= 1200 && now - lastReportedAt > 4000) {
       lastReportedAt = now;
       options.onHijackDetected();

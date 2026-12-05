@@ -47,20 +47,22 @@ Out of the box:
 
 ## Popup & Injected Ad Security Plan
 
-PlayPool implements a **5-layer defense-in-depth** strategy to mitigate pop-ups, overlays, tab hijacks, and injected ads from third-party streaming iframes—including zero-install hardening for Chrome:
+PlayPool combines **in-app browser hardening** with a **bundled Chrome MV3 Extension & Tampermonkey Userscript** so Chrome/Edge/Safari/Firefox users get Brave-level ad blocking without breaking playback on any mirror:
 
-1. **Sanitized Proxy Shield Mode (Experimental / Beta):**
-   - Routes allowlisted embeds through `/api/embed/proxy`, strips ad `<script>` / `<iframe>` / meta-refresh tags server-side, and injects a `document_start` runtime blocker (`window.open` fake-window stub, `fetch`/`XHR`/beacon ad-domain filter, dynamic script guard, `MutationObserver` click-trap overlay killer, and anti-adblock/anti-devtool neutralization).
-   - Runs inside an **opaque-origin sandbox** (`allow-scripts allow-forms allow-presentation`, omitting `allow-same-origin`) so third-party code can never read PlayPool's IndexedDB, localStorage, or parent DOM, and automatically falls back to Direct mode if a provider blocks proxying.
-2. **Credentialless Strict Iframe Sandbox (Default ON):**
-   - Applies `sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"` plus Chrome 110+ `credentialless` isolation while deliberately **omitting** `allow-popups`, `allow-popups-to-escape-sandbox`, `allow-top-navigation`, `allow-modals`, and `allow-downloads`.
-   - Includes instant **Proxy ↔ Strict ↔ Balanced** switching per player, plus per-source sandbox compatibility badges.
+1. **Bundled Chrome MV3 Extension (`extension/playpool-shield/`) & Tampermonkey Userscript (`public/playpool-shield.user.js`):**
+   - **Network-layer blocking (MV3 `declarativeNetRequest`):** Blocks 75+ ad, pop-under, tracker, VAST, and anti-devtool domains before requests fire.
+   - **MAIN-world `document_start` script:** Neuters `window.open` (with anti-detection fake window stub), blocks synthetic `_blank` clicks, intercepts `fetch`/`XHR`/`sendBeacon` ad & VAST requests, blocks dynamic ad `<script>`/`<iframe>` injection, neutralizes `DisableDevtool`/`blockAdBlock`, and kills invisible full-screen click-trap overlays via `MutationObserver`.
+   - **Automatic Handshake:** PlayPool detects when the extension or userscript is active, automatically relaxes restrictive iframe `sandbox` for 100% playback compatibility across all 7 sources, and displays live blocked telemetry.
+   - Downloadable directly in-app from the player Shield bar or Settings (`/playpool-shield-extension.zip` and `/playpool-shield.user.js`).
+2. **Strict Iframe Sandbox & Optional Credentialless Isolation (In-App Hardening):**
+   - Applies `sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"` while deliberately **omitting** `allow-popups`, `allow-popups-to-escape-sandbox`, `allow-top-navigation`, `allow-modals`, and `allow-downloads`.
+   - Includes instant **Strict ↔ Balanced** toggle, opt-in Chrome `credentialless` isolation (off by default for max compatibility), and per-source sandbox compatibility indicators.
 3. **Hardened HTTP Headers (`vercel.json`, Express middleware & Vite dev server):**
    - `Content-Security-Policy` locks `frame-src` exclusively to approved embed origins (`vidlink.pro`, `vidfast.pro`, `cinesrc.st`, `www.2embed.cc`, `vidsrc.me`, `vidsrc.to`, `vidsrc.sh`), plus `object-src 'none'`, `frame-ancestors 'self'`, `base-uri 'self'`.
    - `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, and tightened `Permissions-Policy`.
 4. **Origin-Validated `postMessage`, Host Guards & Pop-under Hijack Detection:**
-   - Watch-progress listeners drop any untrusted `postMessage` sender and validate payload types before saving to IndexedDB.
-   - Installs a host-level `window.open` guard, optional `beforeunload` navigation-hijack confirmation, and a **Focus/Pop-under Hijack Detector** in Balanced mode that alerts when a click triggers a background tab switch.
+   - Watch-progress listeners drop untrusted `postMessage` senders before saving to IndexedDB.
+   - Installs a host-level `window.open` guard, `beforeunload` navigation-hijack confirmation, and a **Focus/Pop-under Hijack Detector** in Balanced mode.
 5. **Native `hls.js` Ad-Free Path:**
    - Direct `.m3u8` playback via `hls.js` eliminates third-party iframes completely.
 
