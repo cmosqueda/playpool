@@ -1,5 +1,5 @@
 import type { MediaType } from '@shared/types';
-import type { EmbedMediaState } from './adShieldClient';
+import type { CapturedSubtitleTrack, EmbedMediaState, SubtitleCue } from './adShieldClient';
 
 export interface SkipInterval {
   startTime: number;
@@ -22,9 +22,6 @@ interface DocumentPiPWindow extends Window {
 
 const aniSkipCache = new Map<string, SkipInterval[]>();
 
-/**
- * Fetches community-crowdsourced anime OP/ED timestamps from the public AniSkip API.
- */
 export async function fetchAniSkipIntervals(
   malId: number | null | undefined,
   episode: number
@@ -76,9 +73,6 @@ export async function fetchAniSkipIntervals(
   }
 }
 
-/**
- * Resolves whether a "Skip Intro" / "Skip Outro" prompt should be shown right now.
- */
 export function resolveActiveIntroPrompt(
   mediaState: EmbedMediaState | null,
   aniSkipIntervals: SkipInterval[],
@@ -86,7 +80,6 @@ export function resolveActiveIntroPrompt(
 ): ActiveIntroPrompt | null {
   if (!mediaState) return null;
 
-  // 1. Exact player DOM skip button detected inside the embed
   if (mediaState.domSkipIntro?.active) {
     return {
       label: mediaState.domSkipIntro.label || 'Skip Intro',
@@ -96,7 +89,6 @@ export function resolveActiveIntroPrompt(
 
   const t = mediaState.currentTime;
 
-  // 2. Exact AniSkip community timestamp
   for (const item of aniSkipIntervals) {
     if (t >= item.startTime && t < item.endTime - 1) {
       return {
@@ -107,7 +99,6 @@ export function resolveActiveIntroPrompt(
     }
   }
 
-  // 3. Episode heuristic for anime / TV openings when no exact timestamp exists
   if (
     (mediaType === 'anime' || mediaType === 'tv') &&
     mediaState.duration >= 900 &&
@@ -117,7 +108,7 @@ export function resolveActiveIntroPrompt(
   ) {
     const jump = mediaType === 'anime' ? 85 : 60;
     return {
-      label: `Skip Intro (+${jump}s)`,
+      label: `Skip Intro`,
       targetTime: Math.min(mediaState.duration - 5, t + jump),
       source: 'heuristic',
     };
@@ -141,8 +132,73 @@ function formatTime(sec: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
 
+function parseTimestampToSeconds(ts: string): number {
+  const parts = ts.trim().replace(',', '.').split(':');
+  if (parts.length === 3) return Number(parts[0]) * 3600 + Number(parts[1]) * 60 + Number(parts[2]);
+  if (parts.length === 2) return Number(parts[0]) * 60 + Number(parts[1]);
+  return NaN;
+}
+
+function parseLocalSubtitleFile(text: string): SubtitleCue[] {
+  const cues: SubtitleCue[] = [];
+  const blocks = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split(/\n{2,}/);
+  for (const block of blocks) {
+    const lines = block.trim().split('\n');
+    if (lines.length < 2) continue;
+    const idx = lines.findIndex((l) => l.includes('-->'));
+    if (idx === -1) continue;
+    const [rawStart, rawEnd] = lines[idx].split('-->');
+    if (!rawStart || !rawEnd) continue;
+    const start = parseTimestampToSeconds(rawStart.trim().split(' ')[0]);
+    const end = parseTimestampToSeconds(rawEnd.trim().split(' ')[0]);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+    const cueText = lines
+      .slice(idx + 1)
+      .join('\n')
+      .replace(/<[^>]+>/g, '')
+      .replace(/\{\\[^}]+\}/g, '')
+      .trim();
+    if (cueText) cues.push({ start, end, text: cueText });
+  }
+  return cues;
+}
+
+function lookupCueAtTime(cues: SubtitleCue[], timeSeconds: number): string {
+  if (!cues.length) return '';
+  const hits: string[] = [];
+  for (const c of cues) {
+    if (timeSeconds >= c.start && timeSeconds <= c.end) {
+      hits.push(c.text);
+    } else if (c.start > timeSeconds + 1.5) {
+      break;
+    }
+  }
+  return hits.join('\n');
+}
+
+// Crisp Lucide-style SVG icon strings for zero-dependency Document PiP rendering
+const ICONS = {
+  play: `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 4.75a1.25 1.25 0 0 1 1.9-.1l11.2 6.75a1.25 1.25 0 0 1 0 2.14L7.9 20.29A1.25 1.25 0 0 1 6 19.22V4.75z"/></svg>`,
+  pause: `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.4"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.4"/></svg>`,
+  rewind10: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><text x="12" y="15.2" text-anchor="middle" font-size="7.5" font-weight="700" fill="currentColor" stroke="none">10</text></svg>`,
+  forward10: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/><text x="12" y="15.2" text-anchor="middle" font-size="7.5" font-weight="700" fill="currentColor" stroke="none">10</text></svg>`,
+  fastForward: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></svg>`,
+  skipIntro: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>`,
+  cc: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9.5a2.5 2.5 0 1 0 0 5"/><path d="M17 9.5a2.5 2.5 0 1 0 0 5"/></svg>`,
+  speed: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>`,
+  volumeOn: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`,
+  volumeOff: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>`,
+  backToTab: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>`,
+  upload: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>`,
+};
+
 export interface DocumentPipController {
-  updateState: (state: EmbedMediaState, intro: ActiveIntroPrompt | null) => void;
+  updateState: (
+    state: EmbedMediaState,
+    intro: ActiveIntroPrompt | null,
+    capturedTracks: CapturedSubtitleTrack[],
+    crossFrameSubtitleText: string
+  ) => void;
   handleEmbedSignal: (data: Record<string, unknown>) => void;
   close: () => void;
   isOpen: () => boolean;
@@ -152,6 +208,8 @@ export async function openPlayPoolDocumentPip(options: {
   title: string;
   initialState: EmbedMediaState | null;
   initialIntro: ActiveIntroPrompt | null;
+  initialCapturedTracks: CapturedSubtitleTrack[];
+  initialCrossFrameSubtitle: string;
   sendToEmbed: (payload: Record<string, unknown>) => void;
   onClose: () => void;
 }): Promise<DocumentPipController> {
@@ -160,14 +218,13 @@ export async function openPlayPoolDocumentPip(options: {
     throw new Error('Chrome Document Picture-in-Picture requires Chrome 116 or newer.');
   }
 
-  // Notify PlayPool Chrome Shield extension synchronously so the tab popup killer preserves this PiP window
   try {
     window.postMessage({ type: 'PLAYPOOL_ALLOW_PIP_ONCE' }, window.location.origin);
   } catch {
     // ignore
   }
 
-  const pipWin = await api.requestWindow({ width: 580, height: 360 });
+  const pipWin = await api.requestWindow({ width: 620, height: 376 });
   const doc = pipWin.document;
   doc.title = `${options.title} — PlayPool PiP`;
 
@@ -176,157 +233,322 @@ export async function openPlayPoolDocumentPip(options: {
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%; height: 100%; overflow: hidden; background: #000; color: #f5f5f7;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      user-select: none;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      user-select: none; -webkit-font-smoothing: antialiased;
     }
     .stage {
       position: relative; width: 100%; height: 100%; background: #050507;
-      display: flex; align-items: center; justify-content: center;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
     }
     video {
       width: 100%; height: 100%; object-fit: contain; background: #000; cursor: pointer;
     }
+
     .fallback-msg {
       position: absolute; inset: 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 6px; padding: 24px; text-align: center;
-      background: radial-gradient(circle at center, rgba(28,28,30,0.92), #050507);
+      background: radial-gradient(circle at center, rgba(28,28,32,0.92), #050507);
       pointer-events: none;
     }
     .fallback-msg.hidden { display: none; }
     .fallback-title { font-size: 14px; font-weight: 600; color: #fff; }
-    .fallback-sub { font-size: 12px; color: rgba(235,235,245,0.6); max-width: 340px; }
+    .fallback-sub { font-size: 12px; color: rgba(235,235,245,0.58); max-width: 340px; }
 
-    .top-bar {
-      position: absolute; top: 0; left: 0; right: 0; padding: 10px 14px;
-      background: linear-gradient(to bottom, rgba(0,0,0,0.78), transparent);
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      opacity: 0; transition: opacity 0.2s ease; pointer-events: none;
+    /* Center brief HUD feedback */
+    .hud-pill {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.92);
+      background: rgba(18, 18, 22, 0.82); color: #fff;
+      border: 1px solid rgba(255,255,255,0.14); backdrop-filter: blur(14px);
+      padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700;
+      letter-spacing: -0.01em; pointer-events: none; opacity: 0;
+      transition: opacity 0.16s ease, transform 0.16s ease; z-index: 20;
     }
-    .stage:hover .top-bar, .stage.paused .top-bar { opacity: 1; pointer-events: auto; }
+    .hud-pill.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+    /* Top glass bar */
+    .top-bar {
+      position: absolute; top: 0; left: 0; right: 0; padding: 11px 14px 20px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.82) 15%, transparent);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      opacity: 0; transition: opacity 0.22s ease; pointer-events: none; z-index: 12;
+    }
+    .stage.chrome-visible .top-bar, .stage.paused .top-bar, .stage.menu-open .top-bar {
+      opacity: 1; pointer-events: auto;
+    }
+    .title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #30d158; flex-shrink: 0;
+      box-shadow: 0 0 8px rgba(48, 209, 88, 0.7);
+    }
     .video-title {
-      font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.92);
+      font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,0.94);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .top-pills { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-    .pill-select, .pill-btn {
-      background: rgba(28,28,30,0.85); color: #f5f5f7; border: 1px solid rgba(255,255,255,0.16);
-      border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 600; cursor: pointer;
-      backdrop-filter: blur(10px);
+    .icon-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: rgba(28, 28, 32, 0.78); color: #f5f5f7;
+      border: 1px solid rgba(255,255,255,0.14); backdrop-filter: blur(12px);
+      border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 600;
+      cursor: pointer; transition: background 0.15s ease, transform 0.12s ease;
     }
-    .pill-btn:hover, .pill-select:hover { background: rgba(58,58,62,0.95); }
+    .icon-pill:hover { background: rgba(54, 54, 60, 0.92); }
+    .icon-pill:active { transform: scale(0.96); }
 
+    /* Subtitle overlay */
     .subtitle-wrap {
-      position: absolute; left: 16px; right: 16px; bottom: 84px;
+      position: absolute; left: 16px; right: 16px; bottom: 20px;
       display: flex; justify-content: center; pointer-events: none; text-align: center;
-      transition: bottom 0.2s ease;
+      transition: bottom 0.22s ease; z-index: 10;
     }
-    .stage:not(:hover):not(.paused) .subtitle-wrap { bottom: 20px; }
+    .stage.chrome-visible .subtitle-wrap, .stage.paused .subtitle-wrap, .stage.menu-open .subtitle-wrap {
+      bottom: 92px;
+    }
     .subtitle-text {
       display: inline-block; max-width: 92%;
-      background: rgba(0, 0, 0, 0.72); color: #fff;
-      padding: 4px 11px; border-radius: 8px; line-height: 1.35; font-weight: 600;
-      text-shadow: 0 1px 3px rgba(0,0,0,0.95);
-      white-space: pre-line;
+      color: #fff; padding: 5px 12px; border-radius: 9px; line-height: 1.38; font-weight: 600;
+      white-space: pre-line; letter-spacing: -0.005em;
+    }
+    .subtitle-text.style-box {
+      background: rgba(0, 0, 0, 0.76); backdrop-filter: blur(6px);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.45);
+    }
+    .subtitle-text.style-outline {
+      background: transparent;
+      text-shadow:
+        0 1px 2px #000, 0 -1px 2px #000, 1px 0 2px #000, -1px 0 2px #000,
+        0 2px 6px rgba(0,0,0,0.95);
     }
     .subtitle-text.empty { display: none; }
     .subtitle-text.size-sm { font-size: 13px; }
-    .subtitle-text.size-md { font-size: 16px; }
-    .subtitle-text.size-lg { font-size: 20px; }
+    .subtitle-text.size-md { font-size: 16.5px; }
+    .subtitle-text.size-lg { font-size: 21px; }
 
+    /* Floating Skip Intro Pill */
     .skip-intro-btn {
-      position: absolute; right: 14px; bottom: 92px;
+      position: absolute; right: 14px; bottom: 96px; z-index: 14;
       display: inline-flex; align-items: center; gap: 6px;
-      background: rgba(255, 255, 255, 0.94); color: #000; border: 0;
+      background: rgba(255, 255, 255, 0.95); color: #000; border: 0;
       border-radius: 999px; padding: 7px 14px; font-size: 12px; font-weight: 700;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.45); cursor: pointer;
-      transition: transform 0.15s ease, background 0.15s ease;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.52); cursor: pointer;
+      transition: transform 0.15s ease, bottom 0.22s ease, background 0.15s ease;
     }
-    .skip-intro-btn:hover { background: #fff; transform: scale(1.03); }
+    .stage:not(.chrome-visible):not(.paused):not(.menu-open) .skip-intro-btn { bottom: 22px; }
+    .skip-intro-btn:hover { background: #fff; transform: scale(1.04); }
+    .skip-intro-btn:active { transform: scale(0.97); }
     .skip-intro-btn.hidden { display: none; }
 
+    /* Bottom Frosted Control Dock */
     .controls {
-      position: absolute; left: 0; right: 0; bottom: 0; padding: 24px 12px 10px;
-      background: linear-gradient(to top, rgba(0,0,0,0.92) 45%, transparent);
-      display: flex; flex-direction: column; gap: 6px;
-      opacity: 0; transition: opacity 0.2s ease; pointer-events: none;
+      position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 14px 12px;
+      background: linear-gradient(to top, rgba(0,0,0,0.92) 48%, transparent);
+      display: flex; flex-direction: column; gap: 8px;
+      opacity: 0; transition: opacity 0.22s ease; pointer-events: none; z-index: 15;
     }
-    .stage:hover .controls, .stage.paused .controls, .stage.no-video .controls {
+    .stage.chrome-visible .controls, .stage.paused .controls, .stage.no-video .controls, .stage.menu-open .controls {
       opacity: 1; pointer-events: auto;
     }
 
-    .scrub-row { display: flex; align-items: center; gap: 8px; }
-    .time-label { font-size: 11px; font-variant-numeric: tabular-nums; color: rgba(235,235,245,0.75); min-width: 38px; }
-    .time-label.right { text-align: right; }
+    /* Interactive Scrub Bar with Hover Preview Tooltip */
+    .scrub-row { display: flex; align-items: center; gap: 9px; position: relative; }
+    .time-label {
+      font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+      color: rgba(235,235,245,0.78); min-width: 38px;
+    }
+    .time-label.right { text-align: right; color: rgba(235,235,245,0.52); }
+    .scrub-track-wrap {
+      position: relative; flex: 1; height: 18px; display: flex; align-items: center; cursor: pointer;
+    }
+    .scrub-tooltip {
+      position: absolute; bottom: 22px; transform: translateX(-50%);
+      background: rgba(24,24,28,0.94); color: #fff; border: 1px solid rgba(255,255,255,0.14);
+      padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 600;
+      font-variant-numeric: tabular-nums; pointer-events: none; opacity: 0; transition: opacity 0.12s ease;
+    }
+    .scrub-track-wrap:hover .scrub-tooltip { opacity: 1; }
     input[type="range"].scrub {
-      flex: 1; height: 4px; accent-color: #0a84ff; cursor: pointer;
+      -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+      border-radius: 999px; background: rgba(255,255,255,0.22); outline: none; cursor: pointer;
+      transition: height 0.12s ease;
     }
+    .scrub-track-wrap:hover input[type="range"].scrub { height: 6px; }
+    input[type="range"].scrub::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 13px; height: 13px;
+      border-radius: 50%; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,0.6);
+      cursor: pointer; transition: transform 0.12s ease;
+    }
+    input[type="range"].scrub::-webkit-slider-thumb:hover { transform: scale(1.18); }
 
-    .btn-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .btn-group { display: flex; align-items: center; gap: 5px; }
+    /* Icon Button Row */
+    .btn-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .btn-group { display: flex; align-items: center; gap: 5px; position: relative; }
+
     .ctrl-btn {
-      background: rgba(255,255,255,0.12); color: #fff; border: 0;
-      border-radius: 8px; padding: 5px 9px; font-size: 11.5px; font-weight: 600;
-      cursor: pointer; transition: background 0.15s ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      height: 32px; min-width: 32px; padding: 0 8px;
+      background: rgba(255,255,255,0.1); color: #f5f5f7; border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+      transition: background 0.15s ease, transform 0.12s ease, border-color 0.15s ease;
+      position: relative;
     }
-    .ctrl-btn:hover { background: rgba(255,255,255,0.22); }
-    .ctrl-btn.primary { background: #fff; color: #000; min-width: 64px; }
-    .ctrl-btn.primary:hover { background: rgba(255,255,255,0.9); }
-    select.speed-select {
-      background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.14);
-      border-radius: 8px; padding: 4px 6px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    .ctrl-btn:hover { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.16); }
+    .ctrl-btn:active { transform: scale(0.94); }
+    .ctrl-btn.play-primary {
+      width: 36px; height: 34px; padding: 0; border-radius: 11px;
+      background: #fff; color: #000; border-color: transparent;
     }
-    select.speed-select option, .pill-select option { background: #1c1c1e; color: #fff; }
+    .ctrl-btn.play-primary:hover { background: rgba(255,255,255,0.9); }
+    .ctrl-btn.active {
+      background: rgba(10, 132, 255, 0.25); color: #64b0ff; border-color: rgba(10, 132, 255, 0.45);
+    }
+    .cc-dot {
+      position: absolute; top: 4px; right: 4px; width: 5px; height: 5px;
+      border-radius: 50%; background: #30d158; display: none;
+    }
+    .cc-dot.show { display: block; }
+
+    /* Popover Panels (CC & Speed) */
+    .popover {
+      position: absolute; right: 0; bottom: 40px; width: 230px;
+      background: rgba(22, 22, 26, 0.96); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 14px; padding: 10px; backdrop-filter: blur(20px);
+      box-shadow: 0 12px 34px rgba(0,0,0,0.65); z-index: 30;
+      display: none; flex-direction: column; gap: 8px;
+    }
+    .popover.open { display: flex; }
+    .popover.speed-pop { width: 170px; }
+    .pop-title {
+      font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+      color: rgba(235,235,245,0.48); padding: 0 4px;
+    }
+    .track-list {
+      display: flex; flex-direction: column; gap: 3px; max-height: 120px; overflow-y: auto;
+    }
+    .pop-item {
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; border: 0; border-radius: 8px; padding: 6px 8px;
+      background: transparent; color: rgba(245,245,247,0.82);
+      font-size: 12px; font-weight: 500; text-align: left; cursor: pointer;
+    }
+    .pop-item:hover { background: rgba(255,255,255,0.1); color: #fff; }
+    .pop-item.selected { background: rgba(10, 132, 255, 0.24); color: #64b0ff; font-weight: 600; }
+
+    .pop-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.08); }
+    .seg-mini { display: inline-flex; background: rgba(255,255,255,0.08); border-radius: 8px; padding: 2px; gap: 2px; }
+    .seg-mini button {
+      border: 0; background: transparent; color: rgba(235,235,245,0.65);
+      font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 6px; cursor: pointer;
+    }
+    .seg-mini button.selected { background: rgba(255,255,255,0.2); color: #fff; }
+    .speed-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+    .upload-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      width: 100%; border: 1px dashed rgba(255,255,255,0.2); background: rgba(255,255,255,0.04);
+      color: rgba(245,245,247,0.82); border-radius: 8px; padding: 6px 8px;
+      font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .upload-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
   `;
   doc.head.appendChild(style);
 
   doc.body.innerHTML = `
-    <div id="stage" class="stage paused no-video">
+    <div id="stage" class="stage paused no-video chrome-visible">
       <video id="pipVideo" autoplay muted playsinline></video>
+
       <div id="fallbackMsg" class="fallback-msg">
         <div class="fallback-title">Connecting video stream…</div>
-        <div class="fallback-sub">Live subtitles, scrubbing, speed &amp; Skip Intro are ready below.</div>
+        <div class="fallback-sub">Live subtitles, scrubbing, Skip Intro &amp; speed controls are ready below.</div>
       </div>
 
+      <div id="hudPill" class="hud-pill"></div>
+
       <div class="top-bar">
-        <span id="titleEl" class="video-title"></span>
-        <div class="top-pills">
-          <select id="subSelect" class="pill-select" title="Subtitle Track">
-            <option value="auto">CC: Auto</option>
-            <option value="off">CC: Off</option>
-          </select>
-          <button id="fontSizeBtn" type="button" class="pill-btn" title="Subtitle Size">Aa: M</button>
+        <div class="title-wrap">
+          <span class="live-dot"></span>
+          <span id="titleEl" class="video-title"></span>
         </div>
+        <button id="backTabBtn" type="button" class="icon-pill" title="Return to PlayPool tab">
+          ${ICONS.backToTab}
+          <span>Tab</span>
+        </button>
       </div>
 
       <div class="subtitle-wrap">
-        <span id="subText" class="subtitle-text size-md empty"></span>
+        <span id="subText" class="subtitle-text style-box size-md empty"></span>
       </div>
 
-      <button id="skipIntroBtn" type="button" class="skip-intro-btn hidden">Skip Intro</button>
+      <button id="skipIntroBtn" type="button" class="skip-intro-btn hidden">
+        ${ICONS.skipIntro}
+        <span id="skipIntroLabel">Skip Intro</span>
+      </button>
 
       <div class="controls">
         <div class="scrub-row">
           <span id="curTime" class="time-label">0:00</span>
-          <input id="scrubBar" class="scrub" type="range" min="0" max="100" step="0.5" value="0" />
+          <div id="scrubWrap" class="scrub-track-wrap">
+            <span id="scrubTooltip" class="scrub-tooltip">0:00</span>
+            <input id="scrubBar" class="scrub" type="range" min="0" max="100" step="0.5" value="0" />
+          </div>
           <span id="durTime" class="time-label right">0:00</span>
         </div>
+
         <div class="btn-row">
           <div class="btn-group">
-            <button id="playBtn" type="button" class="ctrl-btn primary">Play</button>
-            <button id="rw10Btn" type="button" class="ctrl-btn" title="Rewind 10s">-10s</button>
-            <button id="fw10Btn" type="button" class="ctrl-btn" title="Forward 10s">+10s</button>
-            <button id="jump85Btn" type="button" class="ctrl-btn" title="Jump +85s (OP/Intro)">+85s</button>
+            <button id="playBtn" type="button" class="ctrl-btn play-primary" title="Play / Pause (Space)">${ICONS.play}</button>
+            <button id="rw10Btn" type="button" class="ctrl-btn" title="Rewind 10s (Left Arrow)">${ICONS.rewind10}</button>
+            <button id="fw10Btn" type="button" class="ctrl-btn" title="Forward 10s (Right Arrow)">${ICONS.forward10}</button>
+            <button id="jump85Btn" type="button" class="ctrl-btn" title="Jump +85s (OP / Intro)">${ICONS.fastForward}<span>85s</span></button>
+            <button id="muteBtn" type="button" class="ctrl-btn" title="Mute / Unmute (M)">${ICONS.volumeOn}</button>
           </div>
+
           <div class="btn-group">
-            <select id="speedSelect" class="speed-select" title="Playback Speed">
-              <option value="0.5">0.5x</option>
-              <option value="0.75">0.75x</option>
-              <option value="1" selected>1x</option>
-              <option value="1.25">1.25x</option>
-              <option value="1.5">1.5x</option>
-              <option value="1.75">1.75x</option>
-              <option value="2">2x</option>
-            </select>
+            <button id="ccBtn" type="button" class="ctrl-btn" title="Subtitles &amp; Captions">
+              ${ICONS.cc}
+              <span id="ccDot" class="cc-dot"></span>
+            </button>
+            <button id="speedBtn" type="button" class="ctrl-btn" title="Playback Speed">
+              ${ICONS.speed}
+              <span id="speedLabel">1x</span>
+            </button>
+
+            <!-- Subtitles Popover -->
+            <div id="ccPopover" class="popover">
+              <div class="pop-title">Subtitles</div>
+              <div id="trackList" class="track-list"></div>
+              <div class="pop-row">
+                <span class="pop-title">Size</span>
+                <div id="sizeSeg" class="seg-mini">
+                  <button type="button" data-size="sm">S</button>
+                  <button type="button" data-size="md" class="selected">M</button>
+                  <button type="button" data-size="lg">L</button>
+                </div>
+              </div>
+              <div class="pop-row">
+                <span class="pop-title">Style</span>
+                <div id="styleSeg" class="seg-mini">
+                  <button type="button" data-style="box" class="selected">Box</button>
+                  <button type="button" data-style="outline">Outline</button>
+                </div>
+              </div>
+              <div class="pop-row">
+                <span class="pop-title">Sync</span>
+                <div class="seg-mini">
+                  <button id="offsetMinus" type="button">-0.5s</button>
+                  <button id="offsetVal" type="button" class="selected">0.0s</button>
+                  <button id="offsetPlus" type="button">+0.5s</button>
+                </div>
+              </div>
+              <label class="upload-btn">
+                ${ICONS.upload}
+                <span>Load .srt / .vtt file</span>
+                <input id="localSubInput" type="file" accept=".srt,.vtt,text/vtt" style="display:none" />
+              </label>
+            </div>
+
+            <!-- Speed Popover -->
+            <div id="speedPopover" class="popover speed-pop">
+              <div class="pop-title">Playback Speed</div>
+              <div id="speedGrid" class="speed-grid"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -336,32 +558,128 @@ export async function openPlayPoolDocumentPip(options: {
   const stageEl = doc.getElementById('stage') as HTMLDivElement;
   const videoEl = doc.getElementById('pipVideo') as HTMLVideoElement;
   const fallbackEl = doc.getElementById('fallbackMsg') as HTMLDivElement;
+  const hudPill = doc.getElementById('hudPill') as HTMLDivElement;
   const titleEl = doc.getElementById('titleEl') as HTMLSpanElement;
-  const subSelectEl = doc.getElementById('subSelect') as HTMLSelectElement;
-  const fontSizeBtn = doc.getElementById('fontSizeBtn') as HTMLButtonElement;
+  const backTabBtn = doc.getElementById('backTabBtn') as HTMLButtonElement;
   const subTextEl = doc.getElementById('subText') as HTMLSpanElement;
   const skipIntroBtn = doc.getElementById('skipIntroBtn') as HTMLButtonElement;
+  const skipIntroLabel = doc.getElementById('skipIntroLabel') as HTMLSpanElement;
   const curTimeEl = doc.getElementById('curTime') as HTMLSpanElement;
   const durTimeEl = doc.getElementById('durTime') as HTMLSpanElement;
+  const scrubWrap = doc.getElementById('scrubWrap') as HTMLDivElement;
+  const scrubTooltip = doc.getElementById('scrubTooltip') as HTMLSpanElement;
   const scrubBarEl = doc.getElementById('scrubBar') as HTMLInputElement;
   const playBtn = doc.getElementById('playBtn') as HTMLButtonElement;
   const rw10Btn = doc.getElementById('rw10Btn') as HTMLButtonElement;
   const fw10Btn = doc.getElementById('fw10Btn') as HTMLButtonElement;
   const jump85Btn = doc.getElementById('jump85Btn') as HTMLButtonElement;
-  const speedSelectEl = doc.getElementById('speedSelect') as HTMLSelectElement;
+  const muteBtn = doc.getElementById('muteBtn') as HTMLButtonElement;
+  const ccBtn = doc.getElementById('ccBtn') as HTMLButtonElement;
+  const ccDot = doc.getElementById('ccDot') as HTMLSpanElement;
+  const ccPopover = doc.getElementById('ccPopover') as HTMLDivElement;
+  const trackListEl = doc.getElementById('trackList') as HTMLDivElement;
+  const sizeSeg = doc.getElementById('sizeSeg') as HTMLDivElement;
+  const styleSeg = doc.getElementById('styleSeg') as HTMLDivElement;
+  const offsetMinus = doc.getElementById('offsetMinus') as HTMLButtonElement;
+  const offsetVal = doc.getElementById('offsetVal') as HTMLButtonElement;
+  const offsetPlus = doc.getElementById('offsetPlus') as HTMLButtonElement;
+  const localSubInput = doc.getElementById('localSubInput') as HTMLInputElement;
+  const speedBtn = doc.getElementById('speedBtn') as HTMLButtonElement;
+  const speedLabel = doc.getElementById('speedLabel') as HTMLSpanElement;
+  const speedPopover = doc.getElementById('speedPopover') as HTMLDivElement;
+  const speedGrid = doc.getElementById('speedGrid') as HTMLDivElement;
 
   titleEl.textContent = options.title;
 
   let closed = false;
   let isScrubbing = false;
   let currentIntro: ActiveIntroPrompt | null = options.initialIntro;
-  let knownTrackSignature = '';
-  const fontSizes: Array<{ key: 'sm' | 'md' | 'lg'; label: string }> = [
-    { key: 'sm', label: 'Aa: S' },
-    { key: 'md', label: 'Aa: M' },
-    { key: 'lg', label: 'Aa: L' },
-  ];
-  let fontIdx = 1;
+  let currentDuration = options.initialState?.duration || 0;
+  let selectedTrackId = 'auto'; // 'auto' | 'off' | 'local' | 'cap-...' | embed track id
+  let subtitleOffset = 0;
+  let localSubtitleTrack: { label: string; cues: SubtitleCue[] } | null = null;
+  let lastTrackSignature = '';
+  let lastSpeed = options.initialState?.playbackRate || 1;
+  let idleTimer: number | null = null;
+  let hudTimer: number | null = null;
+
+  const showHud = (text: string) => {
+    hudPill.textContent = text;
+    hudPill.classList.add('show');
+    if (hudTimer) pipWin.clearTimeout(hudTimer);
+    hudTimer = pipWin.setTimeout(() => hudPill.classList.remove('show'), 900);
+  };
+
+  const bumpChromeVisibility = () => {
+    stageEl.classList.add('chrome-visible');
+    if (idleTimer) pipWin.clearTimeout(idleTimer);
+    idleTimer = pipWin.setTimeout(() => {
+      if (!ccPopover.classList.contains('open') && !speedPopover.classList.contains('open')) {
+        stageEl.classList.remove('chrome-visible');
+      }
+    }, 2400);
+  };
+
+  stageEl.addEventListener('mousemove', bumpChromeVisibility);
+  stageEl.addEventListener('pointerdown', bumpChromeVisibility);
+
+  const closeMenus = () => {
+    ccPopover.classList.remove('open');
+    speedPopover.classList.remove('open');
+    ccBtn.classList.remove('active');
+    speedBtn.classList.remove('active');
+    stageEl.classList.remove('menu-open');
+  };
+
+  ccBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const willOpen = !ccPopover.classList.contains('open');
+    closeMenus();
+    if (willOpen) {
+      ccPopover.classList.add('open');
+      ccBtn.classList.add('active');
+      stageEl.classList.add('menu-open');
+    }
+  });
+
+  speedBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const willOpen = !speedPopover.classList.contains('open');
+    closeMenus();
+    if (willOpen) {
+      speedPopover.classList.add('open');
+      speedBtn.classList.add('active');
+      stageEl.classList.add('menu-open');
+    }
+  });
+
+  doc.addEventListener('click', (e) => {
+    const target = e.target as Node;
+    if (!ccPopover.contains(target) && !speedPopover.contains(target)) {
+      closeMenus();
+    }
+  });
+
+  // Render speed options
+  const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+  const renderSpeedMenu = (activeRate: number) => {
+    speedLabel.textContent = `${activeRate}x`;
+    speedGrid.innerHTML = '';
+    for (const rate of SPEEDS) {
+      const btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className = `pop-item${Math.abs(rate - activeRate) < 0.01 ? ' selected' : ''}`;
+      btn.textContent = `${rate}x`;
+      btn.addEventListener('click', () => {
+        sendCmd('setSpeed', { rate });
+        lastSpeed = rate;
+        renderSpeedMenu(rate);
+        showHud(`Speed ${rate}x`);
+        closeMenus();
+      });
+      speedGrid.appendChild(btn);
+    }
+  };
 
   // Local WebRTC loopback receiver
   const sessionId = `pip-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -393,48 +711,137 @@ export async function openPlayPoolDocumentPip(options: {
     options.sendToEmbed({ type: 'PLAYPOOL_PIP_REQUEST_STREAM', sessionId });
   };
 
-  // Control event bindings
   const sendCmd = (action: string, extra?: Record<string, unknown>) => {
     options.sendToEmbed({ type: 'PLAYPOOL_PLAYER_CMD', action, ...(extra || {}) });
   };
 
-  playBtn.addEventListener('click', () => sendCmd('togglePlay'));
-  videoEl.addEventListener('click', () => sendCmd('togglePlay'));
-  rw10Btn.addEventListener('click', () => sendCmd('seekDelta', { delta: -10 }));
-  fw10Btn.addEventListener('click', () => sendCmd('seekDelta', { delta: 10 }));
-  jump85Btn.addEventListener('click', () => sendCmd('seekDelta', { delta: 85 }));
-
+  playBtn.addEventListener('click', () => {
+    sendCmd('togglePlay');
+    bumpChromeVisibility();
+  });
+  videoEl.addEventListener('click', () => {
+    closeMenus();
+    sendCmd('togglePlay');
+    bumpChromeVisibility();
+  });
+  rw10Btn.addEventListener('click', () => {
+    sendCmd('seekDelta', { delta: -10 });
+    showHud('−10s');
+  });
+  fw10Btn.addEventListener('click', () => {
+    sendCmd('seekDelta', { delta: 10 });
+    showHud('+10s');
+  });
+  jump85Btn.addEventListener('click', () => {
+    sendCmd('seekDelta', { delta: 85 });
+    showHud('+85s');
+  });
+  muteBtn.addEventListener('click', () => {
+    sendCmd('toggleMute');
+  });
   skipIntroBtn.addEventListener('click', () => {
     sendCmd('skipIntro', { targetTime: currentIntro?.targetTime });
+    showHud(currentIntro?.label || 'Skipped Intro');
+  });
+  backTabBtn.addEventListener('click', () => {
+    try {
+      window.postMessage({ type: 'PLAYPOOL_FOCUS_TAB' }, window.location.origin);
+      window.focus();
+    } catch {
+      // ignore
+    }
+    cleanup();
+    try {
+      if (!pipWin.closed) pipWin.close();
+    } catch {
+      // ignore
+    }
   });
 
-  speedSelectEl.addEventListener('change', () => {
-    const rate = Number(speedSelectEl.value);
-    if (Number.isFinite(rate)) sendCmd('setSpeed', { rate });
-  });
-
-  subSelectEl.addEventListener('change', () => {
-    sendCmd('selectSubtitleTrack', { trackId: subSelectEl.value });
-  });
-
-  fontSizeBtn.addEventListener('click', () => {
-    fontIdx = (fontIdx + 1) % fontSizes.length;
-    const next = fontSizes[fontIdx];
-    fontSizeBtn.textContent = next.label;
+  // Subtitle size / style / offset / local file upload
+  sizeSeg.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest('button[data-size]') as HTMLButtonElement | null;
+    if (!btn) return;
+    const sz = btn.dataset.size || 'md';
+    sizeSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('selected', b === btn));
     subTextEl.classList.remove('size-sm', 'size-md', 'size-lg');
-    subTextEl.classList.add(`size-${next.key}`);
+    subTextEl.classList.add(`size-${sz}`);
+  });
+
+  styleSeg.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest('button[data-style]') as HTMLButtonElement | null;
+    if (!btn) return;
+    const st = btn.dataset.style || 'box';
+    styleSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('selected', b === btn));
+    subTextEl.classList.remove('style-box', 'style-outline');
+    subTextEl.classList.add(`style-${st}`);
+  });
+
+  const updateOffsetDisplay = () => {
+    offsetVal.textContent = `${subtitleOffset >= 0 ? '+' : ''}${subtitleOffset.toFixed(1)}s`;
+  };
+  offsetMinus.addEventListener('click', () => {
+    subtitleOffset = Math.max(-15, Number((subtitleOffset - 0.5).toFixed(1)));
+    updateOffsetDisplay();
+  });
+  offsetPlus.addEventListener('click', () => {
+    subtitleOffset = Math.min(15, Number((subtitleOffset + 0.5).toFixed(1)));
+    updateOffsetDisplay();
+  });
+  offsetVal.addEventListener('click', () => {
+    subtitleOffset = 0;
+    updateOffsetDisplay();
+  });
+
+  localSubInput.addEventListener('change', async () => {
+    const file = localSubInput.files?.[0];
+    if (!file) return;
+    try {
+      const content = await file.text();
+      const cues = parseLocalSubtitleFile(content);
+      if (cues.length === 0) {
+        showHud('Invalid subtitle file');
+        return;
+      }
+      localSubtitleTrack = { label: file.name.replace(/\.(srt|vtt)$/i, '').slice(0, 22), cues };
+      selectedTrackId = 'local';
+      lastTrackSignature = ''; // force re-render
+      showHud(`Loaded ${cues.length} cues`);
+      closeMenus();
+    } catch {
+      showHud('Could not read file');
+    }
+  });
+
+  // Scrub bar gradient fill + hover time tooltip
+  const paintScrubFill = (val: number, max: number) => {
+    const pct = max > 0 ? Math.max(0, Math.min(100, (val / max) * 100)) : 0;
+    scrubBarEl.style.background = `linear-gradient(to right, #0a84ff 0%, #0a84ff ${pct}%, rgba(255,255,255,0.22) ${pct}%, rgba(255,255,255,0.22) 100%)`;
+  };
+
+  scrubWrap.addEventListener('mousemove', (e) => {
+    if (currentDuration <= 0) return;
+    const rect = scrubWrap.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+    scrubTooltip.style.left = `${ratio * 100}%`;
+    scrubTooltip.textContent = formatTime(ratio * currentDuration);
   });
 
   scrubBarEl.addEventListener('pointerdown', () => {
     isScrubbing = true;
   });
   scrubBarEl.addEventListener('input', () => {
-    curTimeEl.textContent = formatTime(Number(scrubBarEl.value));
+    const v = Number(scrubBarEl.value);
+    curTimeEl.textContent = formatTime(v);
+    paintScrubFill(v, currentDuration);
   });
   scrubBarEl.addEventListener('change', () => {
     const target = Number(scrubBarEl.value);
     isScrubbing = false;
-    if (Number.isFinite(target)) sendCmd('seek', { time: target });
+    if (Number.isFinite(target)) {
+      sendCmd('seek', { time: target });
+      paintScrubFill(target, currentDuration);
+    }
   });
 
   pipWin.addEventListener('keydown', (e: KeyboardEvent) => {
@@ -444,17 +851,115 @@ export async function openPlayPoolDocumentPip(options: {
     } else if (e.code === 'ArrowLeft') {
       e.preventDefault();
       sendCmd('seekDelta', { delta: -10 });
+      showHud('−10s');
     } else if (e.code === 'ArrowRight') {
       e.preventDefault();
       sendCmd('seekDelta', { delta: 10 });
+      showHud('+10s');
+    } else if (e.key === 'm' || e.key === 'M') {
+      e.preventDefault();
+      sendCmd('toggleMute');
     }
   });
 
-  const renderState = (state: EmbedMediaState, intro: ActiveIntroPrompt | null) => {
+  const renderTrackMenu = (
+    embedTracks: EmbedMediaState['tracks'],
+    capturedTracks: CapturedSubtitleTrack[]
+  ) => {
+    const entries: Array<{ id: string; label: string }> = [
+      { id: 'auto', label: 'Auto (Recommended)' },
+      { id: 'off', label: 'Off' },
+    ];
+    if (localSubtitleTrack) {
+      entries.push({ id: 'local', label: `Local: ${localSubtitleTrack.label}` });
+    }
+    const seen = new Set<string>();
+    for (const ct of capturedTracks) {
+      const id = `cap:${ct.id}`;
+      if (!seen.has(id)) {
+        seen.add(id);
+        entries.push({ id, label: `${ct.label} (${ct.cues.length})` });
+      }
+    }
+    for (const et of embedTracks) {
+      if (et.id.startsWith('tt-') && !seen.has(et.id)) {
+        seen.add(et.id);
+        entries.push({ id: et.id, label: et.label });
+      }
+    }
+
+    const sig = `${selectedTrackId}|${entries.map((x) => `${x.id}:${x.label}`).join(',')}`;
+    if (sig === lastTrackSignature) return;
+    lastTrackSignature = sig;
+
+    trackListEl.innerHTML = '';
+    for (const item of entries) {
+      const btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className = `pop-item${selectedTrackId === item.id ? ' selected' : ''}`;
+      btn.textContent = item.label;
+      btn.addEventListener('click', () => {
+        selectedTrackId = item.id;
+        if (!item.id.startsWith('cap:') && item.id !== 'local') {
+          sendCmd('selectSubtitleTrack', { trackId: item.id });
+        }
+        lastTrackSignature = '';
+        renderTrackMenu(embedTracks, capturedTracks);
+        showHud(`CC: ${item.label.split(' (')[0]}`);
+        closeMenus();
+      });
+      trackListEl.appendChild(btn);
+    }
+  };
+
+  const resolveSubtitleToShow = (
+    state: EmbedMediaState,
+    capturedTracks: CapturedSubtitleTrack[],
+    crossFrameSub: string
+  ): string => {
+    if (selectedTrackId === 'off') return '';
+    const adjustedTime = Math.max(0, state.currentTime + subtitleOffset);
+
+    if (selectedTrackId === 'local' && localSubtitleTrack) {
+      return lookupCueAtTime(localSubtitleTrack.cues, adjustedTime);
+    }
+
+    if (selectedTrackId.startsWith('cap:')) {
+      const targetId = selectedTrackId.slice(4);
+      const found = capturedTracks.find((t) => t.id === targetId);
+      return found ? lookupCueAtTime(found.cues, adjustedTime) : '';
+    }
+
+    if (selectedTrackId.startsWith('tt-')) {
+      return state.subtitleText || '';
+    }
+
+    // Auto mode: prefer direct embed subtitle, then cross-frame DOM subtitle, then captured .vtt/.srt cues
+    if (state.subtitleText && subtitleOffset === 0) return state.subtitleText;
+    if (crossFrameSub && subtitleOffset === 0) return crossFrameSub;
+
+    if (capturedTracks.length > 0) {
+      const preferred =
+        capturedTracks.find((t) => t.label.toLowerCase().includes('english')) ?? capturedTracks[0];
+      const cue = lookupCueAtTime(preferred.cues, adjustedTime);
+      if (cue) return cue;
+    }
+
+    return state.subtitleText || crossFrameSub || '';
+  };
+
+  const renderState = (
+    state: EmbedMediaState,
+    intro: ActiveIntroPrompt | null,
+    capturedTracks: CapturedSubtitleTrack[],
+    crossFrameSubtitleText: string
+  ) => {
     if (closed) return;
     currentIntro = intro;
+    currentDuration = state.duration || 0;
 
-    playBtn.textContent = state.paused ? 'Play' : 'Pause';
+    playBtn.innerHTML = state.paused ? ICONS.play : ICONS.pause;
+    muteBtn.innerHTML = state.muted ? ICONS.volumeOff : ICONS.volumeOn;
     stageEl.classList.toggle('paused', state.paused);
 
     if (state.duration > 0) {
@@ -464,36 +969,27 @@ export async function openPlayPoolDocumentPip(options: {
     if (!isScrubbing) {
       scrubBarEl.value = String(Math.floor(state.currentTime));
       curTimeEl.textContent = formatTime(state.currentTime);
+      paintScrubFill(state.currentTime, state.duration);
     }
 
-    const rateStr = String(state.playbackRate);
-    if (speedSelectEl.value !== rateStr && Array.from(speedSelectEl.options).some((o) => o.value === rateStr)) {
-      speedSelectEl.value = rateStr;
+    if (Math.abs(state.playbackRate - lastSpeed) > 0.01) {
+      lastSpeed = state.playbackRate;
+      renderSpeedMenu(state.playbackRate);
     }
 
-    // Update subtitle overlay
-    const sub = (state.subtitleText || '').trim();
+    renderTrackMenu(state.tracks, capturedTracks);
+
+    const sub = resolveSubtitleToShow(state, capturedTracks, crossFrameSubtitleText).trim();
     subTextEl.textContent = sub;
     subTextEl.classList.toggle('empty', sub.length === 0);
+    ccDot.classList.toggle(
+      'show',
+      selectedTrackId !== 'off' &&
+        (sub.length > 0 || capturedTracks.length > 0 || state.tracks.length > 0 || Boolean(localSubtitleTrack))
+    );
 
-    // Sync extracted subtitle track list
-    const sig = state.tracks.map((t) => `${t.id}:${t.label}`).join('|');
-    if (sig !== knownTrackSignature) {
-      knownTrackSignature = sig;
-      const currentVal = state.activeTrackId || 'auto';
-      subSelectEl.innerHTML = `<option value="auto">CC: Auto</option><option value="off">CC: Off</option>`;
-      for (const tr of state.tracks) {
-        const opt = doc.createElement('option');
-        opt.value = tr.id;
-        opt.textContent = `CC: ${tr.label}`;
-        subSelectEl.appendChild(opt);
-      }
-      subSelectEl.value = currentVal;
-    }
-
-    // Show / hide Skip Intro pill
     if (intro) {
-      skipIntroBtn.textContent = `${intro.label} ›`;
+      skipIntroLabel.textContent = intro.label;
       skipIntroBtn.classList.remove('hidden');
     } else {
       skipIntroBtn.classList.add('hidden');
@@ -503,6 +999,8 @@ export async function openPlayPoolDocumentPip(options: {
   const cleanup = () => {
     if (closed) return;
     closed = true;
+    if (idleTimer) pipWin.clearTimeout(idleTimer);
+    if (hudTimer) pipWin.clearTimeout(hudTimer);
     options.sendToEmbed({ type: 'PLAYPOOL_PIP_CLOSE', sessionId });
     if (peer) {
       try {
@@ -517,12 +1015,18 @@ export async function openPlayPoolDocumentPip(options: {
 
   pipWin.addEventListener('pagehide', cleanup, { once: true });
 
+  renderSpeedMenu(lastSpeed);
   if (options.initialState) {
-    renderState(options.initialState, options.initialIntro);
+    renderState(
+      options.initialState,
+      options.initialIntro,
+      options.initialCapturedTracks,
+      options.initialCrossFrameSubtitle
+    );
   }
   startReceiverPeer();
+  bumpChromeVisibility();
 
-  // If video stream doesn't connect within 3.5s, update fallback text gracefully
   pipWin.setTimeout(() => {
     if (!closed && !videoEl.srcObject) {
       const t = fallbackEl.querySelector('.fallback-title');

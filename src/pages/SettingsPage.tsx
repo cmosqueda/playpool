@@ -50,6 +50,7 @@ export function SettingsPage() {
     active: false,
     source: null,
     version: null,
+    adBlockerEnabled: false,
     pipCapable: false,
   });
 
@@ -348,7 +349,7 @@ export function SettingsPage() {
           <div className="grid gap-3 md:grid-cols-2">
             <div className="rounded-[14px] bg-white/[0.045] p-4">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[13px] font-semibold text-white">Chrome MV3 Extension v2.0</h3>
+                <h3 className="text-[13px] font-semibold text-white">Chrome MV3 Extension v2.1</h3>
                 <span className="rounded-full bg-[#30d158]/15 px-2 py-0.5 text-[10px] font-semibold text-[#30d158]">
                   Tab Killer + PiP + CC
                 </span>

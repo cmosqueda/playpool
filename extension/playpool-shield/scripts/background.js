@@ -1,38 +1,72 @@
-/* PlayPool Shield MV3 v2 — Background Service Worker
- * 1) Tracks active PlayPool tabs registered by playpool-bridge.js
- * 2) Instantly closes ANY popup / pop-under tab spawned from a PlayPool tab (even unknown rotating ad domains!)
- * 3) Tracks DNR network-layer + tab-level popup blocks and relays live stats to PlayPool
+/* PlayPool Shield MV3 v2.1 — Background Service Worker
+ * Supports independent toggles for:
+ *  1) adBlockerEnabled — MV3 DNR 100-rule network filter + tab-level popup killer + embed ad blocker
+ *  2) pipEnabled       — Subtitle extractor + interactive Document PiP media bridge
  */
 
 const STORAGE_KEY = 'playpoolShieldStats';
 
-// Map<tabId, origin> of active PlayPool tabs
-const playpoolTabs = new Map();
-// Map<openerTabId, expiresAtMs> grace window when user clicks PiP + CC
-const pipAllowedUntil = new Map();
-// Set<tabId> of verified Document PiP tabs that must never be killed
-const allowedPipTabs = new Set();
-let shieldEnabled = true;
+const playpoolTabs = new Map(); // Map<tabId, origin>
+const pipAllowedUntil = new Map(); // Map<openerTabId, expiresAtMs>
+const allowedPipTabs = new Set(); // Set<tabId>
+
+let adBlockerEnabled = true;
+let pipEnabled = true;
 
 async function loadState() {
   try {
     const data = await chrome.storage.local.get(STORAGE_KEY);
-    const current = data[STORAGE_KEY] || { networkBlocked: 0, popupTabsClosed: 0, enabled: true };
-    shieldEnabled = current.enabled !== false;
-    return current;
+    const saved = data[STORAGE_KEY] || {};
+    const legacyEnabled = saved.enabled !== false;
+    const state = {
+      networkBlocked: saved.networkBlocked || 0,
+      popupTabsClosed: saved.popupTabsClosed || 0,
+      adBlockerEnabled:
+        typeof saved.adBlockerEnabled === 'boolean' ? saved.adBlockerEnabled : legacyEnabled,
+      pipEnabled: typeof saved.pipEnabled === 'boolean' ? saved.pipEnabled : true
+    };
+    adBlockerEnabled = state.adBlockerEnabled;
+    pipEnabled = state.pipEnabled;
+    return state;
   } catch {
-    return { networkBlocked: 0, popupTabsClosed: 0, enabled: true };
+    return {
+      networkBlocked: 0,
+      popupTabsClosed: 0,
+      adBlockerEnabled: true,
+      pipEnabled: true
+    };
   }
 }
 
-async function incrementStat(field, delta = 1) {
+async function saveState(patch) {
+  const current = await loadState();
+  const next = { ...current, ...patch };
+  adBlockerEnabled = next.adBlockerEnabled;
+  pipEnabled = next.pipEnabled;
   try {
-    const current = await loadState();
-    current[field] = (current[field] || 0) + delta;
-    await chrome.storage.local.set({ [STORAGE_KEY]: current });
-    return current;
+    await chrome.storage.local.set({ [STORAGE_KEY]: next });
   } catch {
-    return null;
+    // ignore
+  }
+  return next;
+}
+
+async function incrementStat(field, delta = 1) {
+  const current = await loadState();
+  return saveState({ [field]: (current[field] || 0) + delta });
+}
+
+async function broadcastSettingsToPlayPoolTabs(state) {
+  for (const tabId of playpoolTabs.keys()) {
+    try {
+      await chrome.tabs.sendMessage(tabId, {
+        type: 'PLAYPOOL_SETTINGS_CHANGED',
+        adBlockerEnabled: state.adBlockerEnabled,
+        pipEnabled: state.pipEnabled
+      });
+    } catch {
+      // tab may have navigated away
+    }
   }
 }
 
@@ -43,7 +77,6 @@ function isAllowedPopupUrl(rawUrl, openerOrigin) {
   try {
     const parsed = new URL(rawUrl);
     const h = parsed.hostname.toLowerCase();
-    // Allow explicit trusted links like GitHub / Vercel dashboard / TMDB / AniList if intentionally opened
     if (
       h === 'github.com' ||
       h === 'vercel.com' ||
@@ -66,7 +99,7 @@ async function notifyPlayPoolPopupClosed(openerTabId, blockedUrl) {
       url: blockedUrl || ''
     });
   } catch {
-    // ignore if tab navigated away
+    // ignore
   }
 }
 
@@ -74,20 +107,17 @@ async function isDocumentPipTab(tab, openerTabId) {
   if (!tab || !tab.id) return false;
   if (allowedPipTabs.has(tab.id)) return true;
 
-  // 1) Explicit grace signal from PlayPool's PiP + CC button click
   const graceUntil = pipAllowedUntil.get(openerTabId) || 0;
   if (Date.now() <= graceUntil) {
     allowedPipTabs.add(tab.id);
     return true;
   }
 
-  // 2) Title set by PlayPool Document PiP
   if (typeof tab.title === 'string' && tab.title.includes('PlayPool PiP')) {
     allowedPipTabs.add(tab.id);
     return true;
   }
 
-  // 3) Check Chrome window metadata (Document PiP windows report type 'picture-in-picture' or alwaysOnTop)
   if (typeof tab.windowId === 'number') {
     try {
       const win = await chrome.windows.get(tab.windowId);
@@ -112,16 +142,15 @@ async function killSpawnedAdTab(tabId, openerTabId, targetUrl) {
     try {
       await chrome.tabs.update(openerTabId, { active: true });
     } catch {
-      // ignore focus failure
+      // ignore
     }
   } catch {
     // tab may have already closed
   }
 }
 
-// Instant tab-level popup / pop-under killer (preserves PlayPool's Document PiP window!)
 chrome.tabs.onCreated.addListener(async (tab) => {
-  if (!shieldEnabled || !tab.id || !tab.openerTabId) return;
+  if (!adBlockerEnabled || !tab.id || !tab.openerTabId) return;
   const openerOrigin = playpoolTabs.get(tab.openerTabId);
   if (!openerOrigin) return;
 
@@ -129,12 +158,11 @@ chrome.tabs.onCreated.addListener(async (tab) => {
   if (isAllowedPopupUrl(targetUrl, openerOrigin)) return;
   if (await isDocumentPipTab(tab, tab.openerTabId)) return;
 
-  // If URL is blank/about:blank, wait briefly (140ms) so Document PiP handshake/window type settles
   if (!targetUrl || targetUrl === 'about:blank') {
     const createdTabId = tab.id;
     const openerId = tab.openerTabId;
     setTimeout(async () => {
-      if (allowedPipTabs.has(createdTabId)) return;
+      if (allowedPipTabs.has(createdTabId) || !adBlockerEnabled) return;
       try {
         const fresh = await chrome.tabs.get(createdTabId);
         if (!fresh) return;
@@ -143,27 +171,25 @@ chrome.tabs.onCreated.addListener(async (tab) => {
         if (await isDocumentPipTab(fresh, openerId)) return;
         await killSpawnedAdTab(createdTabId, openerId, freshUrl);
       } catch {
-        // tab already closed
+        // already closed
       }
     }, 140);
     return;
   }
 
-  // Known third-party ad/redirect URL: kill immediately (0ms)
   await killSpawnedAdTab(tab.id, tab.openerTabId, targetUrl);
 });
 
-// Secondary catch via webNavigation.onCreatedNavigationTarget (fires before navigation commits)
 if (chrome.webNavigation && chrome.webNavigation.onCreatedNavigationTarget) {
   chrome.webNavigation.onCreatedNavigationTarget.addListener(async (details) => {
-    if (!shieldEnabled || !details.tabId || !details.sourceTabId) return;
+    if (!adBlockerEnabled || !details.tabId || !details.sourceTabId) return;
     const openerOrigin = playpoolTabs.get(details.sourceTabId);
     if (!openerOrigin) return;
     if (allowedPipTabs.has(details.tabId)) return;
 
     const targetUrl = details.url || '';
     if (isAllowedPopupUrl(targetUrl, openerOrigin)) return;
-    if (!targetUrl || targetUrl === 'about:blank') return; // Handled safely by tabs.onCreated with PiP check
+    if (!targetUrl || targetUrl === 'about:blank') return;
 
     const graceUntil = pipAllowedUntil.get(details.sourceTabId) || 0;
     if (Date.now() <= graceUntil) {
@@ -179,7 +205,6 @@ if (chrome.webNavigation && chrome.webNavigation.onCreatedNavigationTarget) {
   });
 }
 
-// Prevent top-level PlayPool tab cleanup & clean up PiP tab tracking
 chrome.tabs.onRemoved.addListener((tabId) => {
   playpoolTabs.delete(tabId);
   pipAllowedUntil.delete(tabId);
@@ -202,7 +227,12 @@ if (chrome.declarativeNetRequest && chrome.declarativeNetRequest.onRuleMatchedDe
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
-  await loadState();
+  const state = await loadState();
+  await chrome.declarativeNetRequest.updateEnabledRulesets(
+    state.adBlockerEnabled
+      ? { enableRulesetIds: ['playpool_ad_rules'] }
+      : { disableRulesetIds: ['playpool_ad_rules'] }
+  );
 });
 
 void loadState();
@@ -212,12 +242,27 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (typeof msg.origin === 'string' && msg.origin.startsWith('http')) {
       playpoolTabs.set(sender.tab.id, msg.origin);
     }
-    sendResponse({ ok: true, enabled: shieldEnabled });
-    return false;
+    loadState().then((state) => {
+      sendResponse({
+        ok: true,
+        adBlockerEnabled: state.adBlockerEnabled,
+        pipEnabled: state.pipEnabled
+      });
+    });
+    return true;
   }
 
   if (msg && msg.type === 'ALLOW_PIP_ONCE' && sender.tab && sender.tab.id) {
     pipAllowedUntil.set(sender.tab.id, Date.now() + 3000);
+    sendResponse({ ok: true });
+    return false;
+  }
+
+  if (msg && msg.type === 'FOCUS_PLAYPOOL_TAB' && sender.tab && sender.tab.id) {
+    chrome.tabs.update(sender.tab.id, { active: true }).catch(() => {});
+    if (typeof sender.tab.windowId === 'number') {
+      chrome.windows.update(sender.tab.windowId, { focused: true }).catch(() => {});
+    }
     sendResponse({ ok: true });
     return false;
   }
@@ -227,18 +272,25 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 
-  if (msg && msg.type === 'TOGGLE_SHIELD') {
+  if (msg && msg.type === 'SET_FLAGS') {
     (async () => {
-      shieldEnabled = Boolean(msg.enabled);
-      await chrome.declarativeNetRequest.updateEnabledRulesets(
-        shieldEnabled
-          ? { enableRulesetIds: ['playpool_ad_rules'] }
-          : { disableRulesetIds: ['playpool_ad_rules'] }
-      );
-      const current = await loadState();
-      current.enabled = shieldEnabled;
-      await chrome.storage.local.set({ [STORAGE_KEY]: current });
-      sendResponse(current);
+      const patch = {};
+      if (typeof msg.adBlockerEnabled === 'boolean') {
+        patch.adBlockerEnabled = msg.adBlockerEnabled;
+      }
+      if (typeof msg.pipEnabled === 'boolean') {
+        patch.pipEnabled = msg.pipEnabled;
+      }
+      const next = await saveState(patch);
+      if (typeof msg.adBlockerEnabled === 'boolean') {
+        await chrome.declarativeNetRequest.updateEnabledRulesets(
+          next.adBlockerEnabled
+            ? { enableRulesetIds: ['playpool_ad_rules'] }
+            : { disableRulesetIds: ['playpool_ad_rules'] }
+        );
+      }
+      await broadcastSettingsToPlayPoolTabs(next);
+      sendResponse(next);
     })();
     return true;
   }

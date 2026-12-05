@@ -26,12 +26,15 @@ import type {
 } from '@shared/types';
 import {
   attachPopunderDetector,
+  parseCapturedSubtitleTrack,
   parseCompanionTelemetry,
+  parseCrossFrameSubtitleText,
   parseEmbedMediaState,
   parseValidatedProgressEvent,
   SANDBOX_STRICT_ATTR,
   subscribeBlockedPopups,
   subscribeCompanionShield,
+  type CapturedSubtitleTrack,
   type CompanionShieldState,
   type EmbedMediaState,
   type ShieldTelemetryCounts,
@@ -95,10 +98,13 @@ export function MultiSourcePlayer({
     active: false,
     source: null,
     version: null,
+    adBlockerEnabled: false,
     pipCapable: false,
   });
   const [companionStats, setCompanionStats] = useState<ShieldTelemetryCounts>(EMPTY_TELEMETRY);
   const [embedMediaState, setEmbedMediaState] = useState<EmbedMediaState | null>(null);
+  const capturedTracksRef = useRef<CapturedSubtitleTrack[]>([]);
+  const crossFrameSubRef = useRef<string>('');
   const [aniSkipIntervals, setAniSkipIntervals] = useState<SkipInterval[]>([]);
   const [pipOpen, setPipOpen] = useState<boolean>(false);
   const [hijacksDetected, setHijacksDetected] = useState<number>(0);
@@ -129,6 +135,8 @@ export function MultiSourcePlayer({
     setCompanionStats(EMPTY_TELEMETRY);
     setHijacksDetected(0);
     setEmbedMediaState(null);
+    capturedTracksRef.current = [];
+    crossFrameSubRef.current = '';
     activeMediaWindowRef.current = null;
     if (pipControllerRef.current?.isOpen()) {
       pipControllerRef.current.close();
@@ -136,6 +144,27 @@ export function MultiSourcePlayer({
       setPipOpen(false);
     }
   }, [selectedProvider, iframeKey, media.id, season, episode, audio]);
+
+  // Sync live Ad Blocker & PiP extension toggle flags down into the active embed iframe
+  useEffect(() => {
+    if (!companion.active) return;
+    const payload = {
+      type: 'PLAYPOOL_SYNC_FLAGS',
+      adBlockerEnabled: companion.adBlockerEnabled,
+      pipEnabled: companion.pipCapable,
+    };
+    try {
+      activeMediaWindowRef.current?.postMessage(payload, '*');
+      iframeRef.current?.contentWindow?.postMessage(payload, '*');
+    } catch {
+      // ignore
+    }
+    if (!companion.pipCapable && pipControllerRef.current?.isOpen()) {
+      pipControllerRef.current.close();
+      pipControllerRef.current = null;
+      setPipOpen(false);
+    }
+  }, [companion.active, companion.adBlockerEnabled, companion.pipCapable]);
 
   // Fetch AniSkip OP/ED timestamps for anime episodes (zero API key required)
   useEffect(() => {
@@ -175,9 +204,10 @@ export function MultiSourcePlayer({
     [credentialless, companion.active]
   );
 
-  // When the PlayPool Companion Extension/Userscript is active, omit restrictive sandbox so all 7
+  // When the PlayPool Companion Ad Blocker is active, omit restrictive sandbox so all 7
   // sources remain 100% playable while the companion blocks ads, popups, and overlays natively.
-  const applySandbox = !companion.active && shieldMode === 'strict';
+  const companionAdShieldActive = companion.active && companion.adBlockerEnabled;
+  const applySandbox = !companionAdShieldActive && shieldMode === 'strict';
 
   // Unload redirect guard (active when iframe sandbox is relaxed)
   useEffect(() => {
@@ -234,6 +264,23 @@ export function MultiSourcePlayer({
         return;
       }
 
+      const capturedTrack = parseCapturedSubtitleTrack(event);
+      if (capturedTrack) {
+        const idx = capturedTracksRef.current.findIndex((t) => t.id === capturedTrack.id);
+        if (idx >= 0) {
+          capturedTracksRef.current[idx] = capturedTrack;
+        } else {
+          capturedTracksRef.current = [...capturedTracksRef.current, capturedTrack];
+        }
+        return;
+      }
+
+      const crossSub = parseCrossFrameSubtitleText(event);
+      if (crossSub !== null) {
+        crossFrameSubRef.current = crossSub;
+        return;
+      }
+
       const mediaState = parseEmbedMediaState(event);
       if (mediaState) {
         if (event.source && typeof (event.source as Window).postMessage === 'function') {
@@ -241,7 +288,12 @@ export function MultiSourcePlayer({
         }
         setEmbedMediaState(mediaState);
         const intro = resolveActiveIntroPrompt(mediaState, aniSkipIntervals, media.mediaType);
-        pipControllerRef.current?.updateState(mediaState, intro);
+        pipControllerRef.current?.updateState(
+          mediaState,
+          intro,
+          capturedTracksRef.current,
+          crossFrameSubRef.current
+        );
 
         // Also persist watch progress smoothly every 5s from any companion-bridged embed
         const now = Date.now();
@@ -385,11 +437,19 @@ export function MultiSourcePlayer({
       return;
     }
 
-    if (!companion.active || !companion.pipCapable) {
+    if (!companion.active) {
       setShowCompanionSetup(true);
       toast.info(
-        'Install PlayPool Chrome Shield v2',
+        'Install PlayPool Chrome Shield v2.1',
         'Required to extract subtitles, detect intros, and power interactive Subtitle PiP.'
+      );
+      return;
+    }
+
+    if (!companion.pipCapable) {
+      toast.info(
+        'Subtitle PiP is Paused in Extension',
+        'Open the PlayPool Shield extension popup in Chrome and toggle "Subtitle PiP + CC" on.'
       );
       return;
     }
@@ -420,6 +480,8 @@ export function MultiSourcePlayer({
               : media.title,
         initialState: embedMediaState,
         initialIntro: activeIntro,
+        initialCapturedTracks: capturedTracksRef.current,
+        initialCrossFrameSubtitle: crossFrameSubRef.current,
         sendToEmbed: sendToActiveEmbed,
         onClose: () => {
           pipControllerRef.current = null;
@@ -733,9 +795,11 @@ export function MultiSourcePlayer({
                       }`}
                     >
                       {companion.active
-                        ? companion.source === 'extension'
-                          ? `Chrome Extension v${companion.version ?? '2.0'}`
-                          : `Userscript Shield v${companion.version ?? '2.0'}`
+                        ? companion.adBlockerEnabled
+                          ? companion.source === 'extension'
+                            ? `Chrome Extension v${companion.version ?? '2.1'}`
+                            : `Userscript Shield v${companion.version ?? '2.1'}`
+                          : 'Ad Blocker Paused (Ext)'
                         : shieldMode === 'strict'
                           ? 'Strict Sandbox'
                           : 'Balanced'}

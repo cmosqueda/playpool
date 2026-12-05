@@ -2,65 +2,145 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>PlayPool Shield v2</title>
+    <title>PlayPool Shield v2.1</title>
     <style>
       * { box-sizing: border-box; margin: 0; padding: 0; }
       body {
-        width: 300px;
+        width: 320px;
         background: #0a0a0c;
         color: #f5f5f7;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         padding: 16px;
       }
-      .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-      .title { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
-      .ver { font-size: 11px; color: rgba(235, 235, 245, 0.45); margin-left: 4px; font-weight: 500; }
+      .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+      .brand { display: flex; align-items: center; gap: 8px; }
+      .brand-icon {
+        width: 28px; height: 28px; border-radius: 8px;
+        background: rgba(10, 132, 255, 0.16); color: #409cff;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .title { font-size: 14px; font-weight: 700; letter-spacing: -0.02em; }
+      .ver { font-size: 11px; color: rgba(235, 235, 245, 0.45); font-weight: 500; }
       .badge {
-        font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
+        font-size: 10.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
         background: rgba(48, 209, 88, 0.16); color: #30d158;
       }
-      .badge.off { background: rgba(255, 69, 58, 0.16); color: #ff453a; }
-      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-      .card {
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid rgba(255, 255, 255, 0.09);
+      .badge.partial { background: rgba(255, 159, 10, 0.16); color: #ffb340; }
+      .badge.off { background: rgba(255, 69, 58, 0.16); color: #ff6961; }
+
+      .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+      .stat-card {
+        background: rgba(255, 255, 255, 0.045);
+        border: 1px solid rgba(255, 255, 255, 0.08);
         border-radius: 12px;
-        padding: 11px;
+        padding: 10px 11px;
       }
-      .label { font-size: 11px; color: rgba(235, 235, 245, 0.55); }
-      .value { font-size: 20px; font-weight: 700; margin-top: 2px; }
-      .desc {
-        font-size: 11.5px; line-height: 1.45; color: rgba(235, 235, 245, 0.62);
-        background: rgba(255, 255, 255, 0.04); border-radius: 10px; padding: 10px; margin-bottom: 12px;
+      .stat-label { font-size: 10.5px; color: rgba(235, 235, 245, 0.5); }
+      .stat-value { font-size: 20px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+      .toggles {
+        background: rgba(255, 255, 255, 0.045);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 14px;
+        overflow: hidden;
       }
-      button {
-        width: 100%; border: 0; border-radius: 10px; padding: 9px 12px;
-        font-size: 13px; font-weight: 600; cursor: pointer;
-        background: #f5f5f7; color: #000;
+      .toggle-row {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        padding: 12px;
       }
-      button.off { background: rgba(255, 255, 255, 0.12); color: #f5f5f7; }
+      .toggle-row + .toggle-row { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+      .toggle-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+      .row-icon {
+        width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .row-icon.green { background: rgba(48, 209, 88, 0.14); color: #30d158; }
+      .row-icon.blue { background: rgba(10, 132, 255, 0.14); color: #409cff; }
+      .row-title { font-size: 13px; font-weight: 600; color: #f5f5f7; }
+      .row-sub { font-size: 11px; color: rgba(235, 235, 245, 0.5); margin-top: 1px; }
+
+      .switch {
+        position: relative; width: 42px; height: 24px; flex-shrink: 0;
+        background: rgba(255, 255, 255, 0.16); border-radius: 999px; border: 0;
+        cursor: pointer; transition: background 0.2s ease;
+      }
+      .switch::after {
+        content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px;
+        border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+        transition: transform 0.2s ease;
+      }
+      .switch[aria-checked="true"] { background: #30d158; }
+      .switch[aria-checked="true"].blue-on { background: #0a84ff; }
+      .switch[aria-checked="true"]::after { transform: translateX(18px); }
+
+      .footer {
+        margin-top: 10px; font-size: 11px; color: rgba(235, 235, 245, 0.45);
+        text-align: center; line-height: 1.4;
+      }
     </style>
   </head>
   <body>
     <div class="header">
-      <span class="title">PlayPool Shield <span class="ver">v2.0</span></span>
-      <span id="statusBadge" class="badge">Active</span>
-    </div>
-    <div class="grid">
-      <div class="card">
-        <div class="label">Ad Requests Blocked</div>
-        <div id="blockedCount" class="value">0</div>
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <div class="title">PlayPool Shield</div>
+          <div class="ver">v2.1.0</div>
+        </div>
       </div>
-      <div class="card">
-        <div class="label">Popup Tabs Killed</div>
-        <div id="popupCount" class="value">0</div>
+      <span id="statusBadge" class="badge">All Active</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-label">Ad Requests Blocked</div>
+        <div id="blockedCount" class="stat-value">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Popup Tabs Killed</div>
+        <div id="popupCount" class="stat-value">0</div>
       </div>
     </div>
-    <p class="desc">
-      Auto-closes spawned ad tabs, blocks nested iframe redirects, extracts subtitles, and powers
-      PlayPool&apos;s interactive Subtitle Picture-in-Picture.
-    </p>
-    <button id="toggleBtn" type="button">Pause Shield</button>
+
+    <div class="toggles">
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <div class="row-icon green">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>
+            </svg>
+          </div>
+          <div>
+            <div class="row-title">Popup &amp; Ad Blocker</div>
+            <div class="row-sub">100 DNR rules + tab redirect killer</div>
+          </div>
+        </div>
+        <button id="adSwitch" type="button" role="switch" aria-checked="true" aria-label="Toggle Popup and Ad Blocker" class="switch"></button>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <div class="row-icon blue">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4"/>
+              <rect width="10" height="7" x="12" y="13" rx="2"/>
+            </svg>
+          </div>
+          <div>
+            <div class="row-title">Subtitle PiP + CC</div>
+            <div class="row-sub">Subtitle extractor &amp; floating player</div>
+          </div>
+        </div>
+        <button id="pipSwitch" type="button" role="switch" aria-checked="true" aria-label="Toggle Subtitle PiP" class="switch blue-on"></button>
+      </div>
+    </div>
+
+    <p class="footer">Changes apply live to open PlayPool tabs.</p>
     <script src="popup.js"></script>
   </body>
 </html>

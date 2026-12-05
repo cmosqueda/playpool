@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PlayPool Ad Shield & Subtitle PiP
 // @namespace    https://github.com/cmosqueda/playpool
-// @version      2.0.0
+// @version      2.1.0
 // @description  Blocks nested embed ads/redirects/pop-unders, extracts subtitles, detects intros, and powers PlayPool's interactive Subtitle Picture-in-Picture.
 // @author       PlayPool
 // @run-at       document-start
@@ -29,13 +29,16 @@
     function announce() {
       if (!isPlayPoolPage()) return;
       document.documentElement.dataset.playpoolShield = 'userscript';
-      document.documentElement.dataset.playpoolShieldVersion = '2.0.0';
+      document.documentElement.dataset.playpoolShieldVersion = '2.1.0';
+      document.documentElement.dataset.playpoolAdBlocker = 'true';
       document.documentElement.dataset.playpoolPipCapable = 'true';
       window.postMessage(
         {
           type: 'PLAYPOOL_COMPANION_HELLO',
           source: 'userscript',
-          version: '2.0.0',
+          version: '2.1.0',
+          adBlockerEnabled: true,
+          pipEnabled: true,
           capabilities: ['nested-frame-shield', 'subtitle-extractor', 'pip-bridge']
         },
         window.location.origin
@@ -314,27 +317,27 @@
     return 'Subtitle #' + (index + 1);
   }
 
-  function isLikelySubtitleUrl(url) {
-    return typeof url === 'string' && (/\.(vtt|srt)(\?|#|$)/i.test(url) || /subtitle|caption/i.test(url));
+  function shouldSniffSub(url, ct) {
+    var c = String(ct || '').toLowerCase(), u = String(url || '').toLowerCase();
+    if (/video\/|audio\/|image\/|font\/|javascript|text\/css|text\/html|mpegurl/.test(c) || /\.(ts|m4s|mp4|webm|m3u8|js|css|png|jpg|jpeg|webp|woff2?|svg)(\?|#|$)/i.test(u)) return false;
+    return /text\/vtt|subrip|text\/srt|text\/plain/.test(c) || /\.(vtt|srt)(\?|#|$)|subtitle|caption|wyzie|opensub|\/sub\b/i.test(u);
   }
 
   function ingestSubtitlePayload(url, text) {
-    if (!text || typeof text !== 'string' || text.length < 20) return;
-    var looksLikeSubs =
-      text.trimStart().indexOf('WEBVTT') === 0 ||
-      /\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[,.]\d{3}/.test(text);
-    if (!looksLikeSubs) return;
+    if (!text || typeof text !== 'string' || text.length < 18 || text.length > 1500000) return;
+    var head = text.slice(0, 600).trimStart();
+    if (head.indexOf('WEBVTT') !== 0 && !/\d{1,2}:\d{2}(?::\d{2})?[,.]\d{3}\s*-->\s*\d{1,2}:\d{2}(?::\d{2})?[,.]\d{3}/.test(head)) return;
     var cues = parseSubtitlesText(text);
     if (!cues.length) return;
+    var trackObj = null;
     for (var i = 0; i < extractedTracks.length; i++) {
-      if (extractedTracks[i].url === url) { extractedTracks[i].cues = cues; return; }
+      if (extractedTracks[i].url === url) { extractedTracks[i].cues = cues; trackObj = extractedTracks[i]; break; }
     }
-    extractedTracks.push({
-      id: 'sub-' + (extractedTracks.length + 1),
-      label: guessTrackLabel(url, extractedTracks.length),
-      url: url,
-      cues: cues
-    });
+    if (!trackObj) {
+      trackObj = { id: 'sub-' + (extractedTracks.length + 1), label: guessTrackLabel(url, extractedTracks.length), url: url, cues: cues };
+      extractedTracks.push(trackObj);
+    }
+    postToTop({ type: 'PLAYPOOL_SUBTITLE_TRACK_CAPTURED', track: { id: trackObj.id, label: trackObj.label, cues: trackObj.cues.slice(0, 5000) } });
   }
 
   function findActiveCueInTrack(track, t) {
@@ -342,24 +345,53 @@
     for (var i = 0; i < track.cues.length; i++) {
       var c = track.cues[i];
       if (t >= c.start && t <= c.end) hits.push(c.text);
-      else if (c.start > t + 1) break;
+      else if (c.start > t + 1.5) break;
     }
     return hits.join('\n');
   }
 
-  function readDomSubtitleText() {
-    var selectors = [
-      '.jw-text-track-cue', '.jw-captions', '.art-subtitle', '.plyr__caption',
-      '.plyr__captions', '.vjs-text-track-cue', '.vjs-text-track-display',
-      '.shaka-text-container', '[data-part="captions"]', '[class*="subtitle-text"]', '[class*="caption-text"]'
-    ];
-    for (var i = 0; i < selectors.length; i++) {
-      var nodes = document.querySelectorAll(selectors[i]);
-      for (var j = 0; j < nodes.length; j++) {
-        var el = nodes[j];
-        if (!el || el.offsetParent === null) continue;
-        var text = cleanCueText(el.innerText || el.textContent || '');
-        if (text && text.length <= 260) return text;
+  function queryAllDeep(sel, root, out) {
+    out = out || []; root = root || document;
+    try { var m = root.querySelectorAll(sel); for (var i = 0; i < m.length; i++) out.push(m[i]); } catch (_) {}
+    try { var a = root.querySelectorAll('*'); for (var j = 0; j < a.length; j++) if (a[j].shadowRoot) queryAllDeep(sel, a[j].shadowRoot, out); } catch (_) {}
+    return out;
+  }
+
+  function isVisibleEl(el) {
+    if (!el || el.nodeType !== 1) return false;
+    var cs = window.getComputedStyle(el);
+    if (!cs || cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) <= 0.05) return false;
+    var r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+
+  function readDomSubtitleText(video) {
+    var sel = '.jw-text-track-cue,.jw-captions,.art-subtitle,.plyr__caption,.plyr__captions,.vjs-text-track-cue,.vjs-text-track-display,.shaka-text-container,.vds-captions,.vds-cue,media-captions,[part*="caption"],[part*="cue"],[data-part="captions"],[class*="subtitle"],[class*="caption"],[class*="cue"]';
+    var nodes = queryAllDeep(sel, document);
+    var best = '';
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (!isVisibleEl(el) || el.tagName === 'BUTTON' || (el.querySelector && el.querySelector('button,input,select,video'))) continue;
+      var txt = cleanCueText(el.innerText || el.textContent || '');
+      if (txt && txt.length >= 2 && txt.length <= 260 && !/^\d{1,2}:\d{2}/.test(txt)) {
+        if (!best || txt.length < best.length) best = txt;
+      }
+    }
+    if (best) return best;
+    if (video) {
+      var vr = video.getBoundingClientRect();
+      if (vr.width > 120 && vr.height > 80) {
+        var all = document.querySelectorAll('div,span,p');
+        for (var k = 0; k < all.length; k++) {
+          var c = all[k];
+          if (c.childElementCount > 3 || (c.querySelector && c.querySelector('button,input,video,svg'))) continue;
+          var cs = window.getComputedStyle(c);
+          if (!cs || cs.pointerEvents !== 'none' || cs.display === 'none' || cs.visibility === 'hidden') continue;
+          var r = c.getBoundingClientRect();
+          if (r.height < 12 || r.top < vr.top + vr.height * 0.52 || r.bottom > vr.bottom + 4) continue;
+          var ct = cleanCueText(c.innerText || c.textContent || '');
+          if (ct && ct.length >= 2 && ct.length <= 220 && !/^\d{1,2}:\d{2}/.test(ct)) return ct;
+        }
       }
     }
     return '';
@@ -368,20 +400,27 @@
   function resolveCurrentSubtitle(video) {
     if (selectedTrackId === 'off') return '';
     var t = video ? video.currentTime || 0 : 0;
+    if (selectedTrackId.indexOf('tt-') === 0 && video && video.textTracks) {
+      var tr = video.textTracks[parseInt(selectedTrackId.slice(3), 10)];
+      if (tr) {
+        try { if (tr.mode === 'disabled') tr.mode = 'hidden'; } catch (_) {}
+        if (tr.activeCues && tr.activeCues.length > 0) return cleanCueText(tr.activeCues[0].text || '');
+      }
+    }
     if (selectedTrackId !== 'auto') {
       for (var i = 0; i < extractedTracks.length; i++) {
         if (extractedTracks[i].id === selectedTrackId) return findActiveCueInTrack(extractedTracks[i], t);
       }
     }
-    var domTxt = readDomSubtitleText() || activeDomSubtitleText;
+    var domTxt = readDomSubtitleText(video);
     if (domTxt) return domTxt;
     if (video && video.textTracks) {
       for (var k = 0; k < video.textTracks.length; k++) {
-        var tr = video.textTracks[k];
-        if (tr && tr.activeCues && tr.activeCues.length > 0) {
+        var tt = video.textTracks[k];
+        if (tt && tt.mode !== 'disabled' && tt.activeCues && tt.activeCues.length > 0) {
           var out = [];
-          for (var a = 0; a < tr.activeCues.length; a++) {
-            var ct = cleanCueText(tr.activeCues[a].text || '');
+          for (var a = 0; a < tt.activeCues.length; a++) {
+            var ct = cleanCueText(tt.activeCues[a].text || '');
             if (ct) out.push(ct);
           }
           if (out.length) return out.join('\n');
@@ -405,9 +444,11 @@
         );
       }
       var p = nativeFetch(input, init);
-      if (isLikelySubtitleUrl(url)) {
-        p.then(function (r) { if (r && r.ok) r.clone().text().then(function (t) { ingestSubtitlePayload(url, t); }).catch(function () {}); }).catch(function () {});
-      }
+      p.then(function (r) {
+        if (r && r.ok && shouldSniffSub(url, r.headers ? r.headers.get('content-type') : '')) {
+          r.clone().text().then(function (t) { ingestSubtitlePayload(url, t); }).catch(function () {});
+        }
+      }).catch(function () {});
       return p;
     };
   }
@@ -435,11 +476,15 @@
         }, 5);
         return;
       }
-      if (isLikelySubtitleUrl(this.__ppUrl)) {
-        this.addEventListener('load', function () {
-          try { if (typeof this.responseText === 'string') ingestSubtitlePayload(this.__ppUrl, this.responseText); } catch (_) {}
-        });
-      }
+      this.addEventListener('load', function () {
+        try {
+          if (this.responseType && this.responseType !== 'text') return;
+          var ct = this.getResponseHeader ? this.getResponseHeader('content-type') : '';
+          if (shouldSniffSub(this.__ppUrl, ct) && typeof this.responseText === 'string') {
+            ingestSubtitlePayload(this.__ppUrl, this.responseText);
+          }
+        } catch (_) {}
+      });
       return origSend.apply(this, arguments);
     };
   }
@@ -614,6 +659,7 @@
       if (msg.action === 'selectSubtitleTrack') { selectedTrackId = typeof msg.trackId === 'string' ? msg.trackId : 'auto'; return; }
       if (!video) return;
       if (msg.action === 'togglePlay') { video.paused ? video.play().catch(function () {}) : video.pause(); }
+      else if (msg.action === 'toggleMute') { video.muted = !video.muted; }
       else if (msg.action === 'seek' && typeof msg.time === 'number') { video.currentTime = Math.max(0, Math.min(video.duration || msg.time, msg.time)); }
       else if (msg.action === 'seekDelta' && typeof msg.delta === 'number') { video.currentTime = Math.max(0, Math.min(video.duration || Infinity, (video.currentTime || 0) + msg.delta)); }
       else if (msg.action === 'setSpeed' && typeof msg.rate === 'number') { video.playbackRate = msg.rate; }
@@ -627,20 +673,37 @@
 
   setInterval(function () {
     var video = findPrimaryVideo();
-    if (!video) return;
+    if (!video) {
+      var pSub = readDomSubtitleText(null);
+      if (pSub !== activeDomSubtitleText) {
+        activeDomSubtitleText = pSub;
+        postToTop({ type: 'PLAYPOOL_LIVE_SUBTITLE_TEXT', text: pSub });
+      }
+      return;
+    }
     var subtitleText = resolveCurrentSubtitle(video);
     activeDomSubtitleText = subtitleText;
     var domSkip = findDomSkipIntroButton();
+    var tList = extractedTracks.map(function (t) { return { id: t.id, label: t.label, cueCount: t.cues.length }; });
+    if (video.textTracks) {
+      for (var i = 0; i < video.textTracks.length; i++) {
+        var tt = video.textTracks[i];
+        if (tt && (tt.kind === 'subtitles' || tt.kind === 'captions' || tt.kind === '')) {
+          tList.push({ id: 'tt-' + i, label: tt.label || tt.language || ('Track ' + (i + 1)), cueCount: tt.cues ? tt.cues.length : 0 });
+        }
+      }
+    }
     postToTop({
       type: 'PLAYPOOL_MEDIA_STATE',
       currentTime: Number.isFinite(video.currentTime) ? video.currentTime : 0,
       duration: Number.isFinite(video.duration) ? video.duration : 0,
       paused: Boolean(video.paused),
+      muted: Boolean(video.muted),
       playbackRate: Number.isFinite(video.playbackRate) ? video.playbackRate : 1,
       subtitleText: subtitleText,
-      tracks: extractedTracks.map(function (t) { return { id: t.id, label: t.label, cueCount: t.cues.length }; }),
+      tracks: tList,
       activeTrackId: selectedTrackId,
       domSkipIntro: domSkip ? { active: true, label: domSkip.label } : null
     });
-  }, 250);
+  }, 200);
 })();

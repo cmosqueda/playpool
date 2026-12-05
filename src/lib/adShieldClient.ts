@@ -32,7 +32,20 @@ export interface CompanionShieldState {
   active: boolean;
   source: 'extension' | 'userscript' | null;
   version: string | null;
+  adBlockerEnabled: boolean;
   pipCapable: boolean;
+}
+
+export interface SubtitleCue {
+  start: number;
+  end: number;
+  text: string;
+}
+
+export interface CapturedSubtitleTrack {
+  id: string;
+  label: string;
+  cues: SubtitleCue[];
 }
 
 export interface ExtractedSubtitleTrack {
@@ -45,11 +58,47 @@ export interface EmbedMediaState {
   currentTime: number;
   duration: number;
   paused: boolean;
+  muted: boolean;
   playbackRate: number;
   subtitleText: string;
   tracks: ExtractedSubtitleTrack[];
   activeTrackId: string;
   domSkipIntro: { active: boolean; label: string } | null;
+}
+
+export function parseCapturedSubtitleTrack(event: MessageEvent): CapturedSubtitleTrack | null {
+  if (!event.data || typeof event.data !== 'object') return null;
+  const r = event.data as Record<string, unknown>;
+  if (r.type !== 'PLAYPOOL_SUBTITLE_TRACK_CAPTURED' || !r.track || typeof r.track !== 'object') {
+    return null;
+  }
+  const t = r.track as Record<string, unknown>;
+  if (typeof t.id !== 'string' || typeof t.label !== 'string' || !Array.isArray(t.cues)) {
+    return null;
+  }
+  const cues: SubtitleCue[] = [];
+  for (const item of t.cues.slice(0, 5000)) {
+    if (!item || typeof item !== 'object') continue;
+    const c = item as Record<string, unknown>;
+    if (
+      typeof c.start === 'number' &&
+      typeof c.end === 'number' &&
+      typeof c.text === 'string' &&
+      Number.isFinite(c.start) &&
+      Number.isFinite(c.end)
+    ) {
+      cues.push({ start: c.start, end: c.end, text: c.text.slice(0, 320) });
+    }
+  }
+  if (cues.length === 0) return null;
+  return { id: t.id, label: t.label.slice(0, 40), cues };
+}
+
+export function parseCrossFrameSubtitleText(event: MessageEvent): string | null {
+  if (!event.data || typeof event.data !== 'object') return null;
+  const r = event.data as Record<string, unknown>;
+  if (r.type !== 'PLAYPOOL_LIVE_SUBTITLE_TEXT' || typeof r.text !== 'string') return null;
+  return r.text.slice(0, 320);
 }
 
 export function parseEmbedMediaState(event: MessageEvent): EmbedMediaState | null {
@@ -81,6 +130,7 @@ export function parseEmbedMediaState(event: MessageEvent): EmbedMediaState | nul
     currentTime: typeof r.currentTime === 'number' && Number.isFinite(r.currentTime) ? r.currentTime : 0,
     duration: typeof r.duration === 'number' && Number.isFinite(r.duration) ? r.duration : 0,
     paused: Boolean(r.paused),
+    muted: Boolean(r.muted),
     playbackRate:
       typeof r.playbackRate === 'number' && Number.isFinite(r.playbackRate) ? r.playbackRate : 1,
     subtitleText: typeof r.subtitleText === 'string' ? r.subtitleText.slice(0, 320) : '',
@@ -175,21 +225,24 @@ export function parseCompanionTelemetry(event: MessageEvent): ShieldTelemetryCou
  */
 export function subscribeCompanionShield(cb: (state: CompanionShieldState) => void): () => void {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
-    cb({ active: false, source: null, version: null, pipCapable: false });
+    cb({ active: false, source: null, version: null, adBlockerEnabled: false, pipCapable: false });
     return () => {};
   }
 
   const readFromDataset = (): CompanionShieldState => {
     const src = document.documentElement.dataset.playpoolShield;
     if (src === 'extension' || src === 'userscript') {
+      const adOn = document.documentElement.dataset.playpoolAdBlocker !== 'false';
+      const pipOn = document.documentElement.dataset.playpoolPipCapable === 'true';
       return {
         active: true,
         source: src,
-        version: document.documentElement.dataset.playpoolShieldVersion || '2.0.0',
-        pipCapable: document.documentElement.dataset.playpoolPipCapable === 'true',
+        version: document.documentElement.dataset.playpoolShieldVersion || '2.1.0',
+        adBlockerEnabled: adOn,
+        pipCapable: pipOn,
       };
     }
-    return { active: false, source: null, version: null, pipCapable: false };
+    return { active: false, source: null, version: null, adBlockerEnabled: false, pipCapable: false };
   };
 
   cb(readFromDataset());
@@ -204,13 +257,22 @@ export function subscribeCompanionShield(cb: (state: CompanionShieldState) => vo
       (record.source === 'extension' || record.source === 'userscript')
     ) {
       const caps = Array.isArray(record.capabilities) ? record.capabilities : [];
+      const adOn =
+        typeof record.adBlockerEnabled === 'boolean'
+          ? record.adBlockerEnabled
+          : document.documentElement.dataset.playpoolAdBlocker !== 'false';
+      const pipOn =
+        typeof record.pipEnabled === 'boolean'
+          ? record.pipEnabled
+          : caps.includes('pip-bridge') ||
+            document.documentElement.dataset.playpoolPipCapable === 'true';
+
       cb({
         active: true,
         source: record.source,
-        version: typeof record.version === 'string' ? record.version : '2.0.0',
-        pipCapable:
-          caps.includes('pip-bridge') ||
-          document.documentElement.dataset.playpoolPipCapable === 'true',
+        version: typeof record.version === 'string' ? record.version : '2.1.0',
+        adBlockerEnabled: adOn,
+        pipCapable: pipOn,
       });
     }
   };

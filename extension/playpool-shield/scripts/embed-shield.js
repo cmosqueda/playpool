@@ -1,11 +1,10 @@
-/* PlayPool Shield MV3 v2 — MAIN-world document_start embed shield, subtitle extractor & PiP bridge
+/* PlayPool Shield MV3 v2.1 — MAIN-world document_start embed shield, deep subtitle extractor & PiP bridge
  * Strictly scoped: ONLY activates inside iframes hosted by PlayPool (or known embed origins).
- * Zero impact on unrelated websites.
+ * Supports live adBlockerEnabled & pipEnabled flags from the Chrome extension popup.
  */
 (function () {
   'use strict';
 
-  // Never alter top-level pages
   if (window === window.top) return;
 
   var KNOWN_EMBED_HOSTS = [
@@ -53,6 +52,11 @@
   if (!isPlayPoolAncestor()) return;
   if (window.__PLAYPOOL_EXT_SHIELD_V2__) return;
   window.__PLAYPOOL_EXT_SHIELD_V2__ = true;
+
+  var flags = {
+    adBlockerEnabled: true,
+    pipEnabled: true
+  };
 
   var AD_DOMAINS = [
     'doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'adservice.google.',
@@ -116,7 +120,7 @@
   }
 
   function isAdUrl(raw) {
-    if (!raw || typeof raw !== 'string') return false;
+    if (!flags.adBlockerEnabled || !raw || typeof raw !== 'string') return false;
     var s = raw.toLowerCase();
     for (var i = 0; i < AD_DOMAINS.length; i++) if (s.indexOf(AD_DOMAINS[i]) !== -1) return true;
     for (var j = 0; j < AD_PATHS.length; j++) if (s.indexOf(AD_PATHS[j]) !== -1) return true;
@@ -130,7 +134,7 @@
   }
 
   // =========================================================================
-  // 1. IRONCLAD POPUP, FORM, BLANK-IFRAME & POINTERDOWN REDIRECT BLOCKER
+  // 1. POPUP, FORM, BLANK-IFRAME & POINTERDOWN REDIRECT BLOCKER
   // =========================================================================
   function createFakePopupWindow(url) {
     return {
@@ -147,20 +151,29 @@
     };
   }
 
+  var nativeWindowOpen = typeof window.open === 'function' ? window.open.bind(window) : null;
+
   function lockWindowOpen(win) {
     if (!win) return;
+    var origOpen = win === window ? nativeWindowOpen : (typeof win.open === 'function' ? win.open.bind(win) : null);
     try {
       Object.defineProperty(win, 'open', {
         configurable: false,
         writable: false,
-        value: function (url) {
+        value: function (url, target, features) {
+          if (!flags.adBlockerEnabled && origOpen) {
+            return origOpen(url, target, features);
+          }
           record('popups');
           return createFakePopupWindow(url);
         }
       });
     } catch (_) {
       try {
-        win.open = function (url) {
+        win.open = function (url, target, features) {
+          if (!flags.adBlockerEnabled && origOpen) {
+            return origOpen(url, target, features);
+          }
           record('popups');
           return createFakePopupWindow(url);
         };
@@ -170,7 +183,6 @@
 
   lockWindowOpen(window);
 
-  // Defeat fresh about:blank iframe window.open() bypass
   try {
     var iframeCwDesc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
     if (iframeCwDesc && iframeCwDesc.get) {
@@ -179,7 +191,7 @@
         get: function () {
           var cw = iframeCwDesc.get.call(this);
           try {
-            if (cw && cw.location && cw.location.href === 'about:blank') {
+            if (flags.adBlockerEnabled && cw && cw.location && cw.location.href === 'about:blank') {
               lockWindowOpen(cw);
             }
           } catch (_) {}
@@ -189,9 +201,24 @@
     }
   } catch (_) {}
 
-  window.alert = function () { record('popups'); };
-  window.confirm = function () { record('popups'); return false; };
-  window.prompt = function () { record('popups'); return null; };
+  var nativeAlert = window.alert ? window.alert.bind(window) : null;
+  var nativeConfirm = window.confirm ? window.confirm.bind(window) : null;
+  var nativePrompt = window.prompt ? window.prompt.bind(window) : null;
+
+  window.alert = function () {
+    if (!flags.adBlockerEnabled && nativeAlert) return nativeAlert.apply(window, arguments);
+    record('popups');
+  };
+  window.confirm = function () {
+    if (!flags.adBlockerEnabled && nativeConfirm) return nativeConfirm.apply(window, arguments);
+    record('popups');
+    return false;
+  };
+  window.prompt = function () {
+    if (!flags.adBlockerEnabled && nativePrompt) return nativePrompt.apply(window, arguments);
+    record('popups');
+    return null;
+  };
 
   if (typeof window.Notification !== 'undefined') {
     try {
@@ -202,17 +229,18 @@
     } catch (_) {}
   }
 
-  // Block hidden <form target="_blank"> popup submissions
   if (typeof HTMLFormElement !== 'undefined') {
     ['submit', 'requestSubmit'].forEach(function (method) {
       var orig = HTMLFormElement.prototype[method];
       if (typeof orig !== 'function') return;
       HTMLFormElement.prototype[method] = function () {
-        var target = (this.getAttribute('target') || '').toLowerCase();
-        var action = this.getAttribute('action') || '';
-        if (target === '_blank' || isAdUrl(action)) {
-          record('popups');
-          return;
+        if (flags.adBlockerEnabled) {
+          var target = (this.getAttribute('target') || '').toLowerCase();
+          var action = this.getAttribute('action') || '';
+          if (target === '_blank' || isAdUrl(action)) {
+            record('popups');
+            return;
+          }
         }
         return orig.apply(this, arguments);
       };
@@ -221,16 +249,23 @@
 
   var origAnchorClick = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function () {
-    var href = this.getAttribute('href') || this.href || '';
-    var target = (this.getAttribute('target') || '').toLowerCase();
-    if (target === '_blank' || isAdUrl(href) || (href && href.indexOf('http') === 0 && href.indexOf(window.location.origin) !== 0)) {
-      record('popups');
-      return;
+    if (flags.adBlockerEnabled) {
+      var href = this.getAttribute('href') || this.href || '';
+      var target = (this.getAttribute('target') || '').toLowerCase();
+      if (
+        target === '_blank' ||
+        isAdUrl(href) ||
+        (href && /^https?:\/\//i.test(href) && href.indexOf(window.location.origin) !== 0)
+      ) {
+        record('popups');
+        return;
+      }
     }
     return origAnchorClick.apply(this, arguments);
   };
 
   function guardAnchorEvent(e) {
+    if (!flags.adBlockerEnabled) return;
     var el = e.target;
     while (el && el !== document) {
       if (el.tagName === 'A') {
@@ -253,10 +288,11 @@
   });
 
   // =========================================================================
-  // 2. MULTI-SOURCE SUBTITLE EXTRACTOR (.vtt / .srt + textTracks + DOM)
+  // 2. DEEP MULTI-SOURCE SUBTITLE EXTRACTOR
+  //    (Proxied .vtt/.srt sniffing + video.textTracks + Shadow DOM + Spatial)
   // =========================================================================
   var extractedTracks = []; // [{ id, label, url, cues: [{ start, end, text }] }]
-  var selectedTrackId = 'auto'; // 'auto' | 'off' | track.id
+  var selectedTrackId = 'auto'; // 'auto' | 'off' | 'sub-N' | 'tt-N'
   var activeDomSubtitleText = '';
 
   function parseTimestampToSeconds(ts) {
@@ -314,15 +350,15 @@
   function guessTrackLabel(url, index) {
     var lower = String(url || '').toLowerCase();
     var map = [
-      ['english', 'English'], ['eng', 'English'], ['/en.', 'English'], ['_en', 'English'], ['-en', 'English'],
-      ['spanish', 'Spanish'], ['spa', 'Spanish'], ['/es.', 'Spanish'],
-      ['french', 'French'], ['fre', 'French'], ['/fr.', 'French'],
-      ['german', 'German'], ['ger', 'German'], ['/de.', 'German'],
-      ['japanese', 'Japanese'], ['jpn', 'Japanese'], ['/ja.', 'Japanese'],
-      ['korean', 'Korean'], ['kor', 'Korean'], ['/ko.', 'Korean'],
-      ['portuguese', 'Portuguese'], ['por', 'Portuguese'], ['/pt.', 'Portuguese'],
-      ['arabic', 'Arabic'], ['ara', 'Arabic'], ['/ar.', 'Arabic'],
-      ['indonesian', 'Indonesian'], ['ind', 'Indonesian'],
+      ['english', 'English'], ['eng', 'English'], ['/en.', 'English'], ['_en', 'English'], ['-en', 'English'], ['lang=en', 'English'],
+      ['spanish', 'Spanish'], ['spa', 'Spanish'], ['/es.', 'Spanish'], ['lang=es', 'Spanish'],
+      ['french', 'French'], ['fre', 'French'], ['/fr.', 'French'], ['lang=fr', 'French'],
+      ['german', 'German'], ['ger', 'German'], ['/de.', 'German'], ['lang=de', 'German'],
+      ['japanese', 'Japanese'], ['jpn', 'Japanese'], ['/ja.', 'Japanese'], ['lang=ja', 'Japanese'],
+      ['korean', 'Korean'], ['kor', 'Korean'], ['/ko.', 'Korean'], ['lang=ko', 'Korean'],
+      ['portuguese', 'Portuguese'], ['por', 'Portuguese'], ['/pt.', 'Portuguese'], ['lang=pt', 'Portuguese'],
+      ['arabic', 'Arabic'], ['ara', 'Arabic'], ['/ar.', 'Arabic'], ['lang=ar', 'Arabic'],
+      ['indonesian', 'Indonesian'], ['ind', 'Indonesian'], ['lang=id', 'Indonesian'],
       ['tagalog', 'Filipino'], ['filipino', 'Filipino'], ['fil', 'Filipino']
     ];
     for (var i = 0; i < map.length; i++) {
@@ -331,39 +367,88 @@
     try {
       var u = new URL(url, window.location.href);
       var fname = decodeURIComponent(u.pathname.split('/').pop() || '').replace(/\.(vtt|srt)$/i, '');
-      if (fname && fname.length <= 28) return fname;
+      if (fname && fname.length >= 2 && fname.length <= 24 && !/^[a-f0-9-]{16,}$/i.test(fname)) {
+        return fname;
+      }
     } catch (_) {}
     return 'Subtitle #' + (index + 1);
   }
 
-  function isLikelySubtitleUrl(url) {
-    if (!url || typeof url !== 'string') return false;
-    return /\.(vtt|srt)(\?|#|$)/i.test(url) || /subtitle|caption/i.test(url);
+  function shouldSniffResponseForSubtitles(url, contentType) {
+    if (!flags.pipEnabled) return false;
+    var ct = String(contentType || '').toLowerCase();
+    var u = String(url || '').toLowerCase();
+
+    // Never sniff heavy media segments, images, fonts, JS, CSS, HTML, or HLS playlists
+    if (
+      ct.indexOf('video/') !== -1 ||
+      ct.indexOf('audio/') !== -1 ||
+      ct.indexOf('image/') !== -1 ||
+      ct.indexOf('font/') !== -1 ||
+      ct.indexOf('javascript') !== -1 ||
+      ct.indexOf('text/css') !== -1 ||
+      ct.indexOf('text/html') !== -1 ||
+      ct.indexOf('mpegurl') !== -1 ||
+      /\.(ts|m4s|mp4|webm|m3u8|js|css|png|jpg|jpeg|webp|woff2?|svg)(\?|#|$)/i.test(u)
+    ) {
+      return false;
+    }
+
+    if (
+      ct.indexOf('text/vtt') !== -1 ||
+      ct.indexOf('subrip') !== -1 ||
+      ct.indexOf('text/srt') !== -1 ||
+      ct.indexOf('text/plain') !== -1 ||
+      /\.(vtt|srt)(\?|#|$)/i.test(u) ||
+      /subtitle|caption|wyzie|opensub|\/sub\b|\/subs\b|sub=|vtt|srt/i.test(u)
+    ) {
+      return true;
+    }
+    return false;
   }
 
-  function ingestSubtitlePayload(url, text) {
-    if (!text || typeof text !== 'string' || text.length < 20) return;
-    var looksLikeSubs =
-      text.trimStart().indexOf('WEBVTT') === 0 ||
-      /\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[,.]\d{3}/.test(text);
-    if (!looksLikeSubs) return;
+  function looksLikeSubtitleBody(text) {
+    if (!text || typeof text !== 'string' || text.length < 18 || text.length > 1500000) return false;
+    var head = text.slice(0, 600).trimStart();
+    if (head.indexOf('WEBVTT') === 0) return true;
+    if (/\d{1,2}:\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{1,2}:\d{2}:\d{2}[,.]\d{3}/.test(head)) return true;
+    if (/\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{2}:\d{2}[,.]\d{3}/.test(head)) return true;
+    return false;
+  }
 
+  function ingestSubtitlePayload(url, text, forcedLabel) {
+    if (!looksLikeSubtitleBody(text)) return;
     var cues = parseSubtitlesText(text);
     if (cues.length === 0) return;
 
+    var trackObj = null;
     for (var i = 0; i < extractedTracks.length; i++) {
       if (extractedTracks[i].url === url) {
         extractedTracks[i].cues = cues;
-        return;
+        if (forcedLabel) extractedTracks[i].label = forcedLabel;
+        trackObj = extractedTracks[i];
+        break;
       }
     }
 
-    var id = 'sub-' + (extractedTracks.length + 1);
-    extractedTracks.push({
-      id: id,
-      label: guessTrackLabel(url, extractedTracks.length),
-      url: url,
-      cues: cues
+    if (!trackObj) {
+      trackObj = {
+        id: 'sub-' + (extractedTracks.length + 1),
+        label: forcedLabel || guessTrackLabel(url, extractedTracks.length),
+        url: url,
+        cues: cues
+      };
+      extractedTracks.push(trackObj);
+    }
+
+    // Relay full parsed cues to PlayPool top window so cross-frame PiP ALWAYS has subtitles!
+    postToTop({
+      type: 'PLAYPOOL_SUBTITLE_TRACK_CAPTURED',
+      track: {
+        id: trackObj.id,
+        label: trackObj.label,
+        cues: trackObj.cues.slice(0, 5000)
+      }
     });
   }
 
@@ -374,47 +459,109 @@
       var c = track.cues[i];
       if (currentTime >= c.start && currentTime <= c.end) {
         hits.push(c.text);
-      } else if (c.start > currentTime + 1) {
+      } else if (c.start > currentTime + 1.5) {
         break;
       }
     }
     return hits.join('\n');
   }
 
-  function readVideoTextTrackSubtitle(video) {
+  function readSingleVideoTextTrack(track, currentTime) {
+    if (!track) return '';
+    try {
+      if (track.activeCues && track.activeCues.length > 0) {
+        var activeTexts = [];
+        for (var a = 0; a < track.activeCues.length; a++) {
+          var cueText = cleanCueText(track.activeCues[a].text || '');
+          if (cueText) activeTexts.push(cueText);
+        }
+        if (activeTexts.length > 0) return activeTexts.join('\n');
+      }
+      if (track.cues && track.cues.length > 0) {
+        var manualTexts = [];
+        for (var c = 0; c < track.cues.length; c++) {
+          var cue = track.cues[c];
+          if (currentTime >= cue.startTime && currentTime <= cue.endTime) {
+            var txt = cleanCueText(cue.text || '');
+            if (txt) manualTexts.push(txt);
+          }
+        }
+        if (manualTexts.length > 0) return manualTexts.join('\n');
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  function readVideoTextTrackSubtitle(video, specificIndex) {
     if (!video || !video.textTracks || video.textTracks.length === 0) return '';
     var t = video.currentTime || 0;
+
+    if (typeof specificIndex === 'number') {
+      var chosen = video.textTracks[specificIndex];
+      if (chosen) {
+        try {
+          if (chosen.mode === 'disabled') chosen.mode = 'hidden';
+        } catch (_) {}
+        return readSingleVideoTextTrack(chosen, t);
+      }
+      return '';
+    }
+
+    // Prefer tracks currently in 'showing' or 'hidden' mode first
     for (var i = 0; i < video.textTracks.length; i++) {
-      var track = video.textTracks[i];
-      if (!track) continue;
-      if (track.kind !== 'subtitles' && track.kind !== 'captions' && track.kind !== '') continue;
-      try {
-        if (track.activeCues && track.activeCues.length > 0) {
-          var activeTexts = [];
-          for (var a = 0; a < track.activeCues.length; a++) {
-            var cueText = cleanCueText(track.activeCues[a].text || '');
-            if (cueText) activeTexts.push(cueText);
-          }
-          if (activeTexts.length > 0) return activeTexts.join('\n');
-        }
-        if (track.cues && track.cues.length > 0) {
-          var manualTexts = [];
-          for (var c = 0; c < track.cues.length; c++) {
-            var cue = track.cues[c];
-            if (t >= cue.startTime && t <= cue.endTime) {
-              var txt = cleanCueText(cue.text || '');
-              if (txt) manualTexts.push(txt);
-            }
-          }
-          if (manualTexts.length > 0) return manualTexts.join('\n');
-        }
-      } catch (_) {}
+      var tr = video.textTracks[i];
+      if (!tr || (tr.kind !== 'subtitles' && tr.kind !== 'captions' && tr.kind !== '')) continue;
+      if (tr.mode === 'disabled') continue;
+      var txt = readSingleVideoTextTrack(tr, t);
+      if (txt) return txt;
     }
     return '';
   }
 
-  function readDomSubtitleText() {
-    var selectors = [
+  function isElementVisible(el) {
+    if (!el || el.nodeType !== 1) return false;
+    var cs = window.getComputedStyle(el);
+    if (!cs) return false;
+    if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) <= 0.05) {
+      return false;
+    }
+    var rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  }
+
+  // Deep query that pierces Shadow DOM (Vidstack, Web Component players)
+  function queryAllDeep(selector, root, results) {
+    results = results || [];
+    root = root || document;
+    try {
+      var matched = root.querySelectorAll(selector);
+      for (var i = 0; i < matched.length; i++) results.push(matched[i]);
+    } catch (_) {}
+
+    try {
+      var all = root.querySelectorAll('*');
+      for (var j = 0; j < all.length; j++) {
+        if (all[j].shadowRoot) {
+          queryAllDeep(selector, all[j].shadowRoot, results);
+        }
+      }
+    } catch (_) {}
+    return results;
+  }
+
+  function isUiNoiseText(txt) {
+    if (!txt) return true;
+    var clean = txt.trim();
+    if (clean.length < 2 || clean.length > 260) return true;
+    if (/^\d{1,2}:\d{2}(:\d{2})?(\s*\/\s*\d{1,2}:\d{2}(:\d{2})?)?$/.test(clean)) return true;
+    if (/^(1080p|720p|480p|360p|4k|hd|sd|auto|cc|sub|dub|play|pause|mute|unmute|fullscreen|settings|speed|quality|skip intro|skip opening|next episode)$/i.test(clean)) {
+      return true;
+    }
+    return false;
+  }
+
+  function readDomSubtitleText(video) {
+    var selector = [
       '.jw-text-track-cue',
       '.jw-captions',
       '.art-subtitle',
@@ -423,28 +570,77 @@
       '.vjs-text-track-cue',
       '.vjs-text-track-display',
       '.shaka-text-container',
+      '.vds-captions',
+      '.vds-cue',
+      'media-captions',
+      '[part*="caption"]',
+      '[part*="cue"]',
       '[data-part="captions"]',
-      '[class*="subtitle-text"]',
-      '[class*="caption-text"]',
-      '[class*="subtitles"]'
-    ];
-    for (var i = 0; i < selectors.length; i++) {
-      var nodes = document.querySelectorAll(selectors[i]);
-      for (var j = 0; j < nodes.length; j++) {
-        var el = nodes[j];
-        if (!el || el.offsetParent === null) continue;
-        var text = cleanCueText(el.innerText || el.textContent || '');
-        if (text && text.length <= 260) {
-          return text;
+      '[data-part="cue"]',
+      '[class*="subtitle"]',
+      '[class*="caption"]',
+      '[class*="cue"]'
+    ].join(',');
+
+    var nodes = queryAllDeep(selector, document);
+    var bestText = '';
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (!isElementVisible(el)) continue;
+      if (el.tagName === 'BUTTON' || el.tagName === 'SELECT' || el.tagName === 'OPTION') continue;
+      if (el.querySelector && el.querySelector('button, input, select, video')) continue;
+      var text = cleanCueText(el.innerText || el.textContent || '');
+      if (!isUiNoiseText(text)) {
+        // Prefer the most specific (shortest non-empty) cue node if nested containers matched
+        if (!bestText || text.length < bestText.length) {
+          bestText = text;
         }
       }
     }
+    if (bestText) return bestText;
+
+    // Spatial fallback for Tailwind/CSS-module players with obfuscated class names:
+    // Look for pointer-events:none text centered over the bottom 45% of the video
+    if (video) {
+      var vRect = video.getBoundingClientRect();
+      if (vRect.width > 120 && vRect.height > 80) {
+        var bottomTop = vRect.top + vRect.height * 0.52;
+        var bottomEnd = vRect.bottom + 4;
+        var centerX = vRect.left + vRect.width / 2;
+        var allEls = document.querySelectorAll('div, span, p');
+        for (var k = 0; k < allEls.length; k++) {
+          var cand = allEls[k];
+          if (cand.childElementCount > 3) continue;
+          if (cand.querySelector && cand.querySelector('button, input, select, video, svg')) continue;
+          var cs = window.getComputedStyle(cand);
+          if (!cs || cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) <= 0.1) continue;
+          if (cs.pointerEvents !== 'none') continue;
+          var r = cand.getBoundingClientRect();
+          if (r.height < 12 || r.height > vRect.height * 0.35 || r.width < 12) continue;
+          if (r.top < bottomTop || r.bottom > bottomEnd) continue;
+          var elCenterX = r.left + r.width / 2;
+          if (Math.abs(elCenterX - centerX) > vRect.width * 0.25) continue;
+          var candTxt = cleanCueText(cand.innerText || cand.textContent || '');
+          if (!isUiNoiseText(candTxt)) {
+            return candTxt;
+          }
+        }
+      }
+    }
+
     return '';
   }
 
   function resolveCurrentSubtitle(video) {
     if (selectedTrackId === 'off') return '';
     var t = video ? video.currentTime || 0 : 0;
+
+    if (selectedTrackId.indexOf('tt-') === 0) {
+      var ttIdx = parseInt(selectedTrackId.slice(3), 10);
+      if (Number.isFinite(ttIdx)) {
+        return readVideoTextTrackSubtitle(video, ttIdx);
+      }
+    }
 
     if (selectedTrackId !== 'auto') {
       for (var i = 0; i < extractedTracks.length; i++) {
@@ -454,15 +650,14 @@
       }
     }
 
-    // Auto priority: 1) Live DOM caption (matches user's chosen player track), 2) video.textTracks, 3) captured .vtt/.srt
-    var domTxt = readDomSubtitleText() || activeDomSubtitleText;
+    // Auto priority: 1) Live DOM/Shadow DOM caption, 2) video.textTracks, 3) captured .vtt/.srt
+    var domTxt = readDomSubtitleText(video);
     if (domTxt) return domTxt;
 
     var ttTxt = readVideoTextTrackSubtitle(video);
     if (ttTxt) return ttTxt;
 
     if (extractedTracks.length > 0) {
-      // Prefer English track if multiple captured
       var chosen = extractedTracks[0];
       for (var k = 0; k < extractedTracks.length; k++) {
         if (extractedTracks[k].label.toLowerCase().indexOf('english') !== -1) {
@@ -477,7 +672,7 @@
   }
 
   // =========================================================================
-  // 3. NETWORK INTERCEPTION (Ad Blocking + Subtitle .vtt/.srt Capture)
+  // 3. NETWORK INTERCEPTION (Ad Blocking + Universal Subtitle Capture)
   // =========================================================================
   if (typeof window.fetch === 'function') {
     var nativeFetch = window.fetch.bind(window);
@@ -497,20 +692,20 @@
       }
 
       var promise = nativeFetch(input, init);
-      if (isLikelySubtitleUrl(url)) {
-        promise
-          .then(function (res) {
-            if (!res || !res.ok) return;
-            res
-              .clone()
-              .text()
-              .then(function (txt) {
-                ingestSubtitlePayload(url, txt);
-              })
-              .catch(function () {});
-          })
-          .catch(function () {});
-      }
+      promise
+        .then(function (res) {
+          if (!res || !res.ok) return;
+          var ct = res.headers ? res.headers.get('content-type') || '' : '';
+          if (!shouldSniffResponseForSubtitles(url, ct)) return;
+          res
+            .clone()
+            .text()
+            .then(function (txt) {
+              ingestSubtitlePayload(url, txt);
+            })
+            .catch(function () {});
+        })
+        .catch(function () {});
       return promise;
     };
   }
@@ -544,15 +739,16 @@
         return;
       }
 
-      if (isLikelySubtitleUrl(this.__ppUrl)) {
-        this.addEventListener('load', function () {
-          try {
-            if (typeof this.responseText === 'string') {
-              ingestSubtitlePayload(this.__ppUrl, this.responseText);
-            }
-          } catch (_) {}
-        });
-      }
+      this.addEventListener('load', function () {
+        try {
+          if (this.responseType && this.responseType !== 'text') return;
+          var ct = this.getResponseHeader ? this.getResponseHeader('content-type') || '' : '';
+          if (!shouldSniffResponseForSubtitles(this.__ppUrl, ct)) return;
+          if (typeof this.responseText === 'string') {
+            ingestSubtitlePayload(this.__ppUrl, this.responseText);
+          }
+        } catch (_) {}
+      });
       return origSend.apply(this, arguments);
     };
   }
@@ -615,7 +811,7 @@
   guardElementSrcProperty(typeof HTMLIFrameElement !== 'undefined' ? HTMLIFrameElement : null);
 
   function shouldBlockNode(node) {
-    if (!node || node.nodeType !== 1) return false;
+    if (!flags.adBlockerEnabled || !node || node.nodeType !== 1) return false;
     if (node.tagName === 'SCRIPT' || node.tagName === 'IFRAME') {
       var src = node.getAttribute('src') || node.src || '';
       if (isAdUrl(src)) {
@@ -641,7 +837,7 @@
   );
 
   function isClickTrapOverlay(el) {
-    if (!el || el.nodeType !== 1) return false;
+    if (!flags.adBlockerEnabled || !el || el.nodeType !== 1) return false;
     var tag = el.tagName;
     if (tag !== 'DIV' && tag !== 'A' && tag !== 'SPAN' && tag !== 'SECTION') return false;
     if (el.querySelector && el.querySelector('video, iframe, button, input, [role="slider"]')) return false;
@@ -660,7 +856,7 @@
   }
 
   function sweep(root) {
-    if (!root || !root.querySelectorAll) return;
+    if (!flags.adBlockerEnabled || !root || !root.querySelectorAll) return;
     var nodes = root.querySelectorAll('div, a, iframe');
     for (var i = 0; i < nodes.length; i++) {
       var n = nodes[i];
@@ -678,6 +874,7 @@
   }
 
   var observer = new MutationObserver(function (mutations) {
+    if (!flags.adBlockerEnabled) return;
     for (var i = 0; i < mutations.length; i++) {
       var added = mutations[i].addedNodes;
       for (var j = 0; j < added.length; j++) {
@@ -704,7 +901,7 @@
   // 5. MEDIA CONTROLLER, INTRO DETECTOR & LOCAL WEBRTC LOOPBACK FOR DOC-PIP
   // =========================================================================
   function findPrimaryVideo() {
-    var vids = document.querySelectorAll('video');
+    var vids = queryAllDeep('video', document);
     if (!vids || vids.length === 0) return null;
     var best = null;
     var bestScore = -1;
@@ -722,10 +919,10 @@
   }
 
   function findDomSkipIntroButton() {
-    var candidates = document.querySelectorAll('button, [role="button"], a, div[class*="skip"]');
+    var candidates = queryAllDeep('button, [role="button"], a, div[class*="skip"]', document);
     for (var i = 0; i < candidates.length; i++) {
       var el = candidates[i];
-      if (!el || el.offsetParent === null) continue;
+      if (!isElementVisible(el)) continue;
       var txt = (el.innerText || el.textContent || '').trim();
       if (!txt || txt.length > 26) continue;
       if (/^skip\s*(intro|opening|op|recap|outro|ed)$/i.test(txt)) {
@@ -735,7 +932,6 @@
     return null;
   }
 
-  // Scan <track> tags on the video and ingest their VTT files if accessible
   var fetchedTrackSrcs = Object.create(null);
   function scanTrackElements(video) {
     if (!video) return;
@@ -751,11 +947,7 @@
             .then(function (r) { return r.ok ? r.text() : ''; })
             .then(function (txt) {
               if (!txt) return;
-              ingestSubtitlePayload(trackSrc, txt);
-              if (trackLabel && extractedTracks.length > 0) {
-                var last = extractedTracks[extractedTracks.length - 1];
-                if (last.url === trackSrc) last.label = trackLabel;
-              }
+              ingestSubtitlePayload(trackSrc, txt, trackLabel || undefined);
             })
             .catch(function () {});
         } catch (_) {}
@@ -791,7 +983,6 @@
       }
     } catch (_) {}
 
-    // Fallback: lightweight canvas mirror stream (30fps)
     try {
       var canvas = document.createElement('canvas');
       canvas.width = Math.min(video.videoWidth || 640, 960);
@@ -825,6 +1016,10 @@
 
   function startPipStreamLoopback(sessionId) {
     teardownPipStream();
+    if (!flags.pipEnabled) {
+      postToTop({ type: 'PLAYPOOL_PIP_STREAM_UNAVAILABLE', sessionId: sessionId });
+      return;
+    }
     var video = findPrimaryVideo();
     if (!video || typeof RTCPeerConnection === 'undefined') {
       postToTop({ type: 'PLAYPOOL_PIP_STREAM_UNAVAILABLE', sessionId: sessionId });
@@ -870,10 +1065,18 @@
       });
   }
 
-  // Receive commands and WebRTC answers directly from PlayPool top window
   window.addEventListener('message', function (event) {
     if (!event.data || typeof event.data !== 'object') return;
     var msg = event.data;
+
+    if (msg.type === 'PLAYPOOL_SYNC_FLAGS') {
+      if (typeof msg.adBlockerEnabled === 'boolean') flags.adBlockerEnabled = msg.adBlockerEnabled;
+      if (typeof msg.pipEnabled === 'boolean') {
+        flags.pipEnabled = msg.pipEnabled;
+        if (!flags.pipEnabled) teardownPipStream();
+      }
+      return;
+    }
 
     if (msg.type === 'PLAYPOOL_PIP_REQUEST_STREAM' && msg.sessionId) {
       startPipStreamLoopback(msg.sessionId);
@@ -901,21 +1104,26 @@
 
       if (action === 'selectSubtitleTrack') {
         selectedTrackId = typeof msg.trackId === 'string' ? msg.trackId : 'auto';
+        if (video && selectedTrackId.indexOf('tt-') === 0) {
+          var idx = parseInt(selectedTrackId.slice(3), 10);
+          if (video.textTracks && video.textTracks[idx] && video.textTracks[idx].mode === 'disabled') {
+            try { video.textTracks[idx].mode = 'hidden'; } catch (_) {}
+          }
+        }
         return;
       }
 
       if (!video) return;
 
       if (action === 'togglePlay') {
-        if (video.paused) {
-          video.play().catch(function () {});
-        } else {
-          video.pause();
-        }
+        if (video.paused) video.play().catch(function () {});
+        else video.pause();
       } else if (action === 'play') {
         video.play().catch(function () {});
       } else if (action === 'pause') {
         video.pause();
+      } else if (action === 'toggleMute') {
+        video.muted = !video.muted;
       } else if (action === 'seek' && typeof msg.time === 'number' && Number.isFinite(msg.time)) {
         var dur = Number.isFinite(video.duration) ? video.duration : msg.time;
         video.currentTime = Math.max(0, Math.min(dur, msg.time));
@@ -941,31 +1149,56 @@
     }
   });
 
-  // Periodic live media + subtitle + intro state broadcast to PlayPool
+  // Broadcast live media, subtitles & intro state every 200ms
   setInterval(function () {
+    if (!flags.pipEnabled) return;
     var video = findPrimaryVideo();
-    if (!video) return;
+
+    if (!video) {
+      // Even if video lives in a nested child iframe, relay any DOM captions rendered in this frame!
+      var parentDomSub = readDomSubtitleText(null);
+      if (parentDomSub !== activeDomSubtitleText) {
+        activeDomSubtitleText = parentDomSub;
+        postToTop({ type: 'PLAYPOOL_LIVE_SUBTITLE_TEXT', text: parentDomSub });
+      }
+      return;
+    }
+
     scanTrackElements(video);
     var subtitleText = resolveCurrentSubtitle(video);
     activeDomSubtitleText = subtitleText;
     var domSkip = findDomSkipIntroButton();
 
+    // Combine extracted .vtt/.srt tracks + native video.textTracks
     var trackList = extractedTracks.map(function (t) {
       return { id: t.id, label: t.label, cueCount: t.cues.length };
     });
+
+    if (video.textTracks && video.textTracks.length > 0) {
+      for (var i = 0; i < video.textTracks.length; i++) {
+        var tt = video.textTracks[i];
+        if (!tt || (tt.kind !== 'subtitles' && tt.kind !== 'captions' && tt.kind !== '')) continue;
+        trackList.push({
+          id: 'tt-' + i,
+          label: tt.label || tt.language || ('Track ' + (i + 1)),
+          cueCount: tt.cues ? tt.cues.length : 0
+        });
+      }
+    }
 
     postToTop({
       type: 'PLAYPOOL_MEDIA_STATE',
       currentTime: Number.isFinite(video.currentTime) ? video.currentTime : 0,
       duration: Number.isFinite(video.duration) ? video.duration : 0,
       paused: Boolean(video.paused),
+      muted: Boolean(video.muted),
       playbackRate: Number.isFinite(video.playbackRate) ? video.playbackRate : 1,
       subtitleText: subtitleText,
       tracks: trackList,
       activeTrackId: selectedTrackId,
       domSkipIntro: domSkip ? { active: true, label: domSkip.label } : null
     });
-  }, 250);
+  }, 200);
 
   window.addEventListener('DOMContentLoaded', function () {
     sweep(document);
