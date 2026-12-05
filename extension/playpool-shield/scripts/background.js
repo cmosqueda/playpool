@@ -8,6 +8,10 @@ const STORAGE_KEY = 'playpoolShieldStats';
 
 // Map<tabId, origin> of active PlayPool tabs
 const playpoolTabs = new Map();
+// Map<openerTabId, expiresAtMs> grace window when user clicks PiP + CC
+const pipAllowedUntil = new Map();
+// Set<tabId> of verified Document PiP tabs that must never be killed
+const allowedPipTabs = new Set();
 let shieldEnabled = true;
 
 async function loadState() {
@@ -66,7 +70,56 @@ async function notifyPlayPoolPopupClosed(openerTabId, blockedUrl) {
   }
 }
 
-// Instant tab-level popup / pop-under killer: catches 100% of redirects spawned by ANY nested embed iframe!
+async function isDocumentPipTab(tab, openerTabId) {
+  if (!tab || !tab.id) return false;
+  if (allowedPipTabs.has(tab.id)) return true;
+
+  // 1) Explicit grace signal from PlayPool's PiP + CC button click
+  const graceUntil = pipAllowedUntil.get(openerTabId) || 0;
+  if (Date.now() <= graceUntil) {
+    allowedPipTabs.add(tab.id);
+    return true;
+  }
+
+  // 2) Title set by PlayPool Document PiP
+  if (typeof tab.title === 'string' && tab.title.includes('PlayPool PiP')) {
+    allowedPipTabs.add(tab.id);
+    return true;
+  }
+
+  // 3) Check Chrome window metadata (Document PiP windows report type 'picture-in-picture' or alwaysOnTop)
+  if (typeof tab.windowId === 'number') {
+    try {
+      const win = await chrome.windows.get(tab.windowId);
+      if (win && (win.type === 'picture-in-picture' || win.alwaysOnTop === true)) {
+        allowedPipTabs.add(tab.id);
+        return true;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return false;
+}
+
+async function killSpawnedAdTab(tabId, openerTabId, targetUrl) {
+  if (allowedPipTabs.has(tabId)) return;
+  try {
+    await chrome.tabs.remove(tabId);
+    await incrementStat('popupTabsClosed', 1);
+    await notifyPlayPoolPopupClosed(openerTabId, targetUrl);
+    try {
+      await chrome.tabs.update(openerTabId, { active: true });
+    } catch {
+      // ignore focus failure
+    }
+  } catch {
+    // tab may have already closed
+  }
+}
+
+// Instant tab-level popup / pop-under killer (preserves PlayPool's Document PiP window!)
 chrome.tabs.onCreated.addListener(async (tab) => {
   if (!shieldEnabled || !tab.id || !tab.openerTabId) return;
   const openerOrigin = playpoolTabs.get(tab.openerTabId);
@@ -74,20 +127,30 @@ chrome.tabs.onCreated.addListener(async (tab) => {
 
   const targetUrl = tab.pendingUrl || tab.url || '';
   if (isAllowedPopupUrl(targetUrl, openerOrigin)) return;
+  if (await isDocumentPipTab(tab, tab.openerTabId)) return;
 
-  // Close the spawned ad/redirect tab immediately and refocus PlayPool
-  try {
-    await chrome.tabs.remove(tab.id);
-    await incrementStat('popupTabsClosed', 1);
-    await notifyPlayPoolPopupClosed(tab.openerTabId, targetUrl);
-    try {
-      await chrome.tabs.update(tab.openerTabId, { active: true });
-    } catch {
-      // ignore focus failure
-    }
-  } catch {
-    // tab may have already closed
+  // If URL is blank/about:blank, wait briefly (140ms) so Document PiP handshake/window type settles
+  if (!targetUrl || targetUrl === 'about:blank') {
+    const createdTabId = tab.id;
+    const openerId = tab.openerTabId;
+    setTimeout(async () => {
+      if (allowedPipTabs.has(createdTabId)) return;
+      try {
+        const fresh = await chrome.tabs.get(createdTabId);
+        if (!fresh) return;
+        const freshUrl = fresh.pendingUrl || fresh.url || '';
+        if (isAllowedPopupUrl(freshUrl, openerOrigin)) return;
+        if (await isDocumentPipTab(fresh, openerId)) return;
+        await killSpawnedAdTab(createdTabId, openerId, freshUrl);
+      } catch {
+        // tab already closed
+      }
+    }, 140);
+    return;
   }
+
+  // Known third-party ad/redirect URL: kill immediately (0ms)
+  await killSpawnedAdTab(tab.id, tab.openerTabId, targetUrl);
 });
 
 // Secondary catch via webNavigation.onCreatedNavigationTarget (fires before navigation commits)
@@ -96,27 +159,31 @@ if (chrome.webNavigation && chrome.webNavigation.onCreatedNavigationTarget) {
     if (!shieldEnabled || !details.tabId || !details.sourceTabId) return;
     const openerOrigin = playpoolTabs.get(details.sourceTabId);
     if (!openerOrigin) return;
+    if (allowedPipTabs.has(details.tabId)) return;
 
-    if (isAllowedPopupUrl(details.url, openerOrigin)) return;
+    const targetUrl = details.url || '';
+    if (isAllowedPopupUrl(targetUrl, openerOrigin)) return;
+    if (!targetUrl || targetUrl === 'about:blank') return; // Handled safely by tabs.onCreated with PiP check
 
-    try {
-      await chrome.tabs.remove(details.tabId);
-      await incrementStat('popupTabsClosed', 1);
-      await notifyPlayPoolPopupClosed(details.sourceTabId, details.url);
+    const graceUntil = pipAllowedUntil.get(details.sourceTabId) || 0;
+    if (Date.now() <= graceUntil) {
       try {
-        await chrome.tabs.update(details.sourceTabId, { active: true });
+        const tab = await chrome.tabs.get(details.tabId);
+        if (await isDocumentPipTab(tab, details.sourceTabId)) return;
       } catch {
-        // ignore
+        // continue
       }
-    } catch {
-      // already closed by tabs.onCreated
     }
+
+    await killSpawnedAdTab(details.tabId, details.sourceTabId, targetUrl);
   });
 }
 
-// Prevent top-level PlayPool tab from being hijacked to an ad domain by a rogue frame
+// Prevent top-level PlayPool tab cleanup & clean up PiP tab tracking
 chrome.tabs.onRemoved.addListener((tabId) => {
   playpoolTabs.delete(tabId);
+  pipAllowedUntil.delete(tabId);
+  allowedPipTabs.delete(tabId);
 });
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
@@ -146,6 +213,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       playpoolTabs.set(sender.tab.id, msg.origin);
     }
     sendResponse({ ok: true, enabled: shieldEnabled });
+    return false;
+  }
+
+  if (msg && msg.type === 'ALLOW_PIP_ONCE' && sender.tab && sender.tab.id) {
+    pipAllowedUntil.set(sender.tab.id, Date.now() + 3000);
+    sendResponse({ ok: true });
     return false;
   }
 

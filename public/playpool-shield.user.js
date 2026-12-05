@@ -452,14 +452,36 @@
     };
   }
 
-  var origSetAttr = Element.prototype.setAttribute;
-  Element.prototype.setAttribute = function (name, value) {
-    if ((this.tagName === 'SCRIPT' || this.tagName === 'IFRAME') && String(name).toLowerCase() === 'src' && isAdUrl(String(value || ''))) {
-      record('scripts');
-      return;
-    }
-    return origSetAttr.apply(this, arguments);
-  };
+  function guardElementSetAttribute(Ctor) {
+    if (!Ctor || !Ctor.prototype || typeof Ctor.prototype.setAttribute !== 'function') return;
+    var orig = Ctor.prototype.setAttribute;
+    Ctor.prototype.setAttribute = function (name, value) {
+      if (typeof name === 'string' && name.toLowerCase() === 'src' && typeof value === 'string' && isAdUrl(value)) {
+        record('scripts');
+        return;
+      }
+      try { return orig.apply(this, arguments); } catch (_) { return undefined; }
+    };
+  }
+  function guardElementSrcProperty(Ctor) {
+    if (!Ctor || !Ctor.prototype) return;
+    try {
+      var desc = Object.getOwnPropertyDescriptor(Ctor.prototype, 'src');
+      if (!desc || !desc.set || !desc.get) return;
+      Object.defineProperty(Ctor.prototype, 'src', {
+        configurable: true, enumerable: desc.enumerable,
+        get: function () { return desc.get.call(this); },
+        set: function (value) {
+          if (typeof value === 'string' && isAdUrl(value)) { record('scripts'); return; }
+          return desc.set.call(this, value);
+        }
+      });
+    } catch (_) {}
+  }
+  guardElementSetAttribute(typeof HTMLScriptElement !== 'undefined' ? HTMLScriptElement : null);
+  guardElementSetAttribute(typeof HTMLIFrameElement !== 'undefined' ? HTMLIFrameElement : null);
+  guardElementSrcProperty(typeof HTMLScriptElement !== 'undefined' ? HTMLScriptElement : null);
+  guardElementSrcProperty(typeof HTMLIFrameElement !== 'undefined' ? HTMLIFrameElement : null);
 
   function shouldBlockNode(node) {
     if (!node || node.nodeType !== 1) return false;
@@ -468,11 +490,6 @@
     }
     return false;
   }
-
-  var origAppend = Node.prototype.appendChild;
-  Node.prototype.appendChild = function (child) { return shouldBlockNode(child) ? child : origAppend.apply(this, arguments); };
-  var origInsertBefore = Node.prototype.insertBefore;
-  Node.prototype.insertBefore = function (child, ref) { return shouldBlockNode(child) ? child : origInsertBefore.apply(this, arguments); };
 
   var noop = function () {};
   var noopObj = { on: noop, check: noop, emitEvent: noop, setOption: noop, clearEvent: noop };

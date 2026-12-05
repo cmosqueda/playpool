@@ -16,14 +16,14 @@
   function announce() {
     if (!isPlayPoolPage()) return;
     document.documentElement.dataset.playpoolShield = 'extension';
-    document.documentElement.dataset.playpoolShieldVersion = '2.0.0';
+    document.documentElement.dataset.playpoolShieldVersion = '2.0.1';
     document.documentElement.dataset.playpoolPipCapable = 'true';
 
     window.postMessage(
       {
         type: 'PLAYPOOL_COMPANION_HELLO',
         source: 'extension',
-        version: '2.0.0',
+        version: '2.0.1',
         capabilities: ['tab-popup-killer', 'nested-frame-shield', 'subtitle-extractor', 'pip-bridge']
       },
       window.location.origin
@@ -50,6 +50,14 @@
     if (event.origin !== window.location.origin || !event.data) return;
     if (event.data.type === 'PLAYPOOL_COMPANION_PING') {
       announce();
+      return;
+    }
+    if (event.data.type === 'PLAYPOOL_ALLOW_PIP_ONCE') {
+      if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+        try {
+          chrome.runtime.sendMessage({ type: 'ALLOW_PIP_ONCE' });
+        } catch (_) {}
+      }
     }
   });
 

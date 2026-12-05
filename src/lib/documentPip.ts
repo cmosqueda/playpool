@@ -160,6 +160,13 @@ export async function openPlayPoolDocumentPip(options: {
     throw new Error('Chrome Document Picture-in-Picture requires Chrome 116 or newer.');
   }
 
+  // Notify PlayPool Chrome Shield extension synchronously so the tab popup killer preserves this PiP window
+  try {
+    window.postMessage({ type: 'PLAYPOOL_ALLOW_PIP_ONCE' }, window.location.origin);
+  } catch {
+    // ignore
+  }
+
   const pipWin = await api.requestWindow({ width: 580, height: 360 });
   const doc = pipWin.document;
   doc.title = `${options.title} — PlayPool PiP`;
