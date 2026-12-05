@@ -122,7 +122,7 @@ export function PlaylistPickerButton({ media }: PlaylistPickerButtonProps) {
               type="submit"
               disabled={!newName.trim()}
               aria-label="Create playlist"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-white text-black disabled:opacity-35"
+              className="hig-btn-opal flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] disabled:opacity-35"
             >
               <Plus className="h-4 w-4" />
             </button>

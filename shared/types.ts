@@ -3,6 +3,7 @@ export type CatalogSource = 'tmdb' | 'anilist' | 'neon' | 'mock';
 export type AudioTrack = 'sub' | 'dub';
 export type EmbedProviderId =
   | 'vidlink'
+  | 'vidlink_anime'
   | 'vidfast'
   | 'cinesrc'
   | 'twoembed'
@@ -54,10 +55,20 @@ export interface SeasonSummary {
   airDate?: string | null;
 }
 
+export interface CastMember {
+  id: string;
+  name: string;
+  role: string;
+  profileUrl: string | null;
+  sublabel?: string | null;
+}
+
 export interface MediaDetail extends MediaItem {
   seasons: SeasonSummary[];
   episodes: EpisodeItem[];
   studios?: string[];
+  director?: string | null;
+  cast?: CastMember[];
   nextAiringEpisode?: {
     episode: number;
     airingAt: number;
@@ -130,7 +141,7 @@ export interface HealthResponse {
   };
 }
 
-export type SearchMatchReason = 'prefix' | 'fuzzy' | 'fulltext' | 'live';
+export type SearchMatchReason = 'prefix' | 'fuzzy' | 'fulltext' | 'semantic' | 'live';
 
 export interface SearchSuggestionItem extends MediaItem {
   matchReason: SearchMatchReason;

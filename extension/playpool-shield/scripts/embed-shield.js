@@ -9,6 +9,7 @@
 
   var KNOWN_EMBED_HOSTS = [
     'vidlink.pro',
+    'vidfast.vc',
     'vidfast.pro',
     'cinesrc.st',
     '2embed.cc',
@@ -420,11 +421,15 @@
     if (!looksLikeSubtitleBody(text)) return;
     var cues = parseSubtitlesText(text);
     if (cues.length === 0) return;
+    // Ensure cues are strictly sorted by start time so cue lookup never misses or lags
+    cues.sort(function (a, b) { return a.start - b.start; });
 
+    var nowTs = Date.now();
     var trackObj = null;
     for (var i = 0; i < extractedTracks.length; i++) {
       if (extractedTracks[i].url === url) {
         extractedTracks[i].cues = cues;
+        extractedTracks[i].capturedAt = nowTs;
         if (forcedLabel) extractedTracks[i].label = forcedLabel;
         trackObj = extractedTracks[i];
         break;
@@ -436,7 +441,8 @@
         id: 'sub-' + (extractedTracks.length + 1),
         label: forcedLabel || guessTrackLabel(url, extractedTracks.length),
         url: url,
-        cues: cues
+        cues: cues,
+        capturedAt: nowTs
       };
       extractedTracks.push(trackObj);
     }
@@ -447,6 +453,7 @@
       track: {
         id: trackObj.id,
         label: trackObj.label,
+        capturedAt: nowTs,
         cues: trackObj.cues.slice(0, 5000)
       }
     });
@@ -454,13 +461,28 @@
 
   function findActiveCueInTrack(track, currentTime) {
     if (!track || !track.cues || !track.cues.length) return '';
+    var cues = track.cues;
+    // Binary search for first cue that could overlap currentTime
+    var lo = 0;
+    var hi = cues.length - 1;
+    var startIdx = 0;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      if (cues[mid].start <= currentTime) {
+        startIdx = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    // Walk back slightly to catch overlapping multi-line cues
+    var scanFrom = Math.max(0, startIdx - 6);
     var hits = [];
-    for (var i = 0; i < track.cues.length; i++) {
-      var c = track.cues[i];
-      if (currentTime >= c.start && currentTime <= c.end) {
+    for (var i = scanFrom; i < cues.length; i++) {
+      var c = cues[i];
+      if (c.start > currentTime + 0.05) break;
+      if (currentTime >= c.start - 0.02 && currentTime <= c.end + 0.02) {
         hits.push(c.text);
-      } else if (c.start > currentTime + 1.5) {
-        break;
       }
     }
     return hits.join('\n');
@@ -919,14 +941,199 @@
 
   // =========================================================================
   // 5. MEDIA CONTROLLER, INTRO DETECTOR & LOCAL WEBRTC LOOPBACK FOR DOC-PIP
+  //    Optimized to avoid layout-thrashing DOM scans that delay in-frame captions.
   // =========================================================================
-  function findPrimaryVideo() {
-    var vids = queryAllDeep('video', document);
-    if (!vids || vids.length === 0) return null;
+  var cachedPrimaryVideo = null;
+  var lastVideoLookupAt = 0;
+  var cachedDomSkip = null;
+  var lastSkipLookupAt = 0;
+  var lastDomSubAt = 0;
+  var cachedDomSubText = '';
+  var pipStreamActive = false;
+  var attachedVideoRef = null;
+  var lastEmittedSubText = '';
+  var lastStateEmitAt = 0;
+  var inFrameSubOffset = 0;
+  var customSyncedOverlayEl = null;
+  var customSyncStyleInjected = false;
+  var customSyncRafId = null;
+  var captionObserver = null;
+  var observedCaptionRoot = null;
+
+  function pickMostRecentTrack() {
+    if (selectedTrackId !== 'auto' && selectedTrackId !== 'off' && selectedTrackId.indexOf('tt-') !== 0) {
+      for (var i = 0; i < extractedTracks.length; i++) {
+        if (extractedTracks[i].id === selectedTrackId) return extractedTracks[i];
+      }
+    }
+    if (extractedTracks.length === 0) return null;
+    // Prefer the most recently loaded English track (matches latest track picked in-player)
+    var bestEng = null;
+    var bestAny = null;
+    for (var k = extractedTracks.length - 1; k >= 0; k--) {
+      var tr = extractedTracks[k];
+      if (!bestAny || (tr.capturedAt || 0) > (bestAny.capturedAt || 0)) bestAny = tr;
+      if (
+        tr.label.toLowerCase().indexOf('english') !== -1 &&
+        (!bestEng || (tr.capturedAt || 0) > (bestEng.capturedAt || 0))
+      ) {
+        bestEng = tr;
+      }
+    }
+    return bestEng || bestAny;
+  }
+
+  function applyOffsetToNativeTextTracks(video, offsetSec) {
+    if (!video || !video.textTracks) return;
+    for (var i = 0; i < video.textTracks.length; i++) {
+      var tr = video.textTracks[i];
+      if (!tr || !tr.cues) continue;
+      for (var c = 0; c < tr.cues.length; c++) {
+        var cue = tr.cues[c];
+        if (!cue) continue;
+        if (typeof cue.__ppOrigStart !== 'number') {
+          cue.__ppOrigStart = cue.startTime;
+          cue.__ppOrigEnd = cue.endTime;
+        }
+        try {
+          cue.startTime = Math.max(0, cue.__ppOrigStart - offsetSec);
+          cue.endTime = Math.max(cue.startTime + 0.05, cue.__ppOrigEnd - offsetSec);
+        } catch (_) {}
+      }
+    }
+  }
+
+  function ensureInFrameSyncOverlay() {
+    if (!customSyncStyleInjected && document.head) {
+      customSyncStyleInjected = true;
+      var st = document.createElement('style');
+      st.textContent =
+        'html.pp-sub-sync-override .jw-captions, html.pp-sub-sync-override .jw-text-track-display,' +
+        'html.pp-sub-sync-override .art-subtitle, html.pp-sub-sync-override .plyr__captions,' +
+        'html.pp-sub-sync-override .vjs-text-track-display, html.pp-sub-sync-override .vds-captions,' +
+        'html.pp-sub-sync-override media-captions { visibility: hidden !important; opacity: 0 !important; }' +
+        '#pp-synced-sub-wrap { position: fixed; left: 6%; right: 6%; bottom: 9%; z-index: 2147483640;' +
+        'display: flex; justify-content: center; pointer-events: none; text-align: center; }' +
+        '#pp-synced-sub-text { display: inline-block; max-width: 90%; padding: 6px 14px; border-radius: 10px;' +
+        'background: rgba(5, 11, 20, 0.78); color: #f4faff; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;' +
+        'font-size: clamp(14px, 2.2vw, 24px); font-weight: 600; line-height: 1.38; white-space: pre-line;' +
+        'text-shadow: 0 1px 3px rgba(0,0,0,0.9); box-shadow: 0 4px 16px rgba(0,0,0,0.45); }' +
+        '#pp-synced-sub-text.pp-empty { display: none; }';
+      document.head.appendChild(st);
+    }
+    if (!customSyncedOverlayEl && document.body) {
+      var wrap = document.createElement('div');
+      wrap.id = 'pp-synced-sub-wrap';
+      var span = document.createElement('span');
+      span.id = 'pp-synced-sub-text';
+      span.className = 'pp-empty';
+      wrap.appendChild(span);
+      document.body.appendChild(wrap);
+      customSyncedOverlayEl = span;
+    }
+    return customSyncedOverlayEl;
+  }
+
+  function stopInFrameSyncLoop() {
+    if (customSyncRafId !== null) {
+      cancelAnimationFrame(customSyncRafId);
+      customSyncRafId = null;
+    }
+    if (document.documentElement) {
+      document.documentElement.classList.remove('pp-sub-sync-override');
+    }
+    if (customSyncedOverlayEl) {
+      customSyncedOverlayEl.textContent = '';
+      customSyncedOverlayEl.classList.add('pp-empty');
+    }
+  }
+
+  function startInFrameSyncLoop() {
+    if (Math.abs(inFrameSubOffset) < 0.01) {
+      stopInFrameSyncLoop();
+      return;
+    }
+    var track = pickMostRecentTrack();
+    if (!track) return;
+    var span = ensureInFrameSyncOverlay();
+    if (!span) return;
+    if (document.documentElement) {
+      document.documentElement.classList.add('pp-sub-sync-override');
+    }
+    if (customSyncRafId !== null) return;
+
+    var lastText = '';
+    function tick() {
+      if (Math.abs(inFrameSubOffset) < 0.01) {
+        stopInFrameSyncLoop();
+        return;
+      }
+      var v = findPrimaryVideo(false);
+      var tr = pickMostRecentTrack();
+      if (v && tr && customSyncedOverlayEl) {
+        var adjusted = Math.max(0, (v.currentTime || 0) + inFrameSubOffset);
+        var txt = findActiveCueInTrack(tr, adjusted);
+        if (txt !== lastText) {
+          lastText = txt;
+          customSyncedOverlayEl.textContent = txt;
+          customSyncedOverlayEl.classList.toggle('pp-empty', !txt);
+        }
+      }
+      customSyncRafId = requestAnimationFrame(tick);
+    }
+    customSyncRafId = requestAnimationFrame(tick);
+  }
+
+  // Targeted <5ms MutationObserver on the active player's caption node (replaces 200ms DOM polling!)
+  function attachCaptionContainerObserver() {
+    if (!pipStreamActive || captionObserver) return;
+    var sel = '.jw-captions, .art-subtitle, .plyr__captions, .vjs-text-track-display, .vds-captions, media-captions';
+    var root = document.querySelector(sel);
+    if (!root || observedCaptionRoot === root) return;
+    observedCaptionRoot = root;
+    captionObserver = new MutationObserver(function () {
+      if (!pipStreamActive || !observedCaptionRoot) return;
+      var txt = cleanCueText(observedCaptionRoot.innerText || observedCaptionRoot.textContent || '');
+      if (isUiNoiseText(txt)) txt = '';
+      if (txt !== lastEmittedSubText) {
+        lastEmittedSubText = txt;
+        activeDomSubtitleText = txt;
+        postToTop({ type: 'PLAYPOOL_LIVE_SUBTITLE_TEXT', text: txt });
+      }
+    });
+    captionObserver.observe(root, { childList: true, subtree: true, characterData: true });
+  }
+
+  function detachCaptionContainerObserver() {
+    if (captionObserver) {
+      try { captionObserver.disconnect(); } catch (_) {}
+      captionObserver = null;
+      observedCaptionRoot = null;
+    }
+  }
+
+  function findPrimaryVideo(forceRefresh) {
+    var now = Date.now();
+    if (
+      !forceRefresh &&
+      cachedPrimaryVideo &&
+      cachedPrimaryVideo.isConnected &&
+      now - lastVideoLookupAt < 1500
+    ) {
+      return cachedPrimaryVideo;
+    }
+    lastVideoLookupAt = now;
+    // Fast path: check light DOM first before doing expensive Shadow DOM tree walk
+    var vids = document.getElementsByTagName('video');
+    var list = vids && vids.length > 0 ? vids : queryAllDeep('video', document);
+    if (!list || list.length === 0) {
+      cachedPrimaryVideo = null;
+      return null;
+    }
     var best = null;
     var bestScore = -1;
-    for (var i = 0; i < vids.length; i++) {
-      var v = vids[i];
+    for (var i = 0; i < list.length; i++) {
+      var v = list[i];
       var rect = v.getBoundingClientRect();
       var area = rect.width * rect.height;
       var score = area + (v.readyState > 0 ? 500000 : 0) + (!v.paused ? 1000000 : 0);
@@ -935,20 +1142,28 @@
         best = v;
       }
     }
+    cachedPrimaryVideo = best;
     return best;
   }
 
-  function findDomSkipIntroButton() {
-    var candidates = queryAllDeep('button, [role="button"], a, div[class*="skip"]', document);
+  function findDomSkipIntroButton(forceRefresh) {
+    var now = Date.now();
+    if (!forceRefresh && now - lastSkipLookupAt < 1200) {
+      return cachedDomSkip;
+    }
+    lastSkipLookupAt = now;
+    var candidates = document.querySelectorAll('button, [role="button"], [class*="skip"]');
     for (var i = 0; i < candidates.length; i++) {
       var el = candidates[i];
       if (!isElementVisible(el)) continue;
       var txt = (el.innerText || el.textContent || '').trim();
       if (!txt || txt.length > 26) continue;
       if (/^skip\s*(intro|opening|op|recap|outro|ed)$/i.test(txt)) {
-        return { element: el, label: txt };
+        cachedDomSkip = { element: el, label: txt };
+        return cachedDomSkip;
       }
     }
+    cachedDomSkip = null;
     return null;
   }
 
@@ -1099,6 +1314,8 @@
     }
 
     if (msg.type === 'PLAYPOOL_PIP_REQUEST_STREAM' && msg.sessionId) {
+      pipStreamActive = true;
+      attachCaptionContainerObserver();
       startPipStreamLoopback(msg.sessionId);
       return;
     }
@@ -1114,6 +1331,8 @@
     }
 
     if (msg.type === 'PLAYPOOL_PIP_CLOSE') {
+      pipStreamActive = false;
+      detachCaptionContainerObserver();
       teardownPipStream();
       return;
     }
@@ -1130,6 +1349,18 @@
             try { video.textTracks[idx].mode = 'hidden'; } catch (_) {}
           }
         }
+        return;
+      }
+
+      if (action === 'setSubtitleOffset' && typeof msg.offset === 'number' && Number.isFinite(msg.offset)) {
+        inFrameSubOffset = Math.max(-30, Math.min(30, msg.offset));
+        if (video) applyOffsetToNativeTextTracks(video, inFrameSubOffset);
+        if (Math.abs(inFrameSubOffset) >= 0.01) {
+          startInFrameSyncLoop();
+        } else {
+          stopInFrameSyncLoop();
+        }
+        if (video) emitMediaStateNow(video, false);
         return;
       }
 
@@ -1169,27 +1400,52 @@
     }
   });
 
-  // Broadcast live media, subtitles & intro state every 200ms
-  setInterval(function () {
-    if (!flags.pipEnabled) return;
-    var video = findPrimaryVideo();
-
-    if (!video) {
-      // Even if video lives in a nested child iframe, relay any DOM captions rendered in this frame!
-      var parentDomSub = readDomSubtitleText(null);
-      if (parentDomSub !== activeDomSubtitleText) {
-        activeDomSubtitleText = parentDomSub;
-        postToTop({ type: 'PLAYPOOL_LIVE_SUBTITLE_TEXT', text: parentDomSub });
-      }
-      return;
-    }
+  // Event-driven media & subtitle sync (instant cuechange + lightweight timeupdate, zero DOM thrashing)
+  function emitMediaStateNow(video, allowDomSubScan) {
+    if (!flags.pipEnabled || !video) return;
+    var now = Date.now();
+    lastStateEmitAt = now;
 
     scanTrackElements(video);
-    var subtitleText = resolveCurrentSubtitle(video);
-    activeDomSubtitleText = subtitleText;
-    var domSkip = findDomSkipIntroButton();
+    var subtitleText = '';
+    if (selectedTrackId !== 'off') {
+      // Fast path: native textTracks or captured .vtt/.srt cues (zero layout reflow!)
+      if (selectedTrackId.indexOf('tt-') === 0) {
+        var ttIdx = parseInt(selectedTrackId.slice(3), 10);
+        if (Number.isFinite(ttIdx)) subtitleText = readVideoTextTrackSubtitle(video, ttIdx);
+      } else if (selectedTrackId !== 'auto') {
+        for (var s = 0; s < extractedTracks.length; s++) {
+          if (extractedTracks[s].id === selectedTrackId) {
+            subtitleText = findActiveCueInTrack(extractedTracks[s], video.currentTime || 0);
+            break;
+          }
+        }
+      } else {
+        subtitleText = readVideoTextTrackSubtitle(video);
+        if (!subtitleText && extractedTracks.length > 0) {
+          var chosen = pickMostRecentTrack();
+          if (chosen) {
+            subtitleText = findActiveCueInTrack(
+              chosen,
+              Math.max(0, (video.currentTime || 0) + inFrameSubOffset)
+            );
+          }
+        }
+        // Only fall back to DOM caption scraping when PiP is active and no native/VTT cues matched
+        if (!subtitleText && allowDomSubScan && pipStreamActive && now - lastDomSubAt >= 180) {
+          lastDomSubAt = now;
+          attachCaptionContainerObserver();
+          cachedDomSubText = readDomSubtitleText(video);
+        }
+        if (!subtitleText && pipStreamActive) {
+          subtitleText = cachedDomSubText;
+        }
+      }
+    }
 
-    // Combine extracted .vtt/.srt tracks + native video.textTracks
+    activeDomSubtitleText = subtitleText;
+    var domSkip = findDomSkipIntroButton(false);
+
     var trackList = extractedTracks.map(function (t) {
       return { id: t.id, label: t.label, cueCount: t.cues.length };
     });
@@ -1218,7 +1474,75 @@
       activeTrackId: selectedTrackId,
       domSkipIntro: domSkip ? { active: true, label: domSkip.label } : null
     });
-  }, 200);
+  }
+
+  function attachVideoListeners(video) {
+    if (!video || attachedVideoRef === video) return;
+    attachedVideoRef = video;
+
+    var onFastEvent = function () {
+      emitMediaStateNow(video, false);
+    };
+
+    video.addEventListener('timeupdate', function () {
+      // Emit smoothly (~120ms when PiP is open, ~450ms in-frame to keep iframe butter-smooth)
+      var minGap = pipStreamActive ? 90 : 450;
+      if (Date.now() - lastStateEmitAt >= minGap) {
+        emitMediaStateNow(video, pipStreamActive);
+      }
+    });
+    video.addEventListener('play', onFastEvent);
+    video.addEventListener('pause', onFastEvent);
+    video.addEventListener('seeked', onFastEvent);
+    video.addEventListener('ratechange', onFastEvent);
+    video.addEventListener('volumechange', onFastEvent);
+
+    // Instant 0ms cuechange listeners on native HTML5 textTracks
+    var bindTracks = function () {
+      if (!video.textTracks) return;
+      for (var i = 0; i < video.textTracks.length; i++) {
+        var tr = video.textTracks[i];
+        if (!tr || tr.__ppCueBound) continue;
+        tr.__ppCueBound = true;
+        tr.addEventListener('cuechange', function () {
+          var sub = readVideoTextTrackSubtitle(video);
+          if (sub !== lastEmittedSubText) {
+            lastEmittedSubText = sub;
+            postToTop({ type: 'PLAYPOOL_LIVE_SUBTITLE_TEXT', text: sub });
+          }
+          emitMediaStateNow(video, false);
+        });
+      }
+    };
+    bindTracks();
+    if (video.textTracks && typeof video.textTracks.addEventListener === 'function') {
+      video.textTracks.addEventListener('addtrack', bindTracks);
+      video.textTracks.addEventListener('change', bindTracks);
+    }
+  }
+
+  // Lightweight heartbeat: discovers videos + relays parent-frame DOM captions only when PiP needs them
+  setInterval(function () {
+    if (!flags.pipEnabled) return;
+    var video = findPrimaryVideo(false);
+
+    if (!video) {
+      if (pipStreamActive && Date.now() - lastDomSubAt >= 180) {
+        lastDomSubAt = Date.now();
+        var parentDomSub = readDomSubtitleText(null);
+        if (parentDomSub !== activeDomSubtitleText) {
+          activeDomSubtitleText = parentDomSub;
+          postToTop({ type: 'PLAYPOOL_LIVE_SUBTITLE_TEXT', text: parentDomSub });
+        }
+      }
+      return;
+    }
+
+    attachVideoListeners(video);
+    if (pipStreamActive || Date.now() - lastStateEmitAt >= 650) {
+      emitMediaStateNow(video, pipStreamActive);
+    }
+  }, 250);
 
   window.addEventListener('DOMContentLoaded', function () {
     sweep(document);

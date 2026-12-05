@@ -109,7 +109,7 @@ export function HlsStudioPage() {
                   </div>
                   <span
                     className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                      isSelected ? 'bg-white text-black' : 'bg-white/[0.09] text-white'
+                      isSelected ? 'bg-[#38bdf8] text-[#031320]' : 'bg-[#7dd3fc]/[0.12] text-[#f0f7ff]'
                     }`}
                   >
                     <Play className="ml-0.5 h-4 w-4 fill-current" />
@@ -144,7 +144,7 @@ export function HlsStudioPage() {
               {formError && <p className="text-[12px] text-[#ff453a]">{formError}</p>}
               <button
                 type="submit"
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-[12px] bg-white px-4 py-2 text-[13px] font-semibold text-black transition hover:bg-white/90"
+                className="hig-btn-opal inline-flex w-full items-center justify-center gap-1.5 rounded-[12px] px-4 py-2 text-[13px] font-semibold"
               >
                 <Plus className="h-4 w-4" />
                 Save &amp; Play
@@ -167,7 +167,7 @@ export function HlsStudioPage() {
                       }}
                       className="min-w-0 flex-1 text-left"
                     >
-                      <p className="truncate text-[13px] font-medium text-white hover:text-[#0a84ff]">
+                      <p className="truncate text-[13px] font-medium text-[#f0f7ff] hover:text-[#7dd3fc]">
                         {entry.title}
                       </p>
                       <p className="truncate font-mono text-[11px] text-[#ebebf5]/40">

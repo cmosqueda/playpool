@@ -7,9 +7,90 @@ import type {
 } from '../../shared/types.js';
 import { getNeonSql, isDatabaseConfigured } from '../db/index.js';
 import { ALL_MOCK_MEDIA } from '../data/mockCatalog.js';
-import { fetchAniListCatalog } from './anilist.js';
-import { fetchTmdbCatalog, isTmdbConfigured, searchTmdbMulti } from './tmdb.js';
+import { fetchAniListCatalog, searchAniListSemantic } from './anilist.js';
+import {
+  fetchTmdbCatalog,
+  isTmdbConfigured,
+  searchTmdbMulti,
+  searchTmdbSemantic,
+} from './tmdb.js';
 import { cacheItemsToNeon } from './catalogRepo.js';
+
+export interface ParsedSearchIntent {
+  rawQuery: string;
+  coreQuery: string;
+  inferredType: MediaType | null;
+  hasIntentModifier: boolean;
+}
+
+const INTENT_STOPWORDS = new Set([
+  'movie',
+  'movies',
+  'film',
+  'films',
+  'series',
+  'show',
+  'shows',
+  'tv',
+  'anime',
+  'animes',
+  'best',
+  'top',
+  'good',
+  'great',
+  'popular',
+  'watch',
+  'by',
+  'from',
+  'directed',
+  'starring',
+  'with',
+  'about',
+  'like',
+  'studio',
+  'studios',
+]);
+
+/**
+ * Extracts semantic intent from natural queries such as:
+ *  - "ghibli movies" -> { coreQuery: "ghibli", inferredType: "movie", hasIntentModifier: true }
+ *  - "christopher nolan films" -> { coreQuery: "christopher nolan", inferredType: "movie", hasIntentModifier: true }
+ *  - "mappa anime" -> { coreQuery: "mappa", inferredType: "anime", hasIntentModifier: true }
+ */
+export function parseSearchIntent(raw: string): ParsedSearchIntent {
+  const rawQuery = raw.trim();
+  const tokens = rawQuery.split(/\s+/).filter(Boolean);
+  let inferredType: MediaType | null = null;
+  let hasIntentModifier = false;
+  const kept: string[] = [];
+
+  for (const tok of tokens) {
+    const low = tok.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (low === 'movie' || low === 'movies' || low === 'film' || low === 'films') {
+      if (!inferredType) inferredType = 'movie';
+      hasIntentModifier = true;
+      continue;
+    }
+    if (low === 'series' || low === 'show' || low === 'shows' || low === 'tv') {
+      if (!inferredType) inferredType = 'tv';
+      hasIntentModifier = true;
+      continue;
+    }
+    if (low === 'anime' || low === 'animes') {
+      if (!inferredType) inferredType = 'anime';
+      hasIntentModifier = true;
+      continue;
+    }
+    if (INTENT_STOPWORDS.has(low)) {
+      hasIntentModifier = true;
+      continue;
+    }
+    kept.push(tok);
+  }
+
+  const coreQuery = kept.length > 0 ? kept.join(' ') : rawQuery;
+  return { rawQuery, coreQuery, inferredType, hasIntentModifier };
+}
 
 /**
  * Converts free-form user input into a safe PostgreSQL prefix tsquery string.
@@ -281,44 +362,78 @@ export async function getSearchSuggestions(options: {
 
   const hasDb = isDatabaseConfigured();
   const hasTmdb = isTmdbConfigured();
+  const intent = parseSearchIntent(query);
+  const effectiveCategory: 'all' | MediaType =
+    category !== 'all' ? category : (intent.inferredType ?? 'all');
+  const searchQuery = intent.coreQuery;
 
   // Step 1: Fast Neon PostgreSQL hybrid lookup (pg_trgm + tsvector + ILIKE)
-  const neonMatches = hasDb ? await searchNeonHybrid({ query, category, limit }) : [];
+  const neonMatches = hasDb
+    ? await searchNeonHybrid({ query: searchQuery, category: effectiveCategory, limit })
+    : [];
 
-  // Step 2: Live backfill from TMDB / AniList if query >= 2 chars and we want broader coverage
+  // Step 2: Live backfill + semantic studio/person/keyword discovery when query >= 2 chars
   let liveFetched: MediaItem[] = [];
-  const shouldBackfillLive = query.length >= 2 && neonMatches.length < limit;
+  let semanticFetched: MediaItem[] = [];
+  const shouldBackfillLive = searchQuery.length >= 2 && (neonMatches.length < limit || intent.hasIntentModifier);
 
   if (shouldBackfillLive) {
-    const tasks: Array<Promise<MediaItem[]>> = [];
+    const directTasks: Array<Promise<MediaItem[]>> = [];
+    const semanticTasks: Array<Promise<MediaItem[]>> = [];
 
-    if (hasTmdb && category === 'all') {
-      tasks.push(searchTmdbMulti(query, 5));
-    } else if (hasTmdb && (category === 'movie' || category === 'tv')) {
-      tasks.push(
-        fetchTmdbCatalog({ mediaType: category, query, page: 1 }).then((r) =>
+    if (hasTmdb && effectiveCategory === 'all') {
+      directTasks.push(searchTmdbMulti(searchQuery, 5));
+      semanticTasks.push(
+        searchTmdbSemantic({ coreQuery: searchQuery, mediaType: 'all', page: 1, limit: 6 }).then(
+          (r) => r.items
+        )
+      );
+    } else if (hasTmdb && (effectiveCategory === 'movie' || effectiveCategory === 'tv')) {
+      directTasks.push(
+        fetchTmdbCatalog({ mediaType: effectiveCategory, query: searchQuery, page: 1 }).then((r) =>
           (r?.items ?? []).slice(0, 6)
         )
       );
-    }
-
-    if (category === 'all' || category === 'anime') {
-      tasks.push(
-        fetchAniListCatalog({ query, page: 1, perPage: category === 'anime' ? 6 : 4 }).then(
-          (r) => r?.items ?? []
-        )
+      semanticTasks.push(
+        searchTmdbSemantic({
+          coreQuery: searchQuery,
+          mediaType: effectiveCategory,
+          page: 1,
+          limit: 8,
+        }).then((r) => r.items)
       );
     }
 
-    if (tasks.length > 0) {
-      const settled = await Promise.all(tasks);
-      liveFetched = settled.flat();
+    if (effectiveCategory === 'all' || effectiveCategory === 'anime') {
+      directTasks.push(
+        fetchAniListCatalog({
+          query: searchQuery,
+          page: 1,
+          perPage: effectiveCategory === 'anime' ? 6 : 4,
+        }).then((r) => r?.items ?? [])
+      );
+      semanticTasks.push(
+        searchAniListSemantic({
+          coreQuery: searchQuery,
+          page: 1,
+          perPage: effectiveCategory === 'anime' ? 6 : 4,
+        }).then((r) => r.items)
+      );
     }
+
+    const [directSettled, semanticSettled] = await Promise.all([
+      Promise.all(directTasks),
+      Promise.all(semanticTasks),
+    ]);
+    liveFetched = directSettled.flat();
+    semanticFetched = semanticSettled.flat();
   }
 
-  // Merge & deduplicate while preserving Neon's fuzzy/FTS ranking first
+  // Merge & deduplicate while balancing direct matches and semantic entity hits (e.g. "ghibli movies")
   const seen = new Set<string>();
   const merged: SearchSuggestionItem[] = [];
+  const qLower = searchQuery.toLowerCase();
+  const newToCache: MediaItem[] = [];
 
   for (const item of neonMatches) {
     if (!seen.has(item.id)) {
@@ -327,8 +442,20 @@ export async function getSearchSuggestions(options: {
     }
   }
 
-  const qLower = query.toLowerCase();
-  const newToCache: MediaItem[] = [];
+  // If the user explicitly asked for a studio/entity modifier (e.g. "ghibli movies", "nolan films")
+  // or semantic search returned strong matches, give semantic hits high relevance!
+  const semanticBaseScore = intent.hasIntentModifier ? 3.2 : 2.1;
+  for (const item of semanticFetched) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      newToCache.push(item);
+      merged.push({
+        ...item,
+        matchReason: 'semantic',
+        score: semanticBaseScore + Math.min(0.6, Math.log1p(Math.max(0, item.popularity)) * 0.08),
+      });
+    }
+  }
 
   for (const item of liveFetched) {
     if (!seen.has(item.id)) {
@@ -338,7 +465,7 @@ export async function getSearchSuggestions(options: {
       merged.push({
         ...item,
         matchReason: isPrefix ? 'prefix' : 'live',
-        score: isPrefix ? 2.8 : 1.5,
+        score: isPrefix ? 3.1 : 1.7,
       });
     }
   }
@@ -349,11 +476,12 @@ export async function getSearchSuggestions(options: {
 
   // Fallback to local curated catalog only if neither Neon nor live APIs returned anything
   let finalItems = merged;
+  const hasAnyLive = liveFetched.length > 0 || semanticFetched.length > 0;
   let engine: SearchSuggestResponse['engine'] = hasDb
-    ? liveFetched.length > 0
+    ? hasAnyLive
       ? 'neon-hybrid+live'
       : 'neon-hybrid'
-    : liveFetched.length > 0
+    : hasAnyLive
       ? 'live'
       : 'fallback';
 

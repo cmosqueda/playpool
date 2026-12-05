@@ -130,7 +130,7 @@ export function FirstUseConsentModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="playpool-consent-title"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-4 backdrop-blur-2xl"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#040a14]/88 p-4"
     >
       {phase === 'closing' || phase === 'closed' ? (
         <div className="hig-frosted w-full max-w-md rounded-[24px] border border-white/[0.12] p-6 text-center shadow-2xl">
@@ -451,13 +451,13 @@ export function FirstUseConsentModal({
                     onClick={() => setChecked((v) => !v)}
                     className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border transition ${
                       checked
-                        ? 'border-[#0a84ff] bg-[#0a84ff] text-white'
-                        : 'border-white/25 bg-white/[0.06] text-transparent hover:border-white/45'
+                        ? 'border-[#38bdf8] bg-[#38bdf8] text-[#031320]'
+                        : 'border-[#94d8ff]/30 bg-[#7dd3fc]/[0.08] text-transparent hover:border-[#7dd3fc]/55'
                     }`}
                   >
                     <Check className="h-3.5 w-3.5 stroke-[3]" />
                   </button>
-                  <span className="text-[12.5px] leading-snug text-[#ebebf5]/80">
+                  <span className="text-[12.5px] leading-snug text-[#d4ecff]/85">
                     I understand PlayPool does <strong>not</strong> collect private personal data
                     and only stores my playlists, bookmarks, Up Next, watch history, and preferences
                     locally in my browser. I agree to the{' '}
@@ -467,7 +467,7 @@ export function FirstUseConsentModal({
                         e.preventDefault();
                         setActiveTab('privacy');
                       }}
-                      className="font-semibold text-[#409cff] hover:underline"
+                      className="font-semibold text-[#7dd3fc] hover:underline"
                     >
                       Data Privacy Policy
                     </button>{' '}
@@ -478,7 +478,7 @@ export function FirstUseConsentModal({
                         e.preventDefault();
                         setActiveTab('terms');
                       }}
-                      className="font-semibold text-[#409cff] hover:underline"
+                      className="font-semibold text-[#7dd3fc] hover:underline"
                     >
                       Terms &amp; Conditions
                     </button>
@@ -500,8 +500,8 @@ export function FirstUseConsentModal({
                     onClick={handleAgree}
                     className={`inline-flex items-center justify-center gap-1.5 rounded-full px-6 py-2.5 text-[13px] font-semibold transition ${
                       checked
-                        ? 'bg-white text-black hover:bg-white/90'
-                        : 'cursor-not-allowed bg-white/[0.12] text-white/35'
+                        ? 'hig-btn-opal'
+                        : 'cursor-not-allowed bg-[#7dd3fc]/[0.12] text-[#cbe5fc]/35'
                     }`}
                   >
                     <Check className="h-4 w-4" />

@@ -133,7 +133,7 @@ export function LibraryPage() {
           <button
             type="button"
             onClick={() => void handleExport()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-black transition hover:bg-white/90"
+            className="hig-btn-opal inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold"
           >
             <Download className="h-3.5 w-3.5" />
             Export JSON
@@ -167,8 +167,8 @@ export function LibraryPage() {
       {/* Custom Playlists Section */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-[22px] font-semibold tracking-[-0.02em] text-white">
-            <ListVideo className="h-5 w-5 text-[#0a84ff]" />
+          <h2 className="flex items-center gap-2 text-[22px] font-semibold tracking-[-0.02em] text-[#f0f7ff]">
+            <ListVideo className="h-5 w-5 text-[#7dd3fc]" />
             Playlists ({playlists.length})
           </h2>
         </div>
@@ -201,7 +201,7 @@ export function LibraryPage() {
               <button
                 type="submit"
                 disabled={!newPlaylistName.trim()}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-[12px] bg-white px-4 py-2 text-[13px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-35"
+                className="hig-btn-opal inline-flex w-full items-center justify-center gap-1.5 rounded-[12px] px-4 py-2 text-[13px] font-semibold disabled:opacity-35"
               >
                 <Plus className="h-4 w-4" />
                 Create Playlist
@@ -290,7 +290,7 @@ export function LibraryPage() {
                           type="button"
                           onClick={() => void handleRemoveFromPlaylist(activePlaylist.id, item.id)}
                           aria-label={`Remove ${item.title} from ${activePlaylist.name}`}
-                          className="absolute left-2.5 top-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white/90 opacity-0 backdrop-blur-md transition hover:bg-[#ff453a] group-hover:opacity-100"
+                          className="absolute left-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-[#061222]/85 text-[#f0f7ff] opacity-0 ring-1 ring-[#94d8ff]/25 transition hover:bg-[#ff453a] group-hover:opacity-100"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>

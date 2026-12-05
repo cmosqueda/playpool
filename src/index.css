@@ -3,17 +3,24 @@
 @layer base {
   :root {
     color-scheme: dark;
-    --hig-bg: #000000;
-    --hig-bg-elevated: #111113;
-    --hig-frosted: rgba(28, 28, 30, 0.72);
-    --hig-frosted-strong: rgba(36, 36, 38, 0.82);
-    --hig-frosted-soft: rgba(255, 255, 255, 0.055);
-    --hig-hairline: rgba(255, 255, 255, 0.09);
-    --hig-hairline-strong: rgba(255, 255, 255, 0.14);
-    --hig-label: #f5f5f7;
-    --hig-secondary: rgba(235, 235, 245, 0.64);
-    --hig-tertiary: rgba(235, 235, 245, 0.38);
-    --hig-blue: #0a84ff;
+    /* PlayPool — Apple HIG Opal Blue Design Tokens */
+    --hig-bg: #050b14;
+    --hig-bg-elevated: #0b1727;
+    --hig-frosted: rgba(13, 28, 48, 0.74);
+    --hig-frosted-strong: rgba(16, 35, 58, 0.84);
+    --hig-frosted-solid: #0e1e34;
+    --hig-frosted-strong-solid: #122640;
+    --hig-frosted-soft: rgba(125, 211, 252, 0.065);
+    --hig-hairline: rgba(148, 216, 255, 0.13);
+    --hig-hairline-strong: rgba(165, 226, 255, 0.22);
+    --hig-top-rim: inset 0 1px 0 rgba(200, 240, 255, 0.11);
+    --hig-label: #f0f7ff;
+    --hig-secondary: rgba(212, 234, 255, 0.68);
+    --hig-tertiary: rgba(186, 218, 246, 0.44);
+    --hig-blue: #38bdf8;
+    --hig-opal-bright: #7dd3fc;
+    --hig-opal-deep: #0284c7;
+    --hig-opal-pearl: #99f6e4;
     --hig-green: #30d158;
     --hig-orange: #ff9f0a;
     --hig-red: #ff453a;
@@ -27,87 +34,144 @@
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Inter, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeSpeed;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid rgba(92, 211, 255, 0.72);
+    outline-offset: 2px;
   }
 }
 
-/* Subtle ambient matte backdrop so frosted layers actually show depth without liquid-glass gloss */
+/* Deep Opal Pool ambient canvas (gracefully simplified in Balanced & Performance tiers) */
 .hig-canvas {
-  background-color: #000000;
+  background-color: var(--hig-bg);
   background-image:
-    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(255, 255, 255, 0.065), transparent 65%),
-    radial-gradient(ellipse 50% 40% at 85% 15%, rgba(10, 132, 255, 0.045), transparent 60%);
+    radial-gradient(ellipse 85% 42% at 50% -12%, rgba(56, 189, 248, 0.16), transparent 64%),
+    radial-gradient(ellipse 52% 38% at 88% 12%, rgba(125, 211, 252, 0.085), transparent 62%),
+    radial-gradient(ellipse 46% 36% at 12% 28%, rgba(45, 212, 191, 0.055), transparent 60%);
 }
 
-/* Flat frosted acrylic surfaces (matte, crisp hairline border, zero liquid specular glare) */
+/* Apple HIG Opal Frosted Materials — blur capped for smooth GPU frame budgets */
 .hig-frosted {
   background: var(--hig-frosted);
-  backdrop-filter: blur(28px) saturate(160%);
-  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
   border: 1px solid var(--hig-hairline);
+  box-shadow: var(--hig-top-rim);
 }
 
 .hig-frosted-strong {
   background: var(--hig-frosted-strong);
-  backdrop-filter: blur(36px) saturate(165%);
-  -webkit-backdrop-filter: blur(36px) saturate(165%);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
   border: 1px solid var(--hig-hairline-strong);
+  box-shadow: var(--hig-top-rim);
 }
 
 .hig-frosted-popover {
-  background: rgba(20, 20, 24, 0.86);
-  backdrop-filter: blur(44px) saturate(190%);
-  -webkit-backdrop-filter: blur(44px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 22px 56px rgba(0, 0, 0, 0.65);
+  background: rgba(10, 22, 38, 0.92);
+  backdrop-filter: blur(26px) saturate(170%);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  border: 1px solid rgba(165, 226, 255, 0.22);
+  box-shadow: var(--hig-top-rim), 0 20px 48px rgba(2, 8, 18, 0.72);
 }
 
 .hig-frosted-bar {
-  background: rgba(20, 20, 22, 0.78);
-  backdrop-filter: blur(32px) saturate(180%);
-  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  background: rgba(7, 16, 28, 0.80);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
   border-bottom: 1px solid var(--hig-hairline);
 }
 
 .hig-pill {
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(20px) saturate(150%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(125, 211, 252, 0.09);
+  border: 1px solid rgba(148, 216, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(210, 242, 255, 0.08);
+  transition: background-color 160ms ease, border-color 160ms ease, transform 120ms ease;
 }
 
 .hig-pill:hover {
-  background: rgba(255, 255, 255, 0.13);
+  background: rgba(125, 211, 252, 0.16);
+  border-color: rgba(165, 226, 255, 0.26);
 }
 
+.hig-pill:active {
+  transform: scale(0.975);
+}
+
+/* Primary Apple HIG Opal Blue CTA */
+.hig-btn-opal {
+  background: linear-gradient(180deg, #67d6ff 0%, #2ab5f4 100%);
+  color: #031320;
+  border: 1px solid rgba(186, 240, 255, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 18px rgba(20, 152, 224, 0.28);
+  transition: filter 150ms ease, transform 120ms ease;
+}
+
+.hig-btn-opal:hover {
+  filter: brightness(1.06);
+}
+
+.hig-btn-opal:active {
+  transform: scale(0.975);
+}
+
+/* Grouped Apple HIG Segmented Control */
 .hig-segmented {
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(9, 21, 37, 0.72);
+  border: 1px solid rgba(148, 216, 255, 0.12);
 }
 
 .hig-segmented-active {
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
+  background: rgba(56, 189, 248, 0.22);
+  color: #f0f9ff;
+  box-shadow: inset 0 1px 0 rgba(196, 238, 255, 0.22);
 }
 
+/* Inset Apple HIG Input Field */
 .hig-input {
-  background: rgba(255, 255, 255, 0.065);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  color: #f5f5f7;
+  background: rgba(125, 211, 252, 0.065);
+  border: 1px solid rgba(148, 216, 255, 0.14);
+  color: #f0f7ff;
   transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .hig-input::placeholder {
-  color: rgba(235, 235, 245, 0.38);
+  color: rgba(186, 218, 246, 0.44);
 }
 
 .hig-input:focus {
-  background: rgba(255, 255, 255, 0.095);
-  border-color: rgba(10, 132, 255, 0.75);
+  background: rgba(125, 211, 252, 0.11);
+  border-color: rgba(56, 189, 248, 0.78);
   outline: none;
 }
 
-/* Minimal macOS-style scrollbars */
+/* Subtle Opal Accent Link */
+.hig-link {
+  color: var(--hig-opal-bright);
+  transition: color 140ms ease;
+}
+
+.hig-link:hover {
+  color: #bae6fd;
+}
+
+/* Off-screen rendering containment for smooth 60fps scrolling on low-end devices */
+.hig-shelf {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 420px;
+}
+
+.hig-card-contain {
+  contain: layout style;
+}
+
+/* Minimal macOS-style Opal scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -118,12 +182,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(148, 216, 255, 0.20);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(148, 216, 255, 0.34);
 }
 
 .hide-scrollbar::-webkit-scrollbar {
@@ -135,59 +199,100 @@
   scrollbar-width: none;
 }
 
-/* Apple HIG Fluid Motion Curves & Keyframes */
+/* Apple HIG Fluid Motion Curves & Keyframes (compositor-only transform + opacity) */
 @keyframes higPageEnter {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes higPopoverEnter {
   from {
     opacity: 0;
-    transform: translateY(-6px) scale(0.975);
+    transform: translate3d(0, -5px, 0) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes higToastEnter {
   from {
     opacity: 0;
-    transform: translateY(-10px) scale(0.96);
+    transform: translate3d(0, -8px, 0) scale(0.97);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 .hig-page-enter {
-  animation: higPageEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: higPageEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .hig-popover-enter {
-  animation: higPopoverEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: higPopoverEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
   transform-origin: top right;
 }
 
 .hig-toast-enter {
-  animation: higToastEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: higToastEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .hig-hero-track {
-  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
+  transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Low-end device / Reduced Motion mode (toggled in Settings) */
+/* ============================================================================
+ * RENDERING QUALITY TIERS (Tied to Settings -> Rendering Quality / Performance)
+ * ============================================================================ */
+
+/* BALANCED TIER (Mid-range / Mobile): Blur ONLY on sticky bar & popovers; matte opal cards */
+html[data-quality="balanced"] .hig-canvas {
+  background-image: radial-gradient(ellipse 80% 38% at 50% -10%, rgba(56, 189, 248, 0.13), transparent 64%);
+}
+
+html[data-quality="balanced"] .hig-frosted {
+  background: rgba(13, 28, 48, 0.90);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-quality="balanced"] .hig-frosted-strong {
+  background: rgba(16, 35, 58, 0.94);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-quality="balanced"] .hig-frosted-bar {
+  background: rgba(8, 18, 32, 0.90);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+html[data-quality="balanced"] .hig-frosted-popover {
+  background: rgba(11, 24, 41, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* PERFORMANCE / REDUCED TIER (Low-End Devices): Zero backdrop-filter, solid matte opal, zero motion lag */
+html[data-quality="performance"] .hig-canvas,
+html[data-motion="reduced"] .hig-canvas {
+  background-image: none;
+  background-color: #060d18;
+}
+
+html[data-quality="performance"] *,
+html[data-quality="performance"] *::before,
+html[data-quality="performance"] *::after,
 html[data-motion="reduced"] *,
 html[data-motion="reduced"] *::before,
 html[data-motion="reduced"] *::after {
@@ -197,11 +302,45 @@ html[data-motion="reduced"] *::after {
   scroll-behavior: auto !important;
 }
 
-html[data-motion="reduced"] .hig-frosted,
-html[data-motion="reduced"] .hig-frosted-strong,
-html[data-motion="reduced"] .hig-frosted-bar,
-html[data-motion="reduced"] .hig-frosted-popover,
+html[data-quality="performance"] .hig-frosted,
+html[data-motion="reduced"] .hig-frosted {
+  background: var(--hig-frosted-solid) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+html[data-quality="performance"] .hig-frosted-strong,
+html[data-motion="reduced"] .hig-frosted-strong {
+  background: var(--hig-frosted-strong-solid) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+html[data-quality="performance"] .hig-frosted-bar,
+html[data-motion="reduced"] .hig-frosted-bar {
+  background: #081322 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-quality="performance"] .hig-frosted-popover,
+html[data-motion="reduced"] .hig-frosted-popover {
+  background: #0c1b30 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55) !important;
+}
+
+html[data-quality="performance"] .hig-btn-opal,
+html[data-motion="reduced"] .hig-btn-opal {
+  box-shadow: none !important;
+}
+
+html[data-quality="performance"] .hig-pill,
 html[data-motion="reduced"] .hig-pill {
-  backdrop-filter: blur(8px) !important;
-  -webkit-backdrop-filter: blur(8px) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
 }

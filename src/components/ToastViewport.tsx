@@ -18,7 +18,7 @@ function ToastCard({ item }: { item: ToastItem }) {
         ? { Icon: AlertTriangle, bg: 'bg-[#ff9f0a]/15 text-[#ff9f0a]' }
         : item.variant === 'error'
           ? { Icon: XCircle, bg: 'bg-[#ff453a]/15 text-[#ff453a]' }
-          : { Icon: Info, bg: 'bg-[#0a84ff]/15 text-[#0a84ff]' };
+          : { Icon: Info, bg: 'bg-[#38bdf8]/18 text-[#7dd3fc]' };
 
   const Icon = iconMeta.Icon;
 

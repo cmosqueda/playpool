@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PlayPool Ad Shield & Subtitle PiP",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "Ironclad tab-level popup & redirect blocker, nested-frame ad shield, subtitle extractor, and interactive Subtitle Picture-in-Picture for PlayPool.",
   "permissions": [
     "declarativeNetRequest",

@@ -1,5 +1,6 @@
 export const ALLOWED_EMBED_ORIGINS = [
   'https://vidlink.pro',
+  'https://vidfast.vc',
   'https://vidfast.pro',
   'https://cinesrc.st',
   'https://www.2embed.cc',
@@ -45,6 +46,7 @@ export interface SubtitleCue {
 export interface CapturedSubtitleTrack {
   id: string;
   label: string;
+  capturedAt?: number;
   cues: SubtitleCue[];
 }
 
@@ -91,7 +93,8 @@ export function parseCapturedSubtitleTrack(event: MessageEvent): CapturedSubtitl
     }
   }
   if (cues.length === 0) return null;
-  return { id: t.id, label: t.label.slice(0, 40), cues };
+  const capturedAt = typeof t.capturedAt === 'number' && Number.isFinite(t.capturedAt) ? t.capturedAt : Date.now();
+  return { id: t.id, label: t.label.slice(0, 40), capturedAt, cues };
 }
 
 export function parseCrossFrameSubtitleText(event: MessageEvent): string | null {

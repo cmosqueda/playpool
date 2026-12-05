@@ -200,20 +200,20 @@ export function HlsPlayer({
         />
 
         {loading && !error && (
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50 backdrop-blur-sm">
-            <Loader2 className="h-7 w-7 animate-spin text-white/80" />
-            <span className="text-[13px] font-medium text-[#ebebf5]/75">Loading HLS stream…</span>
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#050b14]/65">
+            <Loader2 className="h-7 w-7 animate-spin text-[#7dd3fc]" />
+            <span className="text-[13px] font-medium text-[#d4ecff]/80">Loading HLS stream…</span>
           </div>
         )}
 
         {error && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#111113]/95 p-6 text-center backdrop-blur-xl">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#07111f]/95 p-6 text-center">
             <AlertTriangle className="h-8 w-8 text-[#ff9f0a]" />
-            <p className="max-w-md text-[14px] text-[#f5f5f7]">{error}</p>
+            <p className="max-w-md text-[14px] text-[#f0f7ff]">{error}</p>
             <button
               type="button"
               onClick={() => setReloadNonce((n) => n + 1)}
-              className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-black transition hover:bg-white/90"
+              className="hig-btn-opal inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Try Again
@@ -244,9 +244,9 @@ export function HlsPlayer({
                 onChange={(e) => handleQualityChange(Number(e.target.value))}
                 className="hig-input rounded-[10px] px-2.5 py-1 text-[12px]"
               >
-                <option value={-1} className="bg-[#1c1c1e]">Auto (ABR)</option>
+                <option value={-1} className="bg-[#0c1b30]">Auto (ABR)</option>
                 {levels.map((lvl) => (
-                  <option key={lvl.index} value={lvl.index} className="bg-[#1c1c1e]">
+                  <option key={lvl.index} value={lvl.index} className="bg-[#0c1b30]">
                     {lvl.label}
                   </option>
                 ))}
@@ -279,7 +279,7 @@ export function HlsPlayer({
           <div className="flex gap-2">
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-[12px] bg-white px-4 py-2 text-[13px] font-semibold text-black transition hover:bg-white/90"
+              className="hig-btn-opal inline-flex items-center gap-1.5 rounded-[12px] px-4 py-2 text-[13px] font-semibold"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               Play

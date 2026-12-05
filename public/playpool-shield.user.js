@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PlayPool Ad Shield & Subtitle PiP
 // @namespace    https://github.com/cmosqueda/playpool
-// @version      2.1.1
+// @version      2.2.0
 // @description  Blocks nested embed ads/redirects/pop-unders, extracts subtitles, detects intros, and powers PlayPool's interactive Subtitle Picture-in-Picture.
 // @author       PlayPool
 // @run-at       document-start
@@ -29,17 +29,17 @@
     function announce() {
       if (!isPlayPoolPage()) return;
       document.documentElement.dataset.playpoolShield = 'userscript';
-      document.documentElement.dataset.playpoolShieldVersion = '2.1.0';
+      document.documentElement.dataset.playpoolShieldVersion = '2.2.0';
       document.documentElement.dataset.playpoolAdBlocker = 'true';
       document.documentElement.dataset.playpoolPipCapable = 'true';
       window.postMessage(
         {
           type: 'PLAYPOOL_COMPANION_HELLO',
           source: 'userscript',
-          version: '2.1.0',
+          version: '2.2.0',
           adBlockerEnabled: true,
           pipEnabled: true,
-          capabilities: ['nested-frame-shield', 'subtitle-extractor', 'pip-bridge']
+          capabilities: ['nested-frame-shield', 'subtitle-extractor', 'pip-bridge', 'inframe-sub-sync']
         },
         window.location.origin
       );
@@ -60,7 +60,7 @@
 
   // Inside iframes: strictly activate ONLY when hosted by PlayPool or a known PlayPool embed domain
   var KNOWN_EMBED_HOSTS = [
-    'vidlink.pro', 'vidfast.pro', 'cinesrc.st', '2embed.cc', '2embed.skin',
+    'vidlink.pro', 'vidfast.vc', 'vidfast.pro', 'cinesrc.st', '2embed.cc', '2embed.skin',
     'vidsrc.me', 'vidsrc.to', 'vidsrc.sh', 'vidsrc.xyz', 'vidsrc.net',
     'vidsrc.in', 'vidsrc.pm', 'cloudnestra.com', 'megacloud.tv', 'rabbitstream.net'
   ];
@@ -619,14 +619,16 @@
     return null;
   }
 
-  var activePeer = null, activeSessionId = null;
+  var activePeer = null, activeSessionId = null, pipStreamActive = false, attachedVideoRef = null, lastStateEmitAt = 0, lastEmittedSub = '';
   function teardownPipStream() {
+    pipStreamActive = false;
     if (activePeer) { try { activePeer.close(); } catch (_) {} activePeer = null; }
     activeSessionId = null;
   }
 
   function startPipStreamLoopback(sessionId) {
     teardownPipStream();
+    pipStreamActive = true;
     var video = findPrimaryVideo();
     if (!video || typeof RTCPeerConnection === 'undefined') {
       postToTop({ type: 'PLAYPOOL_PIP_STREAM_UNAVAILABLE', sessionId: sessionId });
@@ -683,6 +685,22 @@
       else if (msg.action === 'seek' && typeof msg.time === 'number') { video.currentTime = Math.max(0, Math.min(video.duration || msg.time, msg.time)); }
       else if (msg.action === 'seekDelta' && typeof msg.delta === 'number') { video.currentTime = Math.max(0, Math.min(video.duration || Infinity, (video.currentTime || 0) + msg.delta)); }
       else if (msg.action === 'setSpeed' && typeof msg.rate === 'number') { video.playbackRate = msg.rate; }
+      else if (msg.action === 'setSubtitleOffset' && typeof msg.offset === 'number' && Number.isFinite(msg.offset)) {
+        var off = Math.max(-30, Math.min(30, msg.offset));
+        if (video.textTracks) {
+          for (var ti = 0; ti < video.textTracks.length; ti++) {
+            var trk = video.textTracks[ti];
+            if (!trk || !trk.cues) continue;
+            for (var ci = 0; ci < trk.cues.length; ci++) {
+              var cue = trk.cues[ci];
+              if (!cue) continue;
+              if (typeof cue.__ppOrigStart !== 'number') { cue.__ppOrigStart = cue.startTime; cue.__ppOrigEnd = cue.endTime; }
+              try { cue.startTime = Math.max(0, cue.__ppOrigStart - off); cue.endTime = Math.max(cue.startTime + 0.05, cue.__ppOrigEnd - off); } catch (_) {}
+            }
+          }
+        }
+        emitUserscriptState(video);
+      }
       else if (msg.action === 'skipIntro') {
         var domSkip = findDomSkipIntroButton();
         if (domSkip && domSkip.element) { try { domSkip.element.click(); return; } catch (_) {} }
@@ -691,19 +709,12 @@
     }
   });
 
-  setInterval(function () {
-    var video = findPrimaryVideo();
-    if (!video) {
-      var pSub = readDomSubtitleText(null);
-      if (pSub !== activeDomSubtitleText) {
-        activeDomSubtitleText = pSub;
-        postToTop({ type: 'PLAYPOOL_LIVE_SUBTITLE_TEXT', text: pSub });
-      }
-      return;
-    }
-    var subtitleText = resolveCurrentSubtitle(video);
+  function emitUserscriptState(video) {
+    if (!video) return;
+    lastStateEmitAt = Date.now();
+    var subtitleText = pipStreamActive ? resolveCurrentSubtitle(video) : readVideoTextTrackSubtitle(video);
     activeDomSubtitleText = subtitleText;
-    var domSkip = findDomSkipIntroButton();
+    var domSkip = pipStreamActive ? findDomSkipIntroButton() : null;
     var tList = extractedTracks.map(function (t) { return { id: t.id, label: t.label, cueCount: t.cues.length }; });
     if (video.textTracks) {
       for (var i = 0; i < video.textTracks.length; i++) {
@@ -725,5 +736,47 @@
       activeTrackId: selectedTrackId,
       domSkipIntro: domSkip ? { active: true, label: domSkip.label } : null
     });
-  }, 200);
+  }
+
+  setInterval(function () {
+    var video = findPrimaryVideo();
+    if (!video) {
+      if (!pipStreamActive) return;
+      var pSub = readDomSubtitleText(null);
+      if (pSub !== activeDomSubtitleText) {
+        activeDomSubtitleText = pSub;
+        postToTop({ type: 'PLAYPOOL_LIVE_SUBTITLE_TEXT', text: pSub });
+      }
+      return;
+    }
+    if (attachedVideoRef !== video) {
+      attachedVideoRef = video;
+      var bindCue = function () {
+        if (!video.textTracks) return;
+        for (var j = 0; j < video.textTracks.length; j++) {
+          var tr = video.textTracks[j];
+          if (!tr || tr.__ppBound) continue;
+          tr.__ppBound = true;
+          tr.addEventListener('cuechange', function () {
+            var s = readVideoTextTrackSubtitle(video);
+            if (s !== lastEmittedSub) {
+              lastEmittedSub = s;
+              postToTop({ type: 'PLAYPOOL_LIVE_SUBTITLE_TEXT', text: s });
+            }
+            emitUserscriptState(video);
+          });
+        }
+      };
+      bindCue();
+      if (video.textTracks && video.textTracks.addEventListener) {
+        video.textTracks.addEventListener('addtrack', bindCue);
+      }
+      video.addEventListener('seeked', function () { emitUserscriptState(video); });
+      video.addEventListener('play', function () { emitUserscriptState(video); });
+      video.addEventListener('pause', function () { emitUserscriptState(video); });
+    }
+    if (pipStreamActive || Date.now() - lastStateEmitAt >= 650) {
+      emitUserscriptState(video);
+    }
+  }, 250);
 })();

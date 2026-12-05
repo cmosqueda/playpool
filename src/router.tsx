@@ -34,7 +34,7 @@ function RootLayout() {
 
   if (!consentAccepted) {
     return (
-      <div className="hig-canvas min-h-screen text-[#f5f5f7]">
+      <div className="hig-canvas min-h-screen text-[#f0f7ff]">
         <FirstUseConsentModal
           blocking
           onAccepted={() => setConsentAccepted(true)}
@@ -44,7 +44,7 @@ function RootLayout() {
   }
 
   return (
-    <div className="hig-canvas min-h-screen text-[#f5f5f7]">
+    <div className="hig-canvas min-h-screen text-[#f0f7ff]">
       <Navbar />
       <ToastViewport />
       <main className="mx-auto max-w-[1320px] px-4 pt-6 sm:px-6 lg:px-8">
@@ -52,23 +52,23 @@ function RootLayout() {
           <Outlet />
         </div>
       </main>
-      <footer className="mt-16 border-t border-white/[0.08] bg-[#0a0a0c]/70 py-8 text-center text-[12px] text-[#ebebf5]/40 backdrop-blur-xl">
+      <footer className="mt-16 border-t border-[#94d8ff]/[0.12] bg-[#07111f]/90 py-8 text-center text-[12px] text-[#bddbf5]/55">
         <div className="mx-auto flex max-w-[1320px] flex-col items-center justify-between gap-3 px-4 sm:flex-row sm:px-6 lg:px-8">
-          <PlayPoolLogo size="sm" className="opacity-85" />
+          <PlayPoolLogo size="sm" className="opacity-90" />
           <div className="flex flex-wrap items-center justify-center gap-3">
             <span>Local-first storage (IndexedDB) · Zero Personal Data Collected</span>
-            <span className="text-white/20">·</span>
+            <span className="text-[#94d8ff]/25">·</span>
             <button
               type="button"
               onClick={() => setReviewTab('privacy')}
-              className="text-[#ebebf5]/65 transition hover:text-white hover:underline"
+              className="text-[#bae6fd]/75 transition hover:text-[#7dd3fc] hover:underline"
             >
               Privacy Policy
             </button>
             <button
               type="button"
               onClick={() => setReviewTab('terms')}
-              className="text-[#ebebf5]/65 transition hover:text-white hover:underline"
+              className="text-[#bae6fd]/75 transition hover:text-[#7dd3fc] hover:underline"
             >
               Terms &amp; Conditions
             </button>
@@ -105,12 +105,39 @@ const indexRoute = createRoute({
   component: HomePage,
 });
 
+export interface BrowseSearchParams {
+  q?: string;
+  page?: number;
+  genre?: string;
+  sort?: string;
+  year?: string;
+}
+
 const browseRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/browse/$category',
-  validateSearch: (search: Record<string, unknown>): { q?: string } => ({
-    q: typeof search.q === 'string' && search.q.trim() ? search.q : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): BrowseSearchParams => {
+    const rawPage = Number(search.page);
+    const page =
+      Number.isInteger(rawPage) && rawPage > 1 && rawPage <= 50 ? rawPage : undefined;
+    const genre =
+      typeof search.genre === 'string' && search.genre.trim() && search.genre !== 'all'
+        ? search.genre.trim()
+        : undefined;
+    const sort =
+      typeof search.sort === 'string' &&
+      ['trending', 'popular', 'top_rated', 'recent'].includes(search.sort) &&
+      search.sort !== 'trending'
+        ? search.sort
+        : undefined;
+    const year =
+      typeof search.year === 'string' && search.year.trim() && search.year !== 'all'
+        ? search.year.trim()
+        : undefined;
+    const q = typeof search.q === 'string' && search.q.trim() ? search.q.trim() : undefined;
+
+    return { q, page, genre, sort, year };
+  },
   component: BrowsePage,
 });
 

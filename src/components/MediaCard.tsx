@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Bookmark, BookmarkCheck, Film, Play, Star } from 'lucide-react';
 import type { MediaItem } from '@shared/types';
@@ -11,12 +11,27 @@ interface MediaCardProps {
   onBookmarkToggle?: (id: string, isNowSaved: boolean) => void;
 }
 
-export function MediaCard({ item, bookmarked = false, onBookmarkToggle }: MediaCardProps) {
+export const MediaCard = memo(function MediaCard({
+  item,
+  bookmarked = false,
+  onBookmarkToggle,
+}: MediaCardProps) {
   const [imgError, setImgError] = useState(false);
   const [saved, setSaved] = useState(bookmarked);
 
+  useEffect(() => {
+    setSaved(bookmarked);
+  }, [bookmarked]);
+
+  const isAnimeMovie = item.mediaType === 'anime' && item.format === 'MOVIE';
   const typeLabel =
-    item.mediaType === 'anime' ? 'Anime' : item.mediaType === 'tv' ? 'Series' : 'Movie';
+    item.mediaType === 'anime'
+      ? isAnimeMovie
+        ? 'Anime Film'
+        : 'Anime'
+      : item.mediaType === 'tv'
+        ? 'Series'
+        : 'Movie';
 
   const handleBookmark = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -35,75 +50,76 @@ export function MediaCard({ item, bookmarked = false, onBookmarkToggle }: MediaC
     <Link
       to="/watch/$type/$id"
       params={{ type: item.mediaType, id: item.externalId }}
-      className="group flex flex-col gap-2.5 outline-none"
+      className="hig-card-contain group flex flex-col gap-2.5 outline-none"
     >
-      {/* Apple TV+ clean artwork tile: flat frosted border, zero loud neon clutter */}
-      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-[14px] bg-[#1c1c1e] ring-1 ring-white/[0.09] transition-transform duration-300 ease-out group-hover:scale-[1.02] group-hover:ring-white/[0.22]">
+      {/* Apple HIG Opal Poster Tile — zero per-card backdrop-blur for 60fps low-end scrolling */}
+      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-[15px] bg-[#0b1829] ring-1 ring-[#94d8ff]/[0.14] transition-[transform,box-shadow] duration-200 ease-out group-hover:scale-[1.02] group-hover:ring-[#7dd3fc]/[0.38]">
         {item.posterUrl && !imgError ? (
           <img
             src={item.posterUrl}
             alt={item.title}
             loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
-            className="h-full w-full object-cover transition duration-500 group-hover:brightness-90"
+            className="h-full w-full object-cover transition-opacity duration-200 group-hover:opacity-90"
           />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#1c1c1e] p-4 text-center">
-            <Film className="h-8 w-8 text-[#ebebf5]/25" />
-            <span className="line-clamp-3 text-[12px] font-medium text-[#ebebf5]/50">
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#0d1d32] p-4 text-center">
+            <Film className="h-8 w-8 text-[#7dd3fc]/30" />
+            <span className="line-clamp-3 text-[12px] font-medium text-[#d4eaff]/55">
               {item.title}
             </span>
           </div>
         )}
 
-        {/* Minimal frosted badge (only for anime SUB/DUB) */}
-        {item.mediaType === 'anime' && item.hasDub && (
-          <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white/90 backdrop-blur-md ring-1 ring-white/15">
-            SUB · DUB
+        {/* Lightweight matte opal badges (zero GPU blur cost) */}
+        {item.mediaType === 'anime' && (isAnimeMovie || item.hasDub) && (
+          <span className="absolute left-2 top-2 rounded-full bg-[#061222]/85 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#bae6fd] ring-1 ring-[#7dd3fc]/25">
+            {isAnimeMovie ? 'FILM' : 'SUB · DUB'}
           </span>
         )}
 
-        {/* Subtle frosted Up Next button */}
+        {/* Bookmark button */}
         <button
           type="button"
           onClick={handleBookmark}
           aria-label={saved ? 'Remove from watchlist' : 'Add to watchlist'}
-          className={`absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition ${
+          className={`absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full transition ${
             saved
-              ? 'bg-white text-black'
-              : 'bg-black/45 text-white/90 opacity-0 ring-1 ring-white/15 hover:bg-black/70 group-hover:opacity-100'
+              ? 'bg-[#38bdf8] text-[#031320] ring-1 ring-[#bae6fd]/60'
+              : 'bg-[#061222]/78 text-[#e0f2fe] opacity-0 ring-1 ring-[#94d8ff]/22 hover:bg-[#0b1f38] group-hover:opacity-100'
           }`}
         >
           {saved ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
         </button>
 
-        {/* Subtle centered frosted play glyph on hover */}
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-black backdrop-blur-md">
+        {/* Centered play glyph on hover (pure opacity transition, zero backdrop blur) */}
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#040c18]/28 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e6f6ff]/95 text-[#041320] shadow-md">
             <Play className="ml-0.5 h-5 w-5 fill-current" />
           </div>
         </div>
       </div>
 
-      {/* Clean HIG metadata below artwork */}
+      {/* Apple HIG Typography Hierarchy */}
       <div className="space-y-0.5 px-0.5">
-        <h3 className="line-clamp-1 text-[14px] font-medium tracking-[-0.01em] text-[#f5f5f7] transition-colors group-hover:text-white">
+        <h3 className="line-clamp-1 text-[14px] font-medium tracking-[-0.012em] text-[#f0f7ff] transition-colors group-hover:text-[#7dd3fc]">
           {item.title}
         </h3>
-        <div className="flex items-center gap-1.5 text-[12px] text-[#ebebf5]/55">
+        <div className="flex items-center gap-1.5 text-[12px] text-[#c8e3fa]/60">
           <span>{typeLabel}</span>
           {item.releaseYear && (
             <>
-              <span className="text-[#ebebf5]/25">·</span>
+              <span className="text-[#94d8ff]/30">·</span>
               <span>{item.releaseYear}</span>
             </>
           )}
           {item.rating ? (
             <>
-              <span className="text-[#ebebf5]/25">·</span>
-              <span className="inline-flex items-center gap-0.5 text-[#ebebf5]/75">
-                <Star className="h-3 w-3 fill-current text-[#ff9f0a]" />
+              <span className="text-[#94d8ff]/30">·</span>
+              <span className="inline-flex items-center gap-0.5 text-[#e2f2ff]/80">
+                <Star className="h-3 w-3 fill-current text-[#fbbf24]" />
                 {item.rating.toFixed(1)}
               </span>
             </>
@@ -112,4 +128,4 @@ export function MediaCard({ item, bookmarked = false, onBookmarkToggle }: MediaC
       </div>
     </Link>
   );
-}
+});

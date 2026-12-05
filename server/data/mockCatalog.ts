@@ -16,6 +16,20 @@ export const ANIME_ID_MAP: Record<
   21459: { malId: 31964, tmdbId: 65930, tmdbType: 'tv', hasDub: true }, // My Hero Academia
   145064: { malId: 51009, tmdbId: 95479, tmdbType: 'tv', hasDub: true }, // JJK S2
   21519: { malId: 32281, tmdbId: 372058, tmdbType: 'movie', hasDub: true }, // Your Name
+  199: { malId: 199, tmdbId: 129, tmdbType: 'movie', hasDub: true }, // Spirited Away
+  20954: { malId: 28851, tmdbId: 378064, tmdbType: 'movie', hasDub: true }, // A Silent Voice
+  112151: { malId: 40456, tmdbId: 635302, tmdbType: 'movie', hasDub: true }, // Demon Slayer: Mugen Train
+  131573: { malId: 48561, tmdbId: 810693, tmdbType: 'movie', hasDub: true }, // JUJUTSU KAISEN 0
+  142770: { malId: 50594, tmdbId: 916224, tmdbType: 'movie', hasDub: true }, // Suzume
+  578: { malId: 578, tmdbId: 12477, tmdbType: 'movie', hasDub: true }, // Grave of the Fireflies (1988)
+  43: { malId: 43, tmdbId: 9323, tmdbType: 'movie', hasDub: true }, // Ghost in the Shell (1995)
+  101302: { malId: 36946, tmdbId: 503314, tmdbType: 'movie', hasDub: true }, // Dragon Ball Super: Broly
+  431: { malId: 431, tmdbId: 4935, tmdbType: 'movie', hasDub: true }, // Howl's Moving Castle
+  106286: { malId: 38826, tmdbId: 568160, tmdbType: 'movie', hasDub: true }, // Weathering With You
+  164: { malId: 164, tmdbId: 128, tmdbType: 'movie', hasDub: true }, // Princess Mononoke
+  47: { malId: 47, tmdbId: 149, tmdbType: 'movie', hasDub: true }, // Akira
+  171627: { malId: 57555, tmdbId: 1218925, tmdbType: 'movie', hasDub: true }, // Chainsaw Man: Reze Arc
+  178788: { malId: 59192, tmdbId: 1311031, tmdbType: 'movie', hasDub: true }, // Demon Slayer: Infinity Castle
 };
 
 export const MOCK_MOVIES: MediaItem[] = [

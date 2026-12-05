@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
 import {
   Check,
@@ -7,6 +7,8 @@ import {
   Loader2,
   Plus,
   Star,
+  User,
+  Users,
 } from 'lucide-react';
 import type { AudioTrack, MediaDetail, MediaType, ProviderResolveResponse } from '@shared/types';
 import { fetchMediaDetail, fetchResolvedProviders } from '@/lib/api';
@@ -18,11 +20,13 @@ import {
 } from '@/lib/storage';
 import { MultiSourcePlayer } from '@/components/MultiSourcePlayer';
 import { PlaylistPickerButton } from '@/components/PlaylistPickerButton';
+import { getLastBrowseState } from '@/pages/BrowsePage';
 import { toast } from '@/lib/toast';
 
 export function WatchPage() {
   const { type, id } = useParams({ from: '/watch/$type/$id' });
   const mediaType: MediaType = type === 'tv' || type === 'anime' ? type : 'movie';
+  const backBrowseSearch = useMemo(() => getLastBrowseState(mediaType), [mediaType]);
 
   const [detail, setDetail] = useState<MediaDetail | null>(null);
   const [resolved, setResolved] = useState<ProviderResolveResponse | null>(null);
@@ -137,22 +141,28 @@ export function WatchPage() {
     );
   }
 
-  const hasEpisodes = detail.mediaType === 'tv' || detail.mediaType === 'anime';
+  const isAnimeMovie =
+    detail.mediaType === 'anime' &&
+    detail.format === 'MOVIE' &&
+    detail.episodes.length <= 1;
+  const hasEpisodes = detail.mediaType === 'tv' || (detail.mediaType === 'anime' && !isAnimeMovie);
   const currentEpisodeMeta = detail.episodes.find((ep) => ep.episodeNumber === episode);
   const canGoNext =
     hasEpisodes && detail.episodes.some((ep) => ep.episodeNumber === episode + 1);
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Minimal HIG Back Navigation & Actions */}
+      {/* Minimal HIG Back Navigation & Actions (restores exact Browse page & filters!) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/browse/$category"
           params={{ category: detail.mediaType }}
-          className="inline-flex items-center gap-1 text-[14px] font-medium text-[#0a84ff] hover:underline"
+          search={backBrowseSearch}
+          className="inline-flex items-center gap-1 text-[14px] font-medium text-[#7dd3fc] hover:text-[#bae6fd] hover:underline"
         >
           <ChevronLeft className="h-4 w-4" />
           {detail.mediaType === 'tv' ? 'Series' : detail.mediaType === 'anime' ? 'Anime' : 'Movies'}
+          {backBrowseSearch.page && backBrowseSearch.page > 1 ? ` · Page ${backBrowseSearch.page}` : ''}
         </Link>
 
         <div className="flex items-center gap-2">
@@ -160,7 +170,7 @@ export function WatchPage() {
             <button
               type="button"
               onClick={() => setEpisode((e) => e + 1)}
-              className="hig-pill inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[13px] font-medium text-white"
+              className="hig-pill inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[13px] font-medium text-[#f0f7ff]"
             >
               Next Episode
               <ChevronRight className="h-3.5 w-3.5" />
@@ -170,10 +180,10 @@ export function WatchPage() {
           <button
             type="button"
             onClick={handleToggleWatchlist}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-medium transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold transition ${
               bookmarked
-                ? 'bg-white text-black'
-                : 'hig-pill text-white'
+                ? 'hig-btn-opal'
+                : 'hig-pill text-[#f0f7ff]'
             }`}
           >
             {bookmarked ? (
@@ -219,7 +229,7 @@ export function WatchPage() {
                   className="hig-input rounded-[10px] px-2.5 py-1 text-[12px]"
                 >
                   {detail.seasons.map((s) => (
-                    <option key={s.seasonNumber} value={s.seasonNumber} className="bg-[#1c1c1e]">
+                    <option key={s.seasonNumber} value={s.seasonNumber} className="bg-[#0c1b30]">
                       {s.name}
                     </option>
                   ))}
@@ -227,7 +237,7 @@ export function WatchPage() {
               )}
             </div>
 
-            <div className="flex-1 divide-y divide-white/[0.06] overflow-y-auto pr-1">
+            <div className="flex-1 divide-y divide-[#94d8ff]/[0.08] overflow-y-auto pr-1">
               {detail.episodes.map((ep) => {
                 const isActive = ep.episodeNumber === episode;
                 return (
@@ -237,13 +247,13 @@ export function WatchPage() {
                     onClick={() => setEpisode(ep.episodeNumber)}
                     className={`flex w-full items-center gap-3 rounded-[12px] px-2.5 py-2.5 text-left transition ${
                       isActive
-                        ? 'bg-white/[0.14] text-white'
-                        : 'text-[#ebebf5]/75 hover:bg-white/[0.06] hover:text-white'
+                        ? 'bg-[#38bdf8]/20 text-[#f0f9ff] ring-1 ring-[#7dd3fc]/25'
+                        : 'text-[#c8e3fa]/75 hover:bg-[#7dd3fc]/[0.07] hover:text-[#f0f7ff]'
                     }`}
                   >
                     <span
                       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[12px] font-semibold ${
-                        isActive ? 'bg-white text-black' : 'bg-white/[0.08] text-[#ebebf5]/75'
+                        isActive ? 'bg-[#38bdf8] text-[#031320]' : 'bg-[#7dd3fc]/[0.1] text-[#c8e3fa]/80'
                       }`}
                     >
                       {ep.episodeNumber}
@@ -280,14 +290,16 @@ export function WatchPage() {
           }
         >
           <div className="flex flex-wrap items-baseline gap-3">
-            <h1 className="text-[26px] font-bold tracking-[-0.025em] text-white">
+            <h1 className="text-[26px] font-bold tracking-[-0.025em] text-[#f0f7ff]">
               {detail.title}
             </h1>
-            {hasEpisodes && (
-              <span className="text-[13px] font-medium text-[#ebebf5]/60">
+            {(hasEpisodes || isAnimeMovie) && (
+              <span className="rounded-full bg-[#38bdf8]/15 px-2.5 py-0.5 text-[12px] font-semibold text-[#7dd3fc]">
                 {detail.mediaType === 'tv'
                   ? `Season ${season}, Episode ${episode}`
-                  : `Episode ${episode} · ${audio.toUpperCase()}`}
+                  : isAnimeMovie
+                    ? `Anime Film · ${audio.toUpperCase()}`
+                    : `Episode ${episode} · ${audio.toUpperCase()}`}
               </span>
             )}
           </div>
@@ -345,15 +357,83 @@ export function WatchPage() {
               {detail.genres.map((g) => (
                 <span
                   key={g}
-                  className="rounded-full bg-white/[0.07] px-3 py-1 text-[12px] font-medium text-[#ebebf5]/75"
+                  className="rounded-full bg-[#7dd3fc]/[0.09] px-3 py-1 text-[12px] font-medium text-[#cfe7fc]/85 ring-1 ring-[#94d8ff]/[0.14]"
                 >
                   {g}
                 </span>
               ))}
             </div>
           )}
+
+          {(detail.director || (detail.studios && detail.studios.length > 0)) && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[12.5px] text-[#c8e3fa]/65">
+              {detail.director && (
+                <span>
+                  Director: <strong className="font-medium text-[#f0f7ff]">{detail.director}</strong>
+                </span>
+              )}
+              {detail.studios && detail.studios.length > 0 && (
+                <span>
+                  Studio:{' '}
+                  <strong className="font-medium text-[#f0f7ff]">
+                    {detail.studios.slice(0, 3).join(', ')}
+                  </strong>
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </section>
+
+      {/* Apple HIG Cast & Characters Shelf (lightweight, lazy-decoded portraits) */}
+      {detail.cast && detail.cast.length > 0 && (
+        <section className="hig-frosted hig-shelf space-y-4 rounded-[20px] p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.015em] text-[#f0f7ff]">
+              <Users className="h-4.5 w-4.5 text-[#7dd3fc]" />
+              {detail.mediaType === 'anime' ? 'Characters & Voice Cast' : 'Top Cast'}
+            </h2>
+            <span className="text-[12px] text-[#c8e3fa]/50">
+              {detail.cast.length} {detail.mediaType === 'anime' ? 'characters' : 'cast members'}
+            </span>
+          </div>
+
+          <div className="flex gap-3.5 overflow-x-auto pb-1 hide-scrollbar">
+            {detail.cast.map((member) => (
+              <div
+                key={member.id}
+                className="hig-card-contain flex w-[112px] shrink-0 flex-col items-center gap-2 rounded-[16px] bg-[#7dd3fc]/[0.055] p-3 text-center ring-1 ring-[#94d8ff]/[0.11]"
+              >
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0b1829] ring-1 ring-[#94d8ff]/20">
+                  {member.profileUrl ? (
+                    <img
+                      src={member.profileUrl}
+                      alt={member.name}
+                      loading="lazy"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <User className="h-7 w-7 text-[#7dd3fc]/40" />
+                  )}
+                </div>
+                <div className="w-full space-y-0.5">
+                  <p className="line-clamp-1 text-[12.5px] font-semibold text-[#f0f7ff]">
+                    {member.name}
+                  </p>
+                  <p className="line-clamp-1 text-[11px] text-[#7dd3fc]/80">{member.role}</p>
+                  {member.sublabel && (
+                    <p className="line-clamp-1 text-[10.5px] text-[#c8e3fa]/55">
+                      {member.sublabel}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

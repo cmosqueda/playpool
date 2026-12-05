@@ -26,19 +26,19 @@ export function PlayPoolMark({ size = 28, className = '' }: PlayPoolMarkProps) {
       className={`shrink-0 ${className}`}
     >
       <defs>
-        <linearGradient id={bgId} x1="256" y1="16" x2="256" y2="496" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#2294FF" />
-          <stop offset="54%" stopColor="#0A84FF" />
-          <stop offset="100%" stopColor="#0055C8" />
+        <linearGradient id={bgId} x1="64" y1="16" x2="448" y2="496" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#7DD3FC" />
+          <stop offset="48%" stopColor="#26B3F2" />
+          <stop offset="100%" stopColor="#0369A1" />
         </linearGradient>
         <linearGradient id={rimId} x1="256" y1="18" x2="256" y2="494" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.34" />
-          <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.12" />
-          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.06" />
+          <stop offset="0%" stopColor="#E0F7FF" stopOpacity="0.52" />
+          <stop offset="50%" stopColor="#7DD3FC" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.10" />
         </linearGradient>
         <linearGradient id={playId} x1="256" y1="160" x2="256" y2="352" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="100%" stopColor="#EAF3FF" />
+          <stop offset="100%" stopColor="#D8F3FF" />
         </linearGradient>
       </defs>
 
@@ -128,8 +128,8 @@ export function PlayPoolLogo({
         aria-hidden="true"
         className={`inline-flex items-baseline leading-none ${preset.text}`}
       >
-        <span className="font-bold tracking-[-0.035em] text-[#f5f5f7]">Play</span>
-        <span className="ml-[0.5px] font-medium tracking-[-0.025em] text-[#ebebf5]/85">P</span>
+        <span className="font-bold tracking-[-0.035em] text-[#f0f7ff]">Play</span>
+        <span className="ml-[0.5px] font-medium tracking-[-0.025em] text-[#bae6fd]/90">P</span>
         <svg
           width={preset.ringW}
           height={preset.ringH}
@@ -137,11 +137,11 @@ export function PlayPoolLogo({
           fill="none"
           className={`mx-[0.5px] inline-block self-center ${preset.ringOffset}`}
         >
-          <circle cx="13.5" cy="12" r="8.2" stroke="#E5E5EA" strokeWidth="3.2" />
-          <circle cx="31.5" cy="12" r="8.2" stroke="#2E96FF" strokeWidth="3.2" />
-          <circle cx="31.5" cy="12" r="2.2" fill="#0A84FF" fillOpacity="0.55" />
+          <circle cx="13.5" cy="12" r="8.2" stroke="#D8F1FF" strokeWidth="3.2" />
+          <circle cx="31.5" cy="12" r="8.2" stroke="#38BDF8" strokeWidth="3.2" />
+          <circle cx="31.5" cy="12" r="2.4" fill="#99F6E4" fillOpacity="0.85" />
         </svg>
-        <span className="font-medium tracking-[-0.02em] text-[#ebebf5]/85">l</span>
+        <span className="font-medium tracking-[-0.02em] text-[#bae6fd]/90">l</span>
       </span>
     </span>
   );

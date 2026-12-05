@@ -44,8 +44,10 @@ export function fetchCatalog(options: {
   category?: 'all' | MediaType;
   q?: string;
   genre?: string;
+  year?: string;
   sort?: string;
   page?: number;
+  exclude?: string;
 }): Promise<CatalogResponse> {
   return apiGet<CatalogResponse>('/api/catalog', options);
 }

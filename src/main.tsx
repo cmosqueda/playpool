@@ -7,7 +7,8 @@ import { applyMotionPreference, getPreferences } from './lib/storage';
 import './index.css';
 
 installHostPopupGuard();
-applyMotionPreference(getPreferences().fluidAnimations);
+const bootPrefs = getPreferences();
+applyMotionPreference(bootPrefs.fluidAnimations, bootPrefs.renderQuality);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

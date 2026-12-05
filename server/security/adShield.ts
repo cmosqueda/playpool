@@ -3,6 +3,7 @@ import type { AudioTrack, MediaType } from '../../shared/types.js';
 
 export const CORE_EMBED_ORIGINS = [
   'https://vidlink.pro',
+  'https://vidfast.vc',
   'https://vidfast.pro',
   'https://cinesrc.st',
   'https://www.2embed.cc',

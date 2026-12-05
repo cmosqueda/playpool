@@ -191,12 +191,25 @@ function sanitizeSubtitleDisplay(raw: string): string {
 
 function lookupCueAtTime(cues: SubtitleCue[], timeSeconds: number): string {
   if (!cues.length) return '';
+  let lo = 0;
+  let hi = cues.length - 1;
+  let startIdx = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (cues[mid].start <= timeSeconds) {
+      startIdx = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  const scanFrom = Math.max(0, startIdx - 6);
   const hits: string[] = [];
-  for (const c of cues) {
-    if (timeSeconds >= c.start && timeSeconds <= c.end) {
+  for (let i = scanFrom; i < cues.length; i++) {
+    const c = cues[i];
+    if (c.start > timeSeconds + 0.05) break;
+    if (timeSeconds >= c.start - 0.02 && timeSeconds <= c.end + 0.02) {
       hits.push(c.text);
-    } else if (c.start > timeSeconds + 1.5) {
-      break;
     }
   }
   return hits.join('\n');
@@ -225,6 +238,8 @@ export interface DocumentPipController {
     capturedTracks: CapturedSubtitleTrack[],
     crossFrameSubtitleText: string
   ) => void;
+  updateLiveSubtitle: (text: string) => void;
+  setSubtitleOffset: (offset: number) => void;
   handleEmbedSignal: (data: Record<string, unknown>) => void;
   close: () => void;
   isOpen: () => boolean;
@@ -236,6 +251,8 @@ export async function openPlayPoolDocumentPip(options: {
   initialIntro: ActiveIntroPrompt | null;
   initialCapturedTracks: CapturedSubtitleTrack[];
   initialCrossFrameSubtitle: string;
+  initialSubtitleOffset?: number;
+  onSubtitleOffsetChange?: (offset: number) => void;
   sendToEmbed: (payload: Record<string, unknown>) => void;
   onClose: () => void;
 }): Promise<DocumentPipController> {
@@ -424,7 +441,7 @@ export async function openPlayPoolDocumentPip(options: {
     }
     .ctrl-btn.play-primary:hover { background: rgba(255,255,255,0.9); }
     .ctrl-btn.active {
-      background: rgba(10, 132, 255, 0.25); color: #64b0ff; border-color: rgba(10, 132, 255, 0.45);
+      background: rgba(56, 189, 248, 0.24); color: #7dd3fc; border-color: rgba(125, 211, 252, 0.45);
     }
     .cc-dot {
       position: absolute; top: 4px; right: 4px; width: 5px; height: 5px;
@@ -456,7 +473,7 @@ export async function openPlayPoolDocumentPip(options: {
       font-size: 12px; font-weight: 500; text-align: left; cursor: pointer;
     }
     .pop-item:hover { background: rgba(255,255,255,0.1); color: #fff; }
-    .pop-item.selected { background: rgba(10, 132, 255, 0.24); color: #64b0ff; font-weight: 600; }
+    .pop-item.selected { background: rgba(56, 189, 248, 0.24); color: #7dd3fc; font-weight: 600; }
 
     .pop-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.08); }
     .seg-mini { display: inline-flex; background: rgba(255,255,255,0.08); border-radius: 8px; padding: 2px; gap: 2px; }
@@ -558,9 +575,9 @@ export async function openPlayPoolDocumentPip(options: {
               <div class="pop-row">
                 <span class="pop-title">Sync</span>
                 <div class="seg-mini">
-                  <button id="offsetMinus" type="button">-0.5s</button>
-                  <button id="offsetVal" type="button" class="selected">0.0s</button>
-                  <button id="offsetPlus" type="button">+0.5s</button>
+                  <button id="offsetMinus" type="button">-0.25s</button>
+                  <button id="offsetVal" type="button" class="selected">0.00s</button>
+                  <button id="offsetPlus" type="button">+0.25s</button>
                 </div>
               </div>
               <label class="upload-btn">
@@ -622,12 +639,21 @@ export async function openPlayPoolDocumentPip(options: {
   let currentIntro: ActiveIntroPrompt | null = options.initialIntro;
   let currentDuration = options.initialState?.duration || 0;
   let selectedTrackId = 'auto'; // 'auto' | 'off' | 'local' | 'cap-...' | embed track id
-  let subtitleOffset = 0;
+  let subtitleOffset = options.initialSubtitleOffset ?? 0;
   let localSubtitleTrack: { label: string; cues: SubtitleCue[] } | null = null;
   let lastTrackSignature = '';
   let lastSpeed = options.initialState?.playbackRate || 1;
   let idleTimer: number | null = null;
   let hudTimer: number | null = null;
+
+  // High-precision local clock extrapolation so PiP captions NEVER lag when main tab is backgrounded
+  let latestState: EmbedMediaState | null = options.initialState;
+  let latestCapturedTracks: CapturedSubtitleTrack[] = options.initialCapturedTracks;
+  let latestCrossFrameSub = options.initialCrossFrameSubtitle;
+  let lastSyncMediaTime = options.initialState?.currentTime || 0;
+  let lastSyncPerfAt = performance.now();
+  let lastRenderedSub = '';
+  let pipClockTimer: number | null = null;
 
   const showHud = (text: string) => {
     hudPill.textContent = text;
@@ -803,20 +829,23 @@ export async function openPlayPoolDocumentPip(options: {
     subTextEl.classList.add(`style-${st}`);
   });
 
-  const updateOffsetDisplay = () => {
-    offsetVal.textContent = `${subtitleOffset >= 0 ? '+' : ''}${subtitleOffset.toFixed(1)}s`;
+  const applyOffsetUpdate = (nextOffset: number, notifyParent: boolean) => {
+    subtitleOffset = Math.max(-30, Math.min(30, Number(nextOffset.toFixed(2))));
+    offsetVal.textContent = `${subtitleOffset >= 0 ? '+' : ''}${subtitleOffset.toFixed(2)}s`;
+    renderSubtitleOnly();
+    if (notifyParent) {
+      sendCmd('setSubtitleOffset', { offset: subtitleOffset });
+      options.onSubtitleOffsetChange?.(subtitleOffset);
+    }
   };
   offsetMinus.addEventListener('click', () => {
-    subtitleOffset = Math.max(-15, Number((subtitleOffset - 0.5).toFixed(1)));
-    updateOffsetDisplay();
+    applyOffsetUpdate(subtitleOffset - 0.25, true);
   });
   offsetPlus.addEventListener('click', () => {
-    subtitleOffset = Math.min(15, Number((subtitleOffset + 0.5).toFixed(1)));
-    updateOffsetDisplay();
+    applyOffsetUpdate(subtitleOffset + 0.25, true);
   });
   offsetVal.addEventListener('click', () => {
-    subtitleOffset = 0;
-    updateOffsetDisplay();
+    applyOffsetUpdate(0, true);
   });
 
   localSubInput.addEventListener('change', async () => {
@@ -839,10 +868,10 @@ export async function openPlayPoolDocumentPip(options: {
     }
   });
 
-  // Scrub bar gradient fill + hover time tooltip
+  // Scrub bar gradient fill + hover time tooltip (Opal Blue)
   const paintScrubFill = (val: number, max: number) => {
     const pct = max > 0 ? Math.max(0, Math.min(100, (val / max) * 100)) : 0;
-    scrubBarEl.style.background = `linear-gradient(to right, #0a84ff 0%, #0a84ff ${pct}%, rgba(255,255,255,0.22) ${pct}%, rgba(255,255,255,0.22) 100%)`;
+    scrubBarEl.style.background = `linear-gradient(to right, #38bdf8 0%, #7dd3fc ${pct}%, rgba(186,230,253,0.22) ${pct}%, rgba(186,230,253,0.22) 100%)`;
   };
 
   scrubWrap.addEventListener('mousemove', (e) => {
@@ -938,13 +967,36 @@ export async function openPlayPoolDocumentPip(options: {
     }
   };
 
+  const getExtrapolatedTime = (): number => {
+    if (!latestState) return 0;
+    if (latestState.paused) return lastSyncMediaTime;
+    const elapsedSec = Math.max(0, (performance.now() - lastSyncPerfAt) / 1000);
+    // Clamp extrapolation to 2.5s max in case stream paused/buffering
+    const extrapolated = lastSyncMediaTime + Math.min(elapsedSec, 2.5) * (latestState.playbackRate || 1);
+    return currentDuration > 0 ? Math.min(currentDuration, extrapolated) : extrapolated;
+  };
+
+  const pickMostRecentCapturedTrack = (
+    capturedTracks: CapturedSubtitleTrack[]
+  ): CapturedSubtitleTrack | null => {
+    if (capturedTracks.length === 0) return null;
+    // Prefer most recently loaded English track (reflects latest track selected in player)
+    const sorted = [...capturedTracks].sort((a, b) => (b.capturedAt ?? 0) - (a.capturedAt ?? 0));
+    return (
+      sorted.find((t) => t.label.toLowerCase().includes('english')) ??
+      sorted[0] ??
+      null
+    );
+  };
+
   const resolveSubtitleToShow = (
     state: EmbedMediaState,
     capturedTracks: CapturedSubtitleTrack[],
-    crossFrameSub: string
+    crossFrameSub: string,
+    effectiveTime: number
   ): string => {
     if (selectedTrackId === 'off') return '';
-    const adjustedTime = Math.max(0, state.currentTime + subtitleOffset);
+    const adjustedTime = Math.max(0, effectiveTime + subtitleOffset);
 
     if (selectedTrackId === 'local' && localSubtitleTrack) {
       return lookupCueAtTime(localSubtitleTrack.cues, adjustedTime);
@@ -960,18 +1012,48 @@ export async function openPlayPoolDocumentPip(options: {
       return state.subtitleText || '';
     }
 
-    // Auto mode: prefer direct embed subtitle, then cross-frame DOM subtitle, then captured .vtt/.srt cues
-    if (state.subtitleText && subtitleOffset === 0) return state.subtitleText;
-    if (crossFrameSub && subtitleOffset === 0) return crossFrameSub;
-
-    if (capturedTracks.length > 0) {
-      const preferred =
-        capturedTracks.find((t) => t.label.toLowerCase().includes('english')) ?? capturedTracks[0];
-      const cue = lookupCueAtTime(preferred.cues, adjustedTime);
-      if (cue) return cue;
+    // When a custom sync offset is applied OR main tab is background-throttled (>450ms since sync),
+    // evaluate the most recently captured .vtt/.srt track against our foreground clock (<50ms).
+    const syncAgeMs = performance.now() - lastSyncPerfAt;
+    if (Math.abs(subtitleOffset) >= 0.01 || syncAgeMs > 450) {
+      const latest = pickMostRecentCapturedTrack(capturedTracks);
+      if (latest) {
+        const cue = lookupCueAtTime(latest.cues, adjustedTime);
+        if (cue) return cue;
+      }
     }
 
-    return state.subtitleText || crossFrameSub || '';
+    // Otherwise, prefer live <5ms MutationObserver / cuechange subtitle from the active in-frame track
+    if (crossFrameSub) return crossFrameSub;
+    if (state.subtitleText) return state.subtitleText;
+
+    const latest = pickMostRecentCapturedTrack(capturedTracks);
+    if (latest) {
+      const cue = lookupCueAtTime(latest.cues, adjustedTime);
+      if (cue) return cue;
+    }
+    return '';
+  };
+
+  const renderSubtitleOnly = () => {
+    if (closed || !latestState) return;
+    const effectiveTime = getExtrapolatedTime();
+    const sub = sanitizeSubtitleDisplay(
+      resolveSubtitleToShow(latestState, latestCapturedTracks, latestCrossFrameSub, effectiveTime)
+    );
+    if (sub !== lastRenderedSub) {
+      lastRenderedSub = sub;
+      subTextEl.textContent = sub;
+      subTextEl.classList.toggle('empty', sub.length === 0);
+    }
+    ccDot.classList.toggle(
+      'show',
+      selectedTrackId !== 'off' &&
+        (sub.length > 0 ||
+          latestCapturedTracks.length > 0 ||
+          latestState.tracks.length > 0 ||
+          Boolean(localSubtitleTrack))
+    );
   };
 
   const renderState = (
@@ -981,6 +1063,12 @@ export async function openPlayPoolDocumentPip(options: {
     crossFrameSubtitleText: string
   ) => {
     if (closed) return;
+    latestState = state;
+    latestCapturedTracks = capturedTracks;
+    latestCrossFrameSub = crossFrameSubtitleText;
+    lastSyncMediaTime = state.currentTime;
+    lastSyncPerfAt = performance.now();
+
     currentIntro = intro;
     currentDuration = state.duration || 0;
 
@@ -1004,17 +1092,7 @@ export async function openPlayPoolDocumentPip(options: {
     }
 
     renderTrackMenu(state.tracks, capturedTracks);
-
-    const sub = sanitizeSubtitleDisplay(
-      resolveSubtitleToShow(state, capturedTracks, crossFrameSubtitleText)
-    );
-    subTextEl.textContent = sub;
-    subTextEl.classList.toggle('empty', sub.length === 0);
-    ccDot.classList.toggle(
-      'show',
-      selectedTrackId !== 'off' &&
-        (sub.length > 0 || capturedTracks.length > 0 || state.tracks.length > 0 || Boolean(localSubtitleTrack))
-    );
+    renderSubtitleOnly();
 
     if (intro) {
       skipIntroLabel.textContent = intro.label;
@@ -1027,6 +1105,7 @@ export async function openPlayPoolDocumentPip(options: {
   const cleanup = () => {
     if (closed) return;
     closed = true;
+    if (pipClockTimer) pipWin.clearInterval(pipClockTimer);
     if (idleTimer) pipWin.clearTimeout(idleTimer);
     if (hudTimer) pipWin.clearTimeout(hudTimer);
     options.sendToEmbed({ type: 'PLAYPOOL_PIP_CLOSE', sessionId });
@@ -1043,7 +1122,14 @@ export async function openPlayPoolDocumentPip(options: {
 
   pipWin.addEventListener('pagehide', cleanup, { once: true });
 
+  // High-frequency foreground subtitle ticker inside PiP window (immune to background-tab throttling!)
+  pipClockTimer = pipWin.setInterval(() => {
+    if (closed || !latestState || latestState.paused) return;
+    renderSubtitleOnly();
+  }, 50);
+
   renderSpeedMenu(lastSpeed);
+  offsetVal.textContent = `${subtitleOffset >= 0 ? '+' : ''}${subtitleOffset.toFixed(2)}s`;
   if (options.initialState) {
     renderState(
       options.initialState,
@@ -1064,6 +1150,19 @@ export async function openPlayPoolDocumentPip(options: {
 
   return {
     updateState: renderState,
+    updateLiveSubtitle: (text: string) => {
+      if (closed) return;
+      latestCrossFrameSub = text;
+      lastSyncPerfAt = performance.now();
+      if (latestState) {
+        latestState = { ...latestState, subtitleText: text };
+        renderSubtitleOnly();
+      }
+    },
+    setSubtitleOffset: (offset: number) => {
+      if (closed) return;
+      applyOffsetUpdate(offset, false);
+    },
     handleEmbedSignal: (data: Record<string, unknown>) => {
       if (closed || !peer || data.sessionId !== sessionId) return;
 

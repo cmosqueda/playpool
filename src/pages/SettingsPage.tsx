@@ -26,6 +26,7 @@ import {
   getUserConsent,
   savePreferences,
   type BrowserStorageStats,
+  type RenderQuality,
   type UserPreferences,
 } from '@/lib/storage';
 import { toast } from '@/lib/toast';
@@ -104,22 +105,68 @@ export function SettingsPage() {
   return (
     <div className="space-y-9 pb-12">
       <div className="max-w-3xl space-y-1.5">
-        <p className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-[#ebebf5]/45">
+        <p className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-[#7dd3fc]/80">
           <Settings className="h-3.5 w-3.5" />
           Preferences &amp; System
         </p>
-        <h1 className="text-[32px] font-bold tracking-[-0.03em] text-white">Settings</h1>
-        <p className="text-[14px] text-[#ebebf5]/55">
-          Browser protections, local storage usage, and live streaming source availability.
+        <h1 className="text-[32px] font-bold tracking-[-0.03em] text-[#f0f7ff]">Settings</h1>
+        <p className="text-[14px] text-[#c8e3fa]/65">
+          Rendering performance, browser protections, local storage, and live streaming source availability.
         </p>
       </div>
 
       {/* 1. Browser Protections & Playback Preferences */}
       <section className="space-y-2.5">
-        <h2 className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/45">
-          Browser Protections
+        <h2 className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-[#94d8ff]/60">
+          Display, Performance &amp; Protections
         </h2>
-        <div className="hig-frosted divide-y divide-white/[0.08] overflow-hidden rounded-[18px]">
+        <div className="hig-frosted divide-y divide-[#94d8ff]/[0.1] overflow-hidden rounded-[20px]">
+          <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+            <div className="flex items-center gap-3.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#38bdf8]/18 text-[#7dd3fc] ring-1 ring-[#7dd3fc]/25">
+                <Sparkles className="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <p className="text-[14px] font-medium text-[#f0f7ff]">Rendering Quality</p>
+                <p className="text-[12px] text-[#c8e3fa]/58">
+                  Auto-tuned for your device. Use Balanced or Performance to eliminate blur &amp; motion lag on low-end GPUs.
+                </p>
+              </div>
+            </div>
+            <div className="hig-segmented inline-flex rounded-[10px] p-0.5 text-[12px]">
+              {(
+                [
+                  { id: 'high', label: 'High' },
+                  { id: 'balanced', label: 'Balanced' },
+                  { id: 'performance', label: 'Performance' },
+                ] as Array<{ id: RenderQuality; label: string }>
+              ).map((tier) => (
+                <button
+                  key={tier.id}
+                  type="button"
+                  onClick={() =>
+                    updatePref(
+                      { renderQuality: tier.id },
+                      `Rendering Quality: ${tier.label}`,
+                      tier.id === 'high'
+                        ? 'Full Opal Blue acrylic blur and fluid Apple spring motion active.'
+                        : tier.id === 'balanced'
+                          ? 'Matte opal cards with lightweight bar blur for smooth 60fps scrolling.'
+                          : 'Zero backdrop-blur and instant transitions enabled for maximum speed.'
+                    )
+                  }
+                  className={`rounded-[8px] px-3 py-1 font-medium transition ${
+                    prefs.renderQuality === tier.id
+                      ? 'hig-segmented-active font-semibold'
+                      : 'text-[#c8e3fa]/60 hover:text-[#f0f7ff]'
+                  }`}
+                >
+                  {tier.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
             <div className="flex items-center gap-3.5">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#30d158]/15 text-[#30d158]">
@@ -195,7 +242,7 @@ export function SettingsPage() {
 
           <div className="flex items-center justify-between gap-4 px-5 py-4">
             <div className="flex items-center gap-3.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#0a84ff]/15 text-[#0a84ff]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#38bdf8]/18 text-[#7dd3fc]">
                 <Shield className="h-4.5 w-4.5" />
               </span>
               <div>
@@ -258,13 +305,13 @@ export function SettingsPage() {
               }
               className="hig-input rounded-[10px] px-3 py-1.5 text-[13px]"
             >
-              <option value="vidlink" className="bg-[#1c1c1e]">VidLink</option>
-              <option value="vidfast" className="bg-[#1c1c1e]">VidFast</option>
-              <option value="cinesrc" className="bg-[#1c1c1e]">CineSrc</option>
-              <option value="twoembed" className="bg-[#1c1c1e]">2Embed</option>
-              <option value="vidsrcme" className="bg-[#1c1c1e]">VidSrc.me</option>
-              <option value="vidsrcto" className="bg-[#1c1c1e]">VidSrc.to</option>
-              <option value="vidsrcsh" className="bg-[#1c1c1e]">VidSrc.sh</option>
+              <option value="vidlink" className="bg-[#0c1b30]">VidLink</option>
+              <option value="vidfast" className="bg-[#0c1b30]">VidFast</option>
+              <option value="cinesrc" className="bg-[#0c1b30]">CineSrc</option>
+              <option value="twoembed" className="bg-[#0c1b30]">2Embed</option>
+              <option value="vidsrcme" className="bg-[#0c1b30]">VidSrc.me</option>
+              <option value="vidsrcto" className="bg-[#0c1b30]">VidSrc.to</option>
+              <option value="vidsrcsh" className="bg-[#0c1b30]">VidSrc.sh</option>
             </select>
           </div>
 
@@ -333,7 +380,7 @@ export function SettingsPage() {
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] ${
                 companion.active
                   ? 'bg-[#30d158]/15 text-[#30d158]'
-                  : 'bg-[#0a84ff]/15 text-[#409cff]'
+                  : 'bg-[#38bdf8]/18 text-[#7dd3fc]'
               }`}
             >
               {companion.active ? <ShieldCheck className="h-5 w-5" /> : <Puzzle className="h-5 w-5" />}
@@ -375,7 +422,7 @@ export function SettingsPage() {
               <a
                 href="/playpool-shield-extension.zip"
                 download="playpool-shield-extension.zip"
-                className="mt-3.5 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-[12px] font-semibold text-black transition hover:bg-white/90"
+                className="hig-btn-opal mt-3.5 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[12px] font-semibold"
               >
                 <Download className="h-3.5 w-3.5" />
                 Download Extension (.zip)
@@ -416,7 +463,7 @@ export function SettingsPage() {
           </h2>
           <Link
             to="/library"
-            className="inline-flex items-center gap-0.5 text-[12px] font-medium text-[#0a84ff] hover:underline"
+            className="inline-flex items-center gap-0.5 text-[12px] font-medium text-[#7dd3fc] hover:underline"
           >
             Manage in Library
             <ChevronRight className="h-3.5 w-3.5" />
@@ -425,7 +472,7 @@ export function SettingsPage() {
 
         <div className="hig-frosted space-y-5 rounded-[18px] p-5">
           <div className="flex items-center gap-3.5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#0a84ff]/15 text-[#0a84ff]">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#38bdf8]/18 text-[#7dd3fc]">
               <HardDrive className="h-5 w-5" />
             </span>
             <div>
@@ -457,9 +504,9 @@ export function SettingsPage() {
                       : 'Browser-managed quota'}
                   </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.1]">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-[#7dd3fc]/[0.12]">
                   <div
-                    className="h-full rounded-full bg-[#0a84ff] transition-all"
+                    className="h-full rounded-full bg-gradient-to-r from-[#38bdf8] to-[#7dd3fc] transition-all"
                     style={{ width: `${Math.max(2, Math.min(100, storageStats.usagePercent))}%` }}
                   />
                 </div>
@@ -509,7 +556,7 @@ export function SettingsPage() {
             type="button"
             disabled={checkingSources}
             onClick={() => void loadSources(true)}
-            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#0a84ff] hover:underline disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#7dd3fc] hover:underline disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${checkingSources ? 'animate-spin' : ''}`} />
             {checkingSources ? 'Checking…' : 'Check Now'}

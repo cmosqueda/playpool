@@ -338,7 +338,7 @@ export function SearchAutocomplete({
                       clearRecentSearches();
                       setRecent([]);
                     }}
-                    className="text-[11px] font-medium text-[#0a84ff] hover:underline"
+                    className="text-[11px] font-medium text-[#7dd3fc] hover:underline"
                   >
                     Clear
                   </button>
@@ -394,11 +394,13 @@ export function SearchAutocomplete({
                             : 'Movie';
 
                       const badge =
-                        item.matchReason === 'fuzzy'
-                          ? { label: 'Similar', color: 'bg-[#ff9f0a]/20 text-[#ffb340]' }
-                          : item.matchReason === 'fulltext'
-                            ? { label: 'Plot', color: 'bg-[#bf5af2]/20 text-[#d98fff]' }
-                            : null;
+                        item.matchReason === 'semantic'
+                          ? { label: 'Related', color: 'bg-[#38bdf8]/20 text-[#7dd3fc]' }
+                          : item.matchReason === 'fuzzy'
+                            ? { label: 'Similar', color: 'bg-[#ff9f0a]/20 text-[#ffb340]' }
+                            : item.matchReason === 'fulltext'
+                              ? { label: 'Plot', color: 'bg-[#bf5af2]/20 text-[#d98fff]' }
+                              : null;
 
                       return (
                         <button
@@ -467,8 +469,8 @@ export function SearchAutocomplete({
                     onMouseEnter={() => setActiveIndex(suggestions.length)}
                     className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-2 text-[12px] font-medium transition ${
                       activeIndex === suggestions.length
-                        ? 'bg-white/[0.16] text-white'
-                        : 'text-[#0a84ff] hover:bg-white/[0.1]'
+                        ? 'bg-[#38bdf8]/20 text-white'
+                        : 'text-[#7dd3fc] hover:bg-[#7dd3fc]/10'
                     }`}
                   >
                     <span className="flex items-center gap-1.5 truncate">

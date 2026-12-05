@@ -17,9 +17,17 @@ import {
   MOCK_MOVIES,
   MOCK_SERIES,
 } from '../data/mockCatalog.js';
-import { fetchAniListCatalog, fetchAniListDetail } from './anilist.js';
-import { fetchTmdbCatalog, fetchTmdbDetail, isTmdbConfigured, lookupTmdbIdByTitle } from './tmdb.js';
-import { searchNeonHybrid } from './search.js';
+import { fetchAniListCatalog, fetchAniListDetail, searchAniListSemantic } from './anilist.js';
+import {
+  fetchTmdbCatalog,
+  fetchTmdbDetail,
+  isTmdbConfigured,
+  lookupTmdbIdByTitle,
+  matchesYearFilter,
+  parseYearFilter,
+  searchTmdbSemantic,
+} from './tmdb.js';
+import { parseSearchIntent, searchNeonHybrid } from './search.js';
 
 function rowToMediaItem(row: MediaItemRow): MediaItem {
   return {
@@ -93,6 +101,8 @@ export async function cacheItemsToNeon(items: MediaItem[]): Promise<void> {
             popularity: item.popularity,
             malId: item.malId ?? null,
             tmdbId: item.tmdbId ?? null,
+            format: item.format ?? null,
+            releaseYear: item.releaseYear ?? null,
             updatedAt: new Date(),
           },
         });
@@ -106,6 +116,7 @@ async function queryNeonCatalog(options: {
   category: 'all' | MediaType;
   query?: string;
   genre?: string;
+  year?: string;
   sort?: string;
   page: number;
   limit: number;
@@ -131,20 +142,24 @@ async function queryNeonCatalog(options: {
 
     const orderBy =
       options.sort === 'top_rated'
-        ? desc(mediaItems.rating)
+        ? [desc(mediaItems.rating), desc(mediaItems.id)]
         : options.sort === 'recent'
-          ? desc(mediaItems.releaseYear)
-          : desc(mediaItems.popularity);
+          ? [desc(mediaItems.releaseYear), desc(mediaItems.id)]
+          : [desc(mediaItems.popularity), desc(mediaItems.id)];
 
     const rows = await db
       .select()
       .from(mediaItems)
       .where(conditions.length > 0 ? and(...conditions) : undefined)
-      .orderBy(orderBy)
+      .orderBy(...orderBy)
       .limit(options.limit)
       .offset((options.page - 1) * options.limit);
 
     let items = rows.map(rowToMediaItem);
+    const yearFilter = parseYearFilter(options.year);
+    if (yearFilter) {
+      items = items.filter((item) => matchesYearFilter(item.releaseYear, yearFilter));
+    }
     if (options.genre && options.genre !== 'all') {
       const target = options.genre.toLowerCase();
       items = items.filter((item) => item.genres.some((g) => g.toLowerCase().includes(target)));
@@ -159,6 +174,7 @@ function filterMockCatalog(options: {
   category: 'all' | MediaType;
   query?: string;
   genre?: string;
+  year?: string;
   sort?: string;
 }): MediaItem[] {
   let pool =
@@ -181,6 +197,11 @@ function filterMockCatalog(options: {
     );
   }
 
+  const yearFilter = parseYearFilter(options.year);
+  if (yearFilter) {
+    pool = pool.filter((item) => matchesYearFilter(item.releaseYear, yearFilter));
+  }
+
   if (options.genre && options.genre !== 'all') {
     const target = options.genre.toLowerCase();
     pool = pool.filter((item) => item.genres.some((g) => g.toLowerCase().includes(target)));
@@ -201,134 +222,283 @@ export async function getCatalog(options: {
   category: 'all' | MediaType;
   query?: string;
   genre?: string;
+  year?: string;
   sort?: string;
   page?: number;
+  exclude?: string[];
 }): Promise<CatalogResponse> {
   const page = options.page ?? 1;
   const limit = 20;
   const hasDb = isDatabaseConfigured();
   const hasTmdb = isTmdbConfigured();
+  const yearFilter = parseYearFilter(options.year);
+  const excludeSet = new Set<string>(options.exclude ?? []);
+
+  const rawQuery = options.query?.trim() ?? '';
+  const intent = rawQuery ? parseSearchIntent(rawQuery) : null;
+  const searchQuery = intent?.coreQuery || undefined;
+  const effectiveCategory: 'all' | MediaType =
+    options.category !== 'all' ? options.category : (intent?.inferredType ?? 'all');
+
+  const applyFiltersAndDedupe = (
+    candidates: MediaItem[],
+    opts?: { skipGenre?: boolean; skipYear?: boolean }
+  ): MediaItem[] => {
+    const seen = new Set<string>(excludeSet);
+    const out: MediaItem[] = [];
+    const genreTarget =
+      !opts?.skipGenre && options.genre && options.genre !== 'all'
+        ? options.genre.toLowerCase()
+        : null;
+
+    for (const item of candidates) {
+      if (seen.has(item.id)) continue;
+      if (!opts?.skipYear && yearFilter && !matchesYearFilter(item.releaseYear, yearFilter)) {
+        continue;
+      }
+      if (genreTarget && !item.genres.some((g) => g.toLowerCase().includes(genreTarget))) {
+        continue;
+      }
+      seen.add(item.id);
+      out.push(item);
+    }
+    return out;
+  };
 
   // 0) When searching with a query and Neon is connected, run hybrid pg_trgm + tsvector search
-  //    so typos ("interstelar") and plot keywords ("wormhole") still return ranked matches!
   const neonHybridMatches =
-    options.query?.trim() && hasDb && page === 1
+    searchQuery && hasDb && page === 1
       ? await searchNeonHybrid({
-          query: options.query,
-          category: options.category,
+          query: searchQuery,
+          category: effectiveCategory,
           limit: 12,
         })
       : [];
 
-  // 1) Anime: AniList GraphQL works live with no key!
-  if (options.category === 'anime') {
-    const live = await fetchAniListCatalog({
-      query: options.query,
-      genre: options.genre,
-      sort: options.sort,
-      page,
-      perPage: limit,
-    });
-    if ((live && live.items.length > 0) || neonHybridMatches.length > 0) {
-      const liveItems = live?.items ?? [];
-      if (hasDb && liveItems.length > 0) void cacheItemsToNeon(liveItems);
-      const seen = new Set<string>();
-      const combined: MediaItem[] = [];
-      for (const item of [...liveItems, ...neonHybridMatches]) {
-        if (!seen.has(item.id)) {
-          seen.add(item.id);
-          combined.push(item);
-        }
+  // 1) Anime: AniList GraphQL (+ Studio/Tag semantic search when querying)
+  if (effectiveCategory === 'anime') {
+    const [live, semantic] = await Promise.all([
+      fetchAniListCatalog({
+        query: searchQuery,
+        genre: options.genre,
+        year: options.year,
+        sort: options.sort,
+        page,
+        perPage: limit,
+      }),
+      searchQuery
+        ? searchAniListSemantic({ coreQuery: searchQuery, year: options.year, page, perPage: limit })
+        : Promise.resolve({ items: [], hasNextPage: false }),
+    ]);
+
+    let pool: MediaItem[] = [
+      ...(intent?.hasIntentModifier ? semantic.items : []),
+      ...(live?.items ?? []),
+      ...(!intent?.hasIntentModifier ? semantic.items : []),
+      ...(page === 1 ? neonHybridMatches : []),
+    ];
+
+    let combined = applyFiltersAndDedupe(pool, { skipYear: false });
+    let hasNext = Boolean(live?.hasNextPage || semantic.hasNextPage);
+
+    // If cross-page deduplication trimmed items and another page exists, top up cleanly
+    if (combined.length < limit && hasNext && excludeSet.size > 0) {
+      const lookahead = await fetchAniListCatalog({
+        query: searchQuery,
+        genre: options.genre,
+        year: options.year,
+        sort: options.sort,
+        page: page + 1,
+        perPage: limit,
+      });
+      if (lookahead?.items.length) {
+        const extra = applyFiltersAndDedupe([...combined, ...lookahead.items]);
+        combined = extra.slice(0, limit);
+        hasNext = Boolean(lookahead.hasNextPage);
+      }
+    }
+
+    if (combined.length > 0) {
+      if (hasDb && (live?.items.length || semantic.items.length)) {
+        void cacheItemsToNeon(combined);
       }
       return {
-        items: combined,
+        items: combined.slice(0, limit),
         page,
-        hasNextPage: live?.hasNextPage ?? false,
+        hasNextPage: hasNext,
         totalEstimated: Math.max(live?.total ?? 0, combined.length),
         dataSource: hasDb ? 'neon+live' : 'live',
       };
     }
   }
 
-  // 2) Movies or TV: try live TMDB when configured (merged with Neon fuzzy/FTS matches on search)
-  if ((options.category === 'movie' || options.category === 'tv') && hasTmdb) {
-    const live = await fetchTmdbCatalog({
-      mediaType: options.category,
-      query: options.query,
-      sort: options.sort,
-      page,
-    });
-    if ((live && live.items.length > 0) || neonHybridMatches.length > 0) {
-      const liveItems = live?.items ?? [];
-      const seen = new Set<string>();
-      let filtered: MediaItem[] = [];
-      for (const item of [...liveItems, ...neonHybridMatches]) {
-        if (!seen.has(item.id)) {
-          seen.add(item.id);
-          filtered.push(item);
-        }
-      }
-      if (options.genre && options.genre !== 'all') {
-        const g = options.genre.toLowerCase();
-        filtered = filtered.filter((i) => i.genres.some((x) => x.toLowerCase().includes(g)));
-      }
-      if (hasDb && liveItems.length > 0) void cacheItemsToNeon(liveItems);
-      return {
-        items: filtered,
+  // 2) Movies or TV: live TMDB (+ semantic Studio/Person/Keyword discovery when searching)
+  if ((effectiveCategory === 'movie' || effectiveCategory === 'tv') && hasTmdb) {
+    const [live, semantic] = await Promise.all([
+      fetchTmdbCatalog({
+        mediaType: effectiveCategory,
+        query: searchQuery,
+        genre: options.genre,
+        year: options.year,
+        sort: options.sort,
         page,
-        hasNextPage: live?.hasNextPage ?? false,
+      }),
+      searchQuery
+        ? searchTmdbSemantic({
+            coreQuery: searchQuery,
+            mediaType: effectiveCategory,
+            year: options.year,
+            page,
+            limit,
+          })
+        : Promise.resolve({ items: [], hasNextPage: false, matchType: null }),
+    ]);
+
+    const pool: MediaItem[] = [
+      ...(intent?.hasIntentModifier || semantic.matchType === 'company' ? semantic.items : []),
+      ...(live?.items ?? []),
+      ...(!(intent?.hasIntentModifier || semantic.matchType === 'company') ? semantic.items : []),
+      ...(page === 1 ? neonHybridMatches : []),
+    ];
+
+    let filtered = applyFiltersAndDedupe(pool);
+    let hasNext = Boolean(live?.hasNextPage || semantic.hasNextPage);
+
+    // Top up from lookahead page when cross-page exclusion removed duplicates
+    if (filtered.length < limit && hasNext && excludeSet.size > 0 && !searchQuery) {
+      const lookahead = await fetchTmdbCatalog({
+        mediaType: effectiveCategory,
+        genre: options.genre,
+        year: options.year,
+        sort: options.sort,
+        page: page + 1,
+      });
+      if (lookahead?.items.length) {
+        filtered = applyFiltersAndDedupe([...filtered, ...lookahead.items]).slice(0, limit);
+        hasNext = Boolean(lookahead.hasNextPage);
+      }
+    }
+
+    if (filtered.length > 0) {
+      if (hasDb && (live?.items.length || semantic.items.length)) {
+        void cacheItemsToNeon(filtered);
+      }
+      return {
+        items: filtered.slice(0, limit),
+        page,
+        hasNextPage: hasNext,
         totalEstimated: Math.max(live?.total ?? 0, filtered.length),
         dataSource: hasDb ? 'neon+live' : 'live',
       };
     }
   }
 
-  // 3) All category: blend live TMDB/AniList + Neon hybrid search when available
-  if (options.category === 'all' && page === 1) {
-    const [moviesLive, tvLive, animeLive] = await Promise.all([
-      hasTmdb ? fetchTmdbCatalog({ mediaType: 'movie', query: options.query, sort: options.sort, page: 1 }) : null,
-      hasTmdb ? fetchTmdbCatalog({ mediaType: 'tv', query: options.query, sort: options.sort, page: 1 }) : null,
-      fetchAniListCatalog({ query: options.query, genre: options.genre, sort: options.sort, page: 1, perPage: 8 }),
+  // 3) All category: blend live TMDB + AniList + semantic discovery with full pagination!
+  if (effectiveCategory === 'all') {
+    const [moviesLive, tvLive, animeLive, tmdbSemantic, anilistSemantic] = await Promise.all([
+      hasTmdb
+        ? fetchTmdbCatalog({
+            mediaType: 'movie',
+            query: searchQuery,
+            genre: options.genre,
+            year: options.year,
+            sort: options.sort,
+            page,
+          })
+        : null,
+      hasTmdb
+        ? fetchTmdbCatalog({
+            mediaType: 'tv',
+            query: searchQuery,
+            genre: options.genre,
+            year: options.year,
+            sort: options.sort,
+            page,
+          })
+        : null,
+      fetchAniListCatalog({
+        query: searchQuery,
+        genre: options.genre,
+        year: options.year,
+        sort: options.sort,
+        page,
+        perPage: 10,
+      }),
+      searchQuery && hasTmdb
+        ? searchTmdbSemantic({
+            coreQuery: searchQuery,
+            mediaType: 'all',
+            year: options.year,
+            page,
+            limit: 12,
+          })
+        : Promise.resolve({ items: [], hasNextPage: false, matchType: null }),
+      searchQuery
+        ? searchAniListSemantic({
+            coreQuery: searchQuery,
+            year: options.year,
+            page,
+            perPage: 10,
+          })
+        : Promise.resolve({ items: [], hasNextPage: false }),
     ]);
 
-    const seen = new Set<string>();
-    const merged: MediaItem[] = [];
     const pool: MediaItem[] = [
-      ...neonHybridMatches,
-      ...(moviesLive?.items.slice(0, 6) ??
-        (options.query ? [] : filterMockCatalog({ ...options, category: 'movie' }).slice(0, 6))),
-      ...(tvLive?.items.slice(0, 6) ??
-        (options.query ? [] : filterMockCatalog({ ...options, category: 'tv' }).slice(0, 6))),
+      ...(intent?.hasIntentModifier || tmdbSemantic.matchType === 'company'
+        ? [...tmdbSemantic.items, ...anilistSemantic.items]
+        : []),
+      ...(page === 1 ? neonHybridMatches : []),
+      ...(moviesLive?.items.slice(0, 8) ??
+        (searchQuery || page > 1
+          ? []
+          : filterMockCatalog({ ...options, category: 'movie' }).slice(0, 6))),
+      ...(tvLive?.items.slice(0, 8) ??
+        (searchQuery || page > 1
+          ? []
+          : filterMockCatalog({ ...options, category: 'tv' }).slice(0, 6))),
       ...(animeLive?.items.slice(0, 8) ??
-        (options.query ? [] : filterMockCatalog({ ...options, category: 'anime' }).slice(0, 6))),
+        (searchQuery || page > 1
+          ? []
+          : filterMockCatalog({ ...options, category: 'anime' }).slice(0, 6))),
+      ...(!(intent?.hasIntentModifier || tmdbSemantic.matchType === 'company')
+        ? [...tmdbSemantic.items, ...anilistSemantic.items]
+        : []),
     ];
-    for (const item of pool) {
-      if (!seen.has(item.id)) {
-        seen.add(item.id);
-        merged.push(item);
-      }
-    }
 
-    let filtered = merged;
-    if (options.genre && options.genre !== 'all') {
-      const g = options.genre.toLowerCase();
-      filtered = filtered.filter((i) => i.genres.some((x) => x.toLowerCase().includes(g)));
-    }
+    let filtered = applyFiltersAndDedupe(pool);
+
     if (options.sort === 'top_rated') {
       filtered.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
     } else if (options.sort === 'recent') {
       filtered.sort((a, b) => (b.releaseYear ?? 0) - (a.releaseYear ?? 0));
     }
 
-    if (hasDb && (moviesLive || tvLive || animeLive)) {
+    filtered = filtered.slice(0, limit);
+
+    if (hasDb && (moviesLive || tvLive || animeLive || tmdbSemantic.items.length > 0)) {
       void cacheItemsToNeon(filtered);
     }
 
-    const usedLive = Boolean(moviesLive || tvLive || animeLive || neonHybridMatches.length > 0);
+    const usedLive = Boolean(
+      moviesLive ||
+        tvLive ||
+        animeLive ||
+        tmdbSemantic.items.length > 0 ||
+        anilistSemantic.items.length > 0 ||
+        neonHybridMatches.length > 0
+    );
+    const hasNextPage = Boolean(
+      moviesLive?.hasNextPage ||
+        tvLive?.hasNextPage ||
+        animeLive?.hasNextPage ||
+        tmdbSemantic.hasNextPage ||
+        anilistSemantic.hasNextPage
+    );
+
     return {
       items: filtered,
-      page: 1,
-      hasNextPage: false,
+      page,
+      hasNextPage,
       totalEstimated: filtered.length,
       dataSource: usedLive ? (hasDb ? 'neon+live' : 'live') : 'mock',
       notice: !hasTmdb
@@ -340,26 +510,28 @@ export async function getCatalog(options: {
   // 4) Try Neon PostgreSQL cache if configured
   if (hasDb) {
     const neonItems = await queryNeonCatalog({
-      category: options.category,
-      query: options.query,
+      category: effectiveCategory,
+      query: searchQuery,
       genre: options.genre,
+      year: options.year,
       sort: options.sort,
       page,
       limit,
     });
-    if (neonItems && neonItems.length > 0) {
+    const dedupedNeon = neonItems ? applyFiltersAndDedupe(neonItems) : [];
+    if (dedupedNeon.length > 0) {
       return {
-        items: neonItems,
+        items: dedupedNeon,
         page,
-        hasNextPage: neonItems.length === limit,
-        totalEstimated: neonItems.length,
+        hasNextPage: neonItems!.length === limit,
+        totalEstimated: dedupedNeon.length,
         dataSource: 'neon',
       };
     }
   }
 
   // 5) Curated mock fallback (zero-config mode)
-  const fallback = filterMockCatalog(options);
+  const fallback = applyFiltersAndDedupe(filterMockCatalog({ ...options, category: effectiveCategory }));
   return {
     items: fallback,
     page: 1,
@@ -367,7 +539,7 @@ export async function getCatalog(options: {
     totalEstimated: fallback.length,
     dataSource: 'mock',
     notice:
-      options.category === 'anime'
+      effectiveCategory === 'anime'
         ? 'Offline/fallback anime catalog active.'
         : 'Demo seed catalog active — add TMDB_API_KEY and DATABASE_URL in .env to enable live TMDB + Neon search.',
   };
@@ -413,7 +585,12 @@ export async function getMediaDetail(
       if (!detail.tmdbId && isTmdbConfigured()) {
         const lookedUp = await lookupTmdbIdByTitle(
           detail.title,
-          detail.format === 'MOVIE' ? 'movie' : 'tv'
+          detail.format === 'MOVIE' ? 'movie' : 'tv',
+          {
+            year: detail.releaseYear,
+            altTitles: [detail.originalTitle],
+            preferAnime: true,
+          }
         );
         if (lookedUp) detail.tmdbId = lookedUp;
       }

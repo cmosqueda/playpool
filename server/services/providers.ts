@@ -50,16 +50,20 @@ export function resolveEmbedProviders(input: ResolveInput): ProviderResolveRespo
     mediaType === 'anime' && (format === 'MOVIE' || staticAnimeMap?.tmdbType === 'movie');
 
   // 1) VidLink (vidlink.pro) — native AniList/MAL anime SUB/DUB + TMDB movie/tv + progress postMessage
+  //    For anime movies (format=MOVIE), prefer VidLink's TMDB /movie/{tmdbId} pool for SUB because
+  //    the episodic /anime/{malId}/1/sub scraper often misses theatrical films. Keep MAL /anime/ for DUB.
   let vidlinkUrl: string | null = null;
   let vidlinkReason: string | undefined;
-  const themeParams = 'primaryColor=0a84ff&secondaryColor=1c1c1e&iconColor=f5f5f7&autoplay=false';
+  const themeParams = 'primaryColor=38bdf8&secondaryColor=0b1726&iconColor=f0f9ff&autoplay=false';
 
   if (mediaType === 'movie' && tmdbId) {
     vidlinkUrl = `https://vidlink.pro/movie/${tmdbId}?${themeParams}`;
   } else if (mediaType === 'tv' && tmdbId) {
     vidlinkUrl = `https://vidlink.pro/tv/${tmdbId}/${season}/${episode}?${themeParams}`;
   } else if (mediaType === 'anime') {
-    if (malId) {
+    if (isAnimeMovie && tmdbId && audio === 'sub') {
+      vidlinkUrl = `https://vidlink.pro/movie/${tmdbId}?${themeParams}`;
+    } else if (malId) {
       vidlinkUrl = `https://vidlink.pro/anime/${malId}/${episode}/${audio}?fallback=true&${themeParams}`;
     } else if (tmdbId) {
       vidlinkUrl = isAnimeMovie
@@ -124,18 +128,18 @@ export function resolveEmbedProviders(input: ResolveInput): ProviderResolveRespo
     }
   }
 
-  // 5) VidFast (vidfast.pro) — fast TMDB embed with theme customization & postMessage progress
+  // 5) VidFast (vidfast.vc — canonical domain; vidfast.pro 301-redirects here)
   let vidfastUrl: string | null = null;
   let vidfastReason: string | undefined;
   if (mediaType === 'movie' && tmdbId) {
-    vidfastUrl = `https://vidfast.pro/movie/${tmdbId}?autoPlay=false&theme=0a84ff`;
+    vidfastUrl = `https://vidfast.vc/movie/${tmdbId}?autoPlay=false&theme=38bdf8`;
   } else if (mediaType === 'tv' && tmdbId) {
-    vidfastUrl = `https://vidfast.pro/tv/${tmdbId}/${season}/${episode}?autoPlay=false&theme=0a84ff`;
+    vidfastUrl = `https://vidfast.vc/tv/${tmdbId}/${season}/${episode}?autoPlay=false&theme=38bdf8`;
   } else if (mediaType === 'anime') {
     if (tmdbId) {
       vidfastUrl = isAnimeMovie
-        ? `https://vidfast.pro/movie/${tmdbId}?autoPlay=false&theme=0a84ff`
-        : `https://vidfast.pro/tv/${tmdbId}/${season}/${episode}?autoPlay=false&theme=0a84ff`;
+        ? `https://vidfast.vc/movie/${tmdbId}?autoPlay=false&theme=38bdf8`
+        : `https://vidfast.vc/tv/${tmdbId}/${season}/${episode}?autoPlay=false&theme=38bdf8`;
     } else {
       vidfastReason = 'VidFast requires a TMDB ID mapping. Use VidLink for direct MAL SUB/DUB.';
     }
@@ -176,6 +180,10 @@ export function resolveEmbedProviders(input: ResolveInput): ProviderResolveRespo
   }
 
   const safeVidlink = validateUrl(vidlinkUrl);
+  const safeVidlinkAnime =
+    isAnimeMovie && malId && tmdbId
+      ? validateUrl(`https://vidlink.pro/anime/${malId}/${episode}/${audio}?fallback=true&${themeParams}`)
+      : null;
   const safeVidfast = validateUrl(vidfastUrl);
   const safeCinesrc = validateUrl(cinesrcUrl);
   const safeTwoembed = validateUrl(twoembedUrl);
@@ -198,13 +206,32 @@ export function resolveEmbedProviders(input: ResolveInput): ProviderResolveRespo
       recommendedShieldMode: 'strict',
       notes:
         mediaType === 'anime'
-          ? `Direct MAL anime endpoint (${audio.toUpperCase()}) with watch-progress events.`
+          ? isAnimeMovie && tmdbId && audio === 'sub'
+            ? 'Direct TMDB movie pool for highest anime film reliability. Try VidLink Anime if external subtitles drift.'
+            : `Direct MAL anime endpoint (${audio.toUpperCase()}) with watch-progress events.`
           : 'Cleanest default source. Works with Strict Sandbox and watch-progress sync.',
     },
+    ...(safeVidlinkAnime
+      ? [
+          {
+            id: 'vidlink_anime' as const,
+            name: 'VidLink Anime',
+            domain: 'vidlink.pro',
+            embedUrl: safeVidlinkAnime,
+            available: true,
+            supportsSubDub: true,
+            supportsProgressPostMessage: true,
+            sandboxCompatible: true,
+            adPressure: 'low' as const,
+            recommendedShieldMode: 'strict' as const,
+            notes: `Native MAL anime host (${audio.toUpperCase()}) with hard-synced anime subtitles.`,
+          },
+        ]
+      : []),
     {
       id: 'vidfast',
       name: 'VidFast',
-      domain: 'vidfast.pro',
+      domain: 'vidfast.vc',
       embedUrl: safeVidfast,
       available: Boolean(safeVidfast),
       reason: vidfastReason,
@@ -238,10 +265,10 @@ export function resolveEmbedProviders(input: ResolveInput): ProviderResolveRespo
       reason: twoembedReason,
       supportsSubDub: false,
       supportsProgressPostMessage: false,
-      sandboxCompatible: true,
-      adPressure: 'medium',
-      recommendedShieldMode: 'strict',
-      notes: 'Multi-mirror TMDB embed. Pair with PlayPool Chrome Shield to remove overlays.',
+      sandboxCompatible: false,
+      adPressure: 'high',
+      recommendedShieldMode: 'balanced',
+      notes: 'Anti-sandbox mirror (blocks sandboxed iframes). Use PlayPool Chrome Shield or Balanced mode.',
     },
     {
       id: 'vidsrcme',
@@ -310,7 +337,7 @@ export function resolveEmbedProviders(input: ResolveInput): ProviderResolveRespo
 
 const PROVIDER_TARGETS: Array<{ id: EmbedProviderId; name: string; domain: string; url: string }> = [
   { id: 'vidlink', name: 'VidLink', domain: 'vidlink.pro', url: 'https://vidlink.pro/' },
-  { id: 'vidfast', name: 'VidFast', domain: 'vidfast.pro', url: 'https://vidfast.pro/' },
+  { id: 'vidfast', name: 'VidFast', domain: 'vidfast.vc', url: 'https://vidfast.vc/' },
   { id: 'cinesrc', name: 'CineSrc', domain: 'cinesrc.st', url: 'https://cinesrc.st/' },
   { id: 'twoembed', name: '2Embed', domain: 'www.2embed.cc', url: 'https://www.2embed.cc/' },
   { id: 'vidsrcme', name: 'VidSrc.me', domain: 'vidsrc.me', url: 'https://vidsrc.me/' },

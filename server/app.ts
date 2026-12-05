@@ -91,11 +91,20 @@ export function createApp() {
       rawCat === 'movie' || rawCat === 'tv' || rawCat === 'anime' ? rawCat : 'all';
     const query = typeof req.query.q === 'string' ? req.query.q.slice(0, 120) : undefined;
     const genre = typeof req.query.genre === 'string' ? req.query.genre.slice(0, 40) : undefined;
+    const year = typeof req.query.year === 'string' ? req.query.year.slice(0, 16) : undefined;
     const sort = typeof req.query.sort === 'string' ? req.query.sort.slice(0, 24) : 'trending';
     const page = sanitizePositiveInt(req.query.page, 1, 50);
+    const exclude =
+      typeof req.query.exclude === 'string'
+        ? req.query.exclude
+            .split(',')
+            .map((s) => s.trim())
+            .filter((s) => /^[a-z]+:[a-zA-Z0-9_-]{1,32}$/.test(s))
+            .slice(0, 200)
+        : undefined;
 
     try {
-      const data = await getCatalog({ category, query, genre, sort, page });
+      const data = await getCatalog({ category, query, genre, year, sort, page, exclude });
       res.json(data);
     } catch (err) {
       console.error('[api/catalog] Error:', err);
@@ -149,7 +158,7 @@ export function createApp() {
       : null;
     let format = typeof req.query.format === 'string' ? req.query.format.slice(0, 20) : null;
 
-    if (mediaType === 'anime' && (!malId || !tmdbId)) {
+    if (mediaType === 'anime' && (!malId || !tmdbId || !format)) {
       const detail = await getMediaDetail('anime', externalId, 1);
       if (detail) {
         malId = malId ?? detail.malId ?? null;

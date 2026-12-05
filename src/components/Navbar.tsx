@@ -34,7 +34,7 @@ export function Navbar() {
                 to={item.to}
                 params={item.params}
                 activeProps={{ className: 'hig-segmented-active font-semibold' }}
-                className="rounded-full px-3.5 py-1 text-[13px] font-medium text-[#ebebf5]/65 transition-colors hover:text-white"
+                className="rounded-full px-3.5 py-1 text-[13px] font-medium text-[#cbe5fc]/70 transition-colors hover:text-[#f0f7ff]"
               >
                 {item.label}
               </Link>
@@ -43,7 +43,7 @@ export function Navbar() {
                 key={item.label}
                 to={item.to}
                 activeProps={{ className: 'hig-segmented-active font-semibold' }}
-                className="rounded-full px-3.5 py-1 text-[13px] font-medium text-[#ebebf5]/65 transition-colors hover:text-white"
+                className="rounded-full px-3.5 py-1 text-[13px] font-medium text-[#cbe5fc]/70 transition-colors hover:text-[#f0f7ff]"
               >
                 {item.label}
               </Link>
@@ -65,7 +65,7 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => setMobileOpen((o) => !o)}
-            className="hig-pill inline-flex h-8 w-8 items-center justify-center rounded-full text-[#f5f5f7] lg:hidden"
+            className="hig-pill inline-flex h-8 w-8 items-center justify-center rounded-full text-[#f0f7ff] lg:hidden"
             aria-label="Toggle navigation"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -74,7 +74,7 @@ export function Navbar() {
       </div>
 
       {mobileOpen && (
-        <div className="border-t border-white/[0.08] bg-[#161618]/95 px-4 py-4 backdrop-blur-2xl lg:hidden">
+        <div className="border-t border-[#94d8ff]/[0.14] bg-[#081526]/98 px-4 py-4 lg:hidden">
           <div className="mb-3">
             <SearchAutocomplete
               category="all"
@@ -91,7 +91,8 @@ export function Navbar() {
                   to={item.to}
                   params={item.params}
                   onClick={() => setMobileOpen(false)}
-                  className="rounded-[12px] bg-white/[0.06] px-3.5 py-2.5 text-[14px] font-medium text-[#f5f5f7]"
+                  activeProps={{ className: 'bg-[#38bdf8]/20 text-[#7dd3fc] ring-1 ring-[#7dd3fc]/30' }}
+                  className="rounded-[12px] bg-[#7dd3fc]/[0.07] px-3.5 py-2.5 text-[14px] font-medium text-[#f0f7ff]"
                 >
                   {item.label}
                 </Link>
@@ -100,7 +101,8 @@ export function Navbar() {
                   key={item.label}
                   to={item.to}
                   onClick={() => setMobileOpen(false)}
-                  className="rounded-[12px] bg-white/[0.06] px-3.5 py-2.5 text-[14px] font-medium text-[#f5f5f7]"
+                  activeProps={{ className: 'bg-[#38bdf8]/20 text-[#7dd3fc] ring-1 ring-[#7dd3fc]/30' }}
+                  className="rounded-[12px] bg-[#7dd3fc]/[0.07] px-3.5 py-2.5 text-[14px] font-medium text-[#f0f7ff]"
                 >
                   {item.label}
                 </Link>

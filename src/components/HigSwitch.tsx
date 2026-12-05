@@ -12,13 +12,15 @@ export function HigSwitch({ checked, onChange, ariaLabel }: HigSwitchProps) {
       aria-checked={checked}
       aria-label={ariaLabel}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-[26px] w-[44px] shrink-0 cursor-pointer items-center rounded-full p-[2px] transition-colors duration-200 ${
-        checked ? 'bg-[#30d158]' : 'bg-white/[0.18]'
+      className={`relative inline-flex h-[28px] w-[48px] shrink-0 cursor-pointer items-center rounded-full p-[2px] transition-colors duration-200 ${
+        checked
+          ? 'bg-[#38bdf8] ring-1 ring-[#7dd3fc]/40'
+          : 'bg-[#7dd3fc]/[0.16] ring-1 ring-[#94d8ff]/[0.15]'
       }`}
     >
       <span
-        className={`h-[22px] w-[22px] rounded-full bg-white transition-transform duration-200 ${
-          checked ? 'translate-x-[18px]' : 'translate-x-0'
+        className={`h-[24px] w-[24px] rounded-full bg-white shadow-sm transition-transform duration-200 ${
+          checked ? 'translate-x-[20px]' : 'translate-x-0'
         }`}
       />
     </button>

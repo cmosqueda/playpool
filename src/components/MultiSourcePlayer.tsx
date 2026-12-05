@@ -107,6 +107,7 @@ export function MultiSourcePlayer({
   const crossFrameSubRef = useRef<string>('');
   const [aniSkipIntervals, setAniSkipIntervals] = useState<SkipInterval[]>([]);
   const [pipOpen, setPipOpen] = useState<boolean>(false);
+  const [subtitleOffset, setSubtitleOffset] = useState<number>(0);
   const [hijacksDetected, setHijacksDetected] = useState<number>(0);
   const [lastSyncedSeconds, setLastSyncedSeconds] = useState<number | null>(null);
   const [showShieldDetails, setShowShieldDetails] = useState<boolean>(false);
@@ -135,6 +136,7 @@ export function MultiSourcePlayer({
     setCompanionStats(EMPTY_TELEMETRY);
     setHijacksDetected(0);
     setEmbedMediaState(null);
+    setSubtitleOffset(0);
     capturedTracksRef.current = [];
     crossFrameSubRef.current = '';
     activeMediaWindowRef.current = null;
@@ -278,6 +280,7 @@ export function MultiSourcePlayer({
       const crossSub = parseCrossFrameSubtitleText(event);
       if (crossSub !== null) {
         crossFrameSubRef.current = crossSub;
+        pipControllerRef.current?.updateLiveSubtitle(crossSub);
         return;
       }
 
@@ -286,7 +289,6 @@ export function MultiSourcePlayer({
         if (event.source && typeof (event.source as Window).postMessage === 'function') {
           activeMediaWindowRef.current = event.source as Window;
         }
-        setEmbedMediaState(mediaState);
         const intro = resolveActiveIntroPrompt(mediaState, aniSkipIntervals, media.mediaType);
         pipControllerRef.current?.updateState(
           mediaState,
@@ -294,9 +296,21 @@ export function MultiSourcePlayer({
           capturedTracksRef.current,
           crossFrameSubRef.current
         );
+        // Throttle React state updates to avoid re-rendering the full player tree 5x/sec
+        const now = Date.now();
+        setEmbedMediaState((prev) => {
+          if (
+            !prev ||
+            prev.paused !== mediaState.paused ||
+            Boolean(prev.domSkipIntro?.active) !== Boolean(mediaState.domSkipIntro?.active) ||
+            Math.abs(prev.currentTime - mediaState.currentTime) >= 0.9
+          ) {
+            return mediaState;
+          }
+          return prev;
+        });
 
         // Also persist watch progress smoothly every 5s from any companion-bridged embed
-        const now = Date.now();
         if (mediaState.currentTime > 5 && now - lastCompanionSaveRef.current > 5000) {
           lastCompanionSaveRef.current = now;
           setLastSyncedSeconds(Math.floor(mediaState.currentTime));
@@ -429,6 +443,20 @@ export function MultiSourcePlayer({
     toast.info(activeIntro?.label ?? 'Skipped Intro');
   };
 
+  const handleSubtitleOffsetChange = useCallback(
+    (nextOffset: number) => {
+      const clamped = Math.max(-30, Math.min(30, Number(nextOffset.toFixed(2))));
+      setSubtitleOffset(clamped);
+      sendToActiveEmbed({
+        type: 'PLAYPOOL_PLAYER_CMD',
+        action: 'setSubtitleOffset',
+        offset: clamped,
+      });
+      pipControllerRef.current?.setSubtitleOffset(clamped);
+    },
+    [sendToActiveEmbed]
+  );
+
   const handleToggleDocumentPip = async () => {
     if (pipControllerRef.current?.isOpen()) {
       pipControllerRef.current.close();
@@ -482,6 +510,8 @@ export function MultiSourcePlayer({
         initialIntro: activeIntro,
         initialCapturedTracks: capturedTracksRef.current,
         initialCrossFrameSubtitle: crossFrameSubRef.current,
+        initialSubtitleOffset: subtitleOffset,
+        onSubtitleOffsetChange: (nextOffset) => setSubtitleOffset(nextOffset),
         sendToEmbed: sendToActiveEmbed,
         onClose: () => {
           pipControllerRef.current = null;
@@ -609,7 +639,7 @@ export function MultiSourcePlayer({
             onMouseLeave={() => {
               pointerOverPlayerRef.current = false;
             }}
-            className="relative aspect-video w-full overflow-hidden rounded-[20px] bg-black ring-1 ring-white/[0.1]"
+            className="relative aspect-video w-full overflow-hidden rounded-[22px] bg-[#040a12] ring-1 ring-[#94d8ff]/[0.18]"
           >
             {activeProvider?.available && activeProvider.embedUrl ? (
               <iframe
@@ -705,6 +735,46 @@ export function MultiSourcePlayer({
                     {activeIntro.label}
                   </button>
                 )}
+                {companion.active && (
+                  <div
+                    className="hig-segmented inline-flex items-center rounded-full p-0.5 text-[11px]"
+                    title="Shift in-frame & PiP subtitle timing (Click ±0.25s, Shift+Click ±1.0s). Positive advances delayed captions."
+                  >
+                    <button
+                      type="button"
+                      onClick={(e) =>
+                        handleSubtitleOffsetChange(subtitleOffset - (e.shiftKey ? 1 : 0.25))
+                      }
+                      className="rounded-full px-2 py-1 font-semibold text-[#cbe5fc]/80 transition hover:bg-[#7dd3fc]/15 hover:text-white"
+                      aria-label="Delay subtitles by 0.25 seconds"
+                    >
+                      −
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSubtitleOffsetChange(0)}
+                      className={`rounded-full px-2 py-1 font-semibold tabular-nums transition ${
+                        Math.abs(subtitleOffset) >= 0.01
+                          ? 'bg-[#38bdf8]/25 text-[#7dd3fc]'
+                          : 'text-[#cbe5fc]/70 hover:text-white'
+                      }`}
+                      title="Click to reset subtitle sync to 0.00s"
+                    >
+                      CC {subtitleOffset >= 0 ? '+' : ''}
+                      {subtitleOffset.toFixed(2)}s
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) =>
+                        handleSubtitleOffsetChange(subtitleOffset + (e.shiftKey ? 1 : 0.25))
+                      }
+                      className="rounded-full px-2 py-1 font-semibold text-[#cbe5fc]/80 transition hover:bg-[#7dd3fc]/15 hover:text-white"
+                      aria-label="Advance subtitles by 0.25 seconds"
+                    >
+                      +
+                    </button>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => void handleToggleDocumentPip()}
@@ -715,10 +785,10 @@ export function MultiSourcePlayer({
                   }
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold transition ${
                     pipOpen
-                      ? 'bg-[#0a84ff] text-white'
+                      ? 'bg-[#38bdf8] text-[#031320]'
                       : companion.active && embedMediaState
-                        ? 'bg-white/[0.14] text-white hover:bg-white/[0.22]'
-                        : 'hig-pill text-[#ebebf5]/80 hover:text-white'
+                        ? 'bg-[#7dd3fc]/[0.18] text-[#f0f9ff] hover:bg-[#7dd3fc]/[0.26]'
+                        : 'hig-pill text-[#cfe7fc]/85 hover:text-[#f0f7ff]'
                   }`}
                 >
                   <PictureInPicture2 className="h-3.5 w-3.5" />
@@ -736,27 +806,49 @@ export function MultiSourcePlayer({
             </div>
 
             {activeProvider && (
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#ebebf5]/50">
-                <p>
-                  <span className="font-medium text-[#ebebf5]/75">{activeProvider.domain}</span> —{' '}
-                  {activeProvider.notes}
-                </p>
+              <div className="mt-2.5 space-y-2.5 text-[12px] text-[#c8e3fa]/60">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p>
+                    <span className="font-medium text-[#e6f5ff]">{activeProvider.domain}</span> —{' '}
+                    {activeProvider.notes}
+                  </p>
+                  {companion.active && companion.version && companion.version < '2.2.0' && (
+                    <span className="rounded-full bg-[#38bdf8]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#7dd3fc]">
+                      Update/Reload Chrome Shield to v2.2 for in-frame CC Sync
+                    </span>
+                  )}
+                </div>
                 {!companion.active && !activeProvider.sandboxCompatible && shieldMode === 'strict' && (
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleShield('balanced')}
-                      className="rounded-full bg-[#ff9f0a]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#ffb340] hover:bg-[#ff9f0a]/25"
-                    >
-                      Use Balanced
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowCompanionSetup(true)}
-                      className="rounded-full bg-[#0a84ff]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#409cff] hover:bg-[#0a84ff]/25"
-                    >
-                      Get Chrome Shield
-                    </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#ff9f0a]/25 bg-[#ff9f0a]/10 px-3 py-2 text-[#ffd48a]">
+                    <span>
+                      <strong className="text-white">{activeProvider.name}</strong> blocks sandboxed
+                      iframes and may fail to load in Strict mode.
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleShield('balanced')}
+                        className="rounded-full bg-[#ff9f0a]/25 px-2.5 py-1 text-[11px] font-semibold text-[#ffe0a6] hover:bg-[#ff9f0a]/35"
+                      >
+                        Use Balanced Mode
+                      </button>
+                      {cleanStrictFallbackProvider && (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectProvider(cleanStrictFallbackProvider.id)}
+                          className="rounded-full bg-[#38bdf8]/20 px-2.5 py-1 text-[11px] font-semibold text-[#7dd3fc] hover:bg-[#38bdf8]/30"
+                        >
+                          Try {cleanStrictFallbackProvider.name} (Strict)
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowCompanionSetup(true)}
+                        className="rounded-full bg-white/[0.1] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/[0.18]"
+                      >
+                        Chrome Shield
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -831,7 +923,7 @@ export function MultiSourcePlayer({
                     <button
                       type="button"
                       onClick={() => setShowCompanionSetup((s) => !s)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#0a84ff] px-3 py-1.5 text-[12px] font-semibold text-white transition hover:bg-[#0071e3]"
+                      className="hig-btn-opal inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-semibold"
                     >
                       <Puzzle className="h-3.5 w-3.5" />
                       Chrome Shield

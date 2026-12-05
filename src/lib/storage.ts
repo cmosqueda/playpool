@@ -58,6 +58,8 @@ export interface PlaylistEntry {
   updatedAt: number;
 }
 
+export type RenderQuality = 'high' | 'balanced' | 'performance';
+
 export interface UserPreferences {
   adShieldMode: AdShieldMode;
   preferredProvider: EmbedProviderId;
@@ -66,6 +68,7 @@ export interface UserPreferences {
   credentiallessEmbeds: boolean;
   showSecurityTips: boolean;
   fluidAnimations: boolean;
+  renderQuality: RenderQuality;
 }
 
 const PREFS_STORAGE_KEY = 'playpool:preferences:v1';
@@ -139,6 +142,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   credentiallessEmbeds: false,
   showSecurityTips: true,
   fluidAnimations: true,
+  renderQuality: 'balanced',
 };
 
 class PlayPoolDb extends Dexie {
@@ -224,22 +228,59 @@ export function clearRecentSearches(): void {
   }
 }
 
-export function applyMotionPreference(enabled: boolean): void {
+function detectDefaultRenderQuality(prefersReduced: boolean): RenderQuality {
+  if (prefersReduced) return 'performance';
+  if (typeof navigator === 'undefined') return 'balanced';
+  const cores = typeof navigator.hardwareConcurrency === 'number' ? navigator.hardwareConcurrency : 8;
+  const mem =
+    typeof (navigator as Navigator & { deviceMemory?: number }).deviceMemory === 'number'
+      ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory!
+      : 8;
+  const isTouchSmall =
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(pointer: coarse) and (max-width: 768px)').matches;
+
+  if (cores <= 4 || mem <= 3) return 'performance';
+  if (isTouchSmall || mem <= 4) return 'balanced';
+  return 'high';
+}
+
+export function applyMotionPreference(enabled: boolean, quality?: RenderQuality): void {
   if (typeof document === 'undefined') return;
-  document.documentElement.dataset.motion = enabled ? 'fluid' : 'reduced';
+  const effectiveQuality: RenderQuality = quality ?? (enabled ? 'high' : 'performance');
+  const reducedMotion = !enabled || effectiveQuality === 'performance';
+  document.documentElement.dataset.motion = reducedMotion ? 'reduced' : 'fluid';
+  document.documentElement.dataset.quality = effectiveQuality;
 }
 
 export function getPreferences(): UserPreferences {
   const prefersReduced =
     typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const detectedQuality = detectDefaultRenderQuality(Boolean(prefersReduced));
 
   try {
     const raw = localStorage.getItem(PREFS_STORAGE_KEY);
     if (!raw) {
-      return { ...DEFAULT_PREFERENCES, fluidAnimations: !prefersReduced };
+      return {
+        ...DEFAULT_PREFERENCES,
+        fluidAnimations: detectedQuality !== 'performance',
+        renderQuality: detectedQuality,
+      };
     }
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
+    const fluidAnimations = parsed.fluidAnimations ?? !prefersReduced;
+    const renderQuality: RenderQuality =
+      parsed.renderQuality === 'high' ||
+      parsed.renderQuality === 'balanced' ||
+      parsed.renderQuality === 'performance'
+        ? parsed.renderQuality
+        : fluidAnimations
+          ? detectedQuality === 'performance'
+            ? 'balanced'
+            : detectedQuality
+          : 'performance';
+
     return {
       adShieldMode: parsed.adShieldMode === 'balanced' ? 'balanced' : 'strict',
       preferredProvider:
@@ -255,21 +296,37 @@ export function getPreferences(): UserPreferences {
       blockUnloadRedirects: parsed.blockUnloadRedirects ?? true,
       credentiallessEmbeds: parsed.credentiallessEmbeds ?? false,
       showSecurityTips: parsed.showSecurityTips ?? true,
-      fluidAnimations: parsed.fluidAnimations ?? !prefersReduced,
+      fluidAnimations,
+      renderQuality,
     };
   } catch {
-    return { ...DEFAULT_PREFERENCES, fluidAnimations: !prefersReduced };
+    return {
+      ...DEFAULT_PREFERENCES,
+      fluidAnimations: detectedQuality !== 'performance',
+      renderQuality: detectedQuality,
+    };
   }
 }
 
 export function savePreferences(patch: Partial<UserPreferences>): UserPreferences {
-  const next = { ...getPreferences(), ...patch };
+  const current = getPreferences();
+  const next: UserPreferences = { ...current, ...patch };
+  // Keep legacy fluidAnimations and renderQuality mutually consistent
+  if (patch.renderQuality !== undefined && patch.fluidAnimations === undefined) {
+    next.fluidAnimations = patch.renderQuality !== 'performance';
+  } else if (patch.fluidAnimations !== undefined && patch.renderQuality === undefined) {
+    if (!patch.fluidAnimations) {
+      next.renderQuality = 'performance';
+    } else if (next.renderQuality === 'performance') {
+      next.renderQuality = 'balanced';
+    }
+  }
   try {
     localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next));
   } catch {
     // ignore
   }
-  applyMotionPreference(next.fluidAnimations);
+  applyMotionPreference(next.fluidAnimations, next.renderQuality);
   return next;
 }
 

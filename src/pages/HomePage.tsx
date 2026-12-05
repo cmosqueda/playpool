@@ -93,12 +93,12 @@ export function HomePage() {
 
       {/* Up Next / Continue Watching (IndexedDB) */}
       {history.length > 0 && (
-        <section className="space-y-4">
+        <section className="hig-shelf space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-white">Up Next</h2>
+            <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-[#f0f7ff]">Up Next</h2>
             <Link
               to="/library"
-              className="inline-flex items-center gap-0.5 text-[14px] font-medium text-[#0a84ff] hover:underline"
+              className="inline-flex items-center gap-0.5 text-[14px] font-medium text-[#7dd3fc] hover:text-[#bae6fd] hover:underline"
             >
               See All
               <ChevronRight className="h-4 w-4" />
@@ -114,30 +114,32 @@ export function HomePage() {
               return (
                 <div
                   key={item.id}
-                  className="hig-frosted group relative flex items-center gap-3.5 rounded-[16px] p-3 transition hover:bg-[#2c2c2e]/75"
+                  className="hig-frosted hig-card-contain group relative flex items-center gap-3.5 rounded-[16px] p-3 transition-colors hover:border-[#7dd3fc]/28"
                 >
                   <Link
                     to="/watch/$type/$id"
                     params={{ type: item.mediaType, id: item.externalId }}
                     className="flex min-w-0 flex-1 items-center gap-3.5"
                   >
-                    <div className="h-16 w-12 shrink-0 overflow-hidden rounded-[10px] bg-[#1c1c1e] ring-1 ring-white/[0.08]">
+                    <div className="h-16 w-12 shrink-0 overflow-hidden rounded-[10px] bg-[#0b1829] ring-1 ring-[#94d8ff]/[0.14]">
                       {item.posterUrl ? (
                         <img
                           src={item.posterUrl}
                           alt={item.title}
+                          loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center text-[#ebebf5]/30">
+                        <div className="flex h-full w-full items-center justify-center text-[#7dd3fc]/35">
                           <Play className="h-4 w-4" />
                         </div>
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14px] font-medium text-white">{item.title}</p>
-                      <p className="mt-0.5 text-[12px] text-[#ebebf5]/55">
+                      <p className="truncate text-[14px] font-medium text-[#f0f7ff]">{item.title}</p>
+                      <p className="mt-0.5 text-[12px] text-[#c8e3fa]/60">
                         {item.mediaType === 'tv'
                           ? `S${item.season}, E${item.episode}`
                           : item.mediaType === 'anime'
@@ -145,8 +147,8 @@ export function HomePage() {
                             : 'Movie'}
                       </p>
                       {pct > 0 && (
-                        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/[0.14]">
-                          <div className="h-full rounded-full bg-white" style={{ width: `${pct}%` }} />
+                        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[#7dd3fc]/[0.16]">
+                          <div className="h-full rounded-full bg-[#38bdf8]" style={{ width: `${pct}%` }} />
                         </div>
                       )}
                     </div>
@@ -191,19 +193,19 @@ export function HomePage() {
 
       {/* Direct HLS.js Shelf */}
       {hlsStreams.length > 0 && (
-        <section className="space-y-4">
+        <section className="hig-shelf space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-white">
+              <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-[#f0f7ff]">
                 Direct HLS Streams
               </h2>
-              <p className="text-[13px] text-[#ebebf5]/50">
+              <p className="text-[13px] text-[#c8e3fa]/55">
                 Native adaptive playback in hls.js with zero ad iframes
               </p>
             </div>
             <Link
               to="/hls"
-              className="inline-flex items-center gap-0.5 text-[14px] font-medium text-[#0a84ff] hover:underline"
+              className="inline-flex items-center gap-0.5 text-[14px] font-medium text-[#7dd3fc] hover:text-[#bae6fd] hover:underline"
             >
               HLS Studio
               <ChevronRight className="h-4 w-4" />
@@ -215,7 +217,7 @@ export function HomePage() {
                 key={stream.id}
                 to="/hls"
                 search={{ stream: stream.streamUrl, title: stream.title }}
-                className="hig-frosted group flex flex-col justify-between rounded-[18px] p-5 transition hover:bg-[#2c2c2e]/75"
+                className="hig-frosted hig-card-contain group flex flex-col justify-between rounded-[18px] p-5 transition-colors hover:border-[#7dd3fc]/30"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-[12px] text-[#ebebf5]/55">
@@ -264,13 +266,13 @@ function MediaShelf({
 }) {
   if (items.length === 0) return null;
   return (
-    <section className="space-y-4">
+    <section className="hig-shelf space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-white">{title}</h2>
+        <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-[#f0f7ff]">{title}</h2>
         <Link
           to="/browse/$category"
           params={{ category }}
-          className="inline-flex items-center gap-0.5 text-[14px] font-medium text-[#0a84ff] hover:underline"
+          className="inline-flex items-center gap-0.5 text-[14px] font-medium text-[#7dd3fc] hover:text-[#bae6fd] hover:underline"
         >
           See All
           <ChevronRight className="h-4 w-4" />
