@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PlayPool Ad Shield & Subtitle PiP
 // @namespace    https://github.com/cmosqueda/playpool
-// @version      2.2.0
+// @version      2.3.0
 // @description  Blocks nested embed ads/redirects/pop-unders, extracts subtitles, detects intros, and powers PlayPool's interactive Subtitle Picture-in-Picture.
 // @author       PlayPool
 // @run-at       document-start
@@ -29,17 +29,17 @@
     function announce() {
       if (!isPlayPoolPage()) return;
       document.documentElement.dataset.playpoolShield = 'userscript';
-      document.documentElement.dataset.playpoolShieldVersion = '2.2.0';
+      document.documentElement.dataset.playpoolShieldVersion = '2.3.0';
       document.documentElement.dataset.playpoolAdBlocker = 'true';
       document.documentElement.dataset.playpoolPipCapable = 'true';
       window.postMessage(
         {
           type: 'PLAYPOOL_COMPANION_HELLO',
           source: 'userscript',
-          version: '2.2.0',
+          version: '2.3.0',
           adBlockerEnabled: true,
           pipEnabled: true,
-          capabilities: ['nested-frame-shield', 'subtitle-extractor', 'pip-bridge', 'inframe-sub-sync']
+          capabilities: ['nested-frame-shield', 'subtitle-extractor', 'pip-bridge', 'inframe-sub-sync', 'volume-boost']
         },
         window.location.origin
       );
@@ -169,7 +169,10 @@
     '[id*="ad-overlay"],[class*="ad-overlay"],.ad-container,.ads-wrapper,.video-ad-overlay,' +
     'iframe[src*="doubleclick"],iframe[src*="exoclick"],iframe[src*="popads"],' +
     'iframe[src*="adsterra"],iframe[src*="hilltopads"],iframe[src*="monetag"],iframe[src*="chaturbate"]' +
-    '{display:none!important;visibility:hidden!important;pointer-events:none!important;width:0!important;height:0!important;}';
+    '{display:none!important;visibility:hidden!important;pointer-events:none!important;width:0!important;height:0!important;}' +
+    '/* CineSrc: anchor captions to the player height instead of a fixed 180px lift (mid-frame in short players) */' +
+    'div[style*="--subtitle-lift"][class*="inset-x-0"]{bottom:clamp(44px,14%,104px)!important;}' +
+    'media-controller[userinactive] div[style*="--subtitle-lift"][class*="inset-x-0"]{bottom:clamp(14px,5%,40px)!important;}';
   (document.head || document.documentElement).appendChild(style);
 
   function createFakePopupWindow(url) {
@@ -451,6 +454,38 @@
     return '';
   }
 
+  var capturedHlsUrls = Object.create(null);
+  function isLikelyHlsUrl(rawUrl, ct) {
+    if (!rawUrl || typeof rawUrl !== 'string' || isAdUrl(rawUrl) || isVastUrl(rawUrl)) return false;
+    var u = rawUrl.toLowerCase();
+    var c = String(ct || '').toLowerCase();
+    if (/\.(ts|m4s|mp4|webm|vtt|srt|js|css|png|jpg|jpeg|webp|woff2?|svg)(\?|#|$)/i.test(u)) return false;
+    return c.indexOf('mpegurl') !== -1 || /\.m3u8(\?|#|$)/i.test(u) || /\/master\.m3u8|\/index\.m3u8|\/playlist\.m3u8/i.test(u);
+  }
+  function reportCapturedHls(rawUrl, bodyText) {
+    try {
+      var absUrl = new URL(rawUrl, window.location.href).toString();
+      if (!/^https?:\/\//i.test(absUrl) || isAdUrl(absUrl)) return;
+      var trimmed = typeof bodyText === 'string' ? bodyText.trimStart() : '';
+      var hasExtM3u = trimmed.indexOf('#EXTM3U') === 0;
+      var isMaster = trimmed.indexOf('#EXT-X-STREAM-INF') !== -1;
+      if (!hasExtM3u && !/\.m3u8(\?|#|$)/i.test(absUrl)) return;
+      if (capturedHlsUrls[absUrl] && (!isMaster || capturedHlsUrls[absUrl].isMaster)) return;
+      capturedHlsUrls[absUrl] = { isMaster: isMaster };
+      postToTop({
+        type: 'PLAYPOOL_HLS_STREAM_CAPTURED',
+        stream: {
+          url: absUrl,
+          isMaster: isMaster,
+          providerOrigin: window.location.origin || '',
+          referer: window.location.href || window.location.origin || '',
+          label: isMaster ? 'Master Adaptive HLS' : 'Direct HLS Playlist',
+          capturedAt: Date.now()
+        }
+      });
+    } catch (_) {}
+  }
+
   if (typeof window.fetch === 'function') {
     var nativeFetch = window.fetch.bind(window);
     window.fetch = function (input, init) {
@@ -465,7 +500,14 @@
       }
       var p = nativeFetch(input, init);
       p.then(function (r) {
-        if (r && r.ok && shouldSniffSub(url, r.headers ? r.headers.get('content-type') : '')) {
+        if (!r || !r.ok) return;
+        var ct = r.headers ? r.headers.get('content-type') : '';
+        var finalUrl = r.url || url;
+        if (isLikelyHlsUrl(finalUrl, ct)) {
+          r.clone().text().then(function (t) { reportCapturedHls(finalUrl, t); }).catch(function () { reportCapturedHls(finalUrl, ''); });
+          return;
+        }
+        if (shouldSniffSub(url, ct)) {
           r.clone().text().then(function (t) { ingestSubtitlePayload(url, t); }).catch(function () {});
         }
       }).catch(function () {});
@@ -498,8 +540,13 @@
       }
       this.addEventListener('load', function () {
         try {
-          if (this.responseType && this.responseType !== 'text') return;
           var ct = this.getResponseHeader ? this.getResponseHeader('content-type') : '';
+          var finalUrl = this.responseURL || this.__ppUrl || '';
+          if (isLikelyHlsUrl(finalUrl, ct)) {
+            reportCapturedHls(finalUrl, (!this.responseType || this.responseType === 'text') ? this.responseText : '');
+            return;
+          }
+          if (this.responseType && this.responseType !== 'text') return;
           if (shouldSniffSub(this.__ppUrl, ct) && typeof this.responseText === 'string') {
             ingestSubtitlePayload(this.__ppUrl, this.responseText);
           }
@@ -665,6 +712,109 @@
     });
   }
 
+  // ===== Volume boost: WebAudio gain up to 200% + soft limiter =====
+  // Only hooks media that is safe to route through WebAudio (blob:/MSE or same-origin) and only
+  // once the audio context is actually running, because hooking a suspended context mutes the player.
+  var boostGain = 1;
+  var boostCtx = null;
+  var boostGraphs = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var boostWatchTimer = null;
+
+  function reportBoost(ok, reason) {
+    postToTop({ type: 'PLAYPOOL_VOLUME_BOOST_STATE', ok: ok, gain: boostGain, reason: reason || null });
+  }
+
+  function isBoostSafeMedia(video) {
+    if (video.srcObject) return true;
+    var src = video.currentSrc || video.src || '';
+    if (!src) return false;
+    if (src.indexOf('blob:') === 0) return true;
+    try { return new URL(src, location.href).origin === location.origin; } catch (_) { return false; }
+  }
+
+  function relayBoostToChildFrames() {
+    var frames = document.querySelectorAll('iframe');
+    for (var i = 0; i < frames.length; i++) {
+      try {
+        frames[i].contentWindow.postMessage(
+          { type: 'PLAYPOOL_PLAYER_CMD', action: 'setVolumeBoost', gain: boostGain },
+          '*'
+        );
+      } catch (_) {}
+    }
+  }
+
+  // Exactly linear up to 0.7 full-scale, then a smooth tanh knee: boosted peaks are rounded off
+  // instead of hard-clipping, and the gain percentage stays accurate (no compressor makeup gain).
+  function makeSoftClipCurve() {
+    var n = 2048, curve = new Float32Array(n), t = 0.7;
+    for (var i = 0; i < n; i++) {
+      var x = (i / (n - 1)) * 2 - 1, a = Math.abs(x);
+      var y = a <= t ? a : t + (1 - t) * Math.tanh((a - t) / (1 - t));
+      curve[i] = x < 0 ? -y : y;
+    }
+    return curve;
+  }
+  function applyVolumeBoost() {
+    var video = findPrimaryVideo(true);
+    if (!video) {
+      relayBoostToChildFrames();
+      return;
+    }
+    var graph = boostGraphs ? boostGraphs.get(video) : null;
+
+    if (!graph) {
+      if (boostGain <= 1.001) return;
+      if (!boostGraphs || !isBoostSafeMedia(video)) { reportBoost(false, 'unsupported'); return; }
+      var Ctor = window.AudioContext || window.webkitAudioContext;
+      if (!Ctor) { reportBoost(false, 'unsupported'); return; }
+      try {
+        if (!boostCtx) {
+          boostCtx = new Ctor();
+          boostCtx.onstatechange = function () {
+            if (boostCtx && boostCtx.state === 'running' && boostGain > 1.001) applyVolumeBoost();
+          };
+        }
+      } catch (_) { reportBoost(false, 'unsupported'); return; }
+
+      if (boostCtx.state !== 'running') {
+        try { boostCtx.resume(); } catch (_) {}
+        setTimeout(function () {
+          if (boostCtx && boostCtx.state === 'running') applyVolumeBoost();
+          else reportBoost(false, 'blocked');
+        }, 900);
+        return;
+      }
+
+      try {
+        var source = boostCtx.createMediaElementSource(video);
+        var gainNode = boostCtx.createGain();
+        var limiter = boostCtx.createWaveShaper();
+        limiter.curve = makeSoftClipCurve();
+        limiter.oversample = '2x';
+        source.connect(gainNode);
+        gainNode.connect(limiter);
+        limiter.connect(boostCtx.destination);
+        graph = { gain: gainNode };
+        boostGraphs.set(video, graph);
+      } catch (_) { reportBoost(false, 'unsupported'); return; }
+    }
+
+    var now = boostCtx.currentTime;
+    graph.gain.gain.setTargetAtTime(boostGain, now, 0.03);
+    reportBoost(boostGain > 1.001, null);
+  }
+
+  // Players swap <video> elements between episodes/servers: hook any new one while boosting.
+  function startBoostWatch() {
+    if (boostWatchTimer) return;
+    boostWatchTimer = setInterval(function () {
+      if (boostGain <= 1.001) return;
+      var v = findPrimaryVideo(true);
+      if (v && boostGraphs && !boostGraphs.get(v)) applyVolumeBoost();
+    }, 2500);
+  }
+
   window.addEventListener('message', function (event) {
     if (!event.data || typeof event.data !== 'object') return;
     var msg = event.data;
@@ -679,6 +829,12 @@
     if (msg.type === 'PLAYPOOL_PLAYER_CMD') {
       var video = findPrimaryVideo();
       if (msg.action === 'selectSubtitleTrack') { selectedTrackId = typeof msg.trackId === 'string' ? msg.trackId : 'auto'; return; }
+      if (msg.action === 'setVolumeBoost' && typeof msg.gain === 'number' && Number.isFinite(msg.gain)) {
+        boostGain = Math.max(1, Math.min(2, msg.gain));
+        applyVolumeBoost();
+        startBoostWatch();
+        return;
+      }
       if (!video) return;
       if (msg.action === 'togglePlay') { video.paused ? video.play().catch(function () {}) : video.pause(); }
       else if (msg.action === 'toggleMute') { video.muted = !video.muted; }

@@ -30,3 +30,12 @@ iframe[src*="tsyndicate"] {
   height: 0 !important;
   opacity: 0 !important;
 }
+/* CineSrc anchors its caption box a fixed 180px above the bottom, which lands mid-frame in short or
+   phone-sized players. Anchor it relative to the player height instead: clear of the control bar while
+   controls are shown, closer to the edge once they auto-hide. */
+div[style*="--subtitle-lift"][class*="inset-x-0"] {
+  bottom: clamp(44px, 14%, 104px) !important;
+}
+media-controller[userinactive] div[style*="--subtitle-lift"][class*="inset-x-0"] {
+  bottom: clamp(14px, 5%, 40px) !important;
+}
