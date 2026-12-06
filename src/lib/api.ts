@@ -10,6 +10,8 @@ import type {
   SearchSuggestResponse,
 } from '@shared/types';
 
+import { shouldBypassHttpCache } from './refresh';
+
 async function apiGet<T>(
   path: string,
   params?: Record<string, string | number | undefined>,
@@ -26,6 +28,7 @@ async function apiGet<T>(
 
   const res = await fetch(url.toString(), {
     headers: { Accept: 'application/json' },
+    cache: shouldBypassHttpCache() ? 'reload' : 'default',
     signal,
   });
 

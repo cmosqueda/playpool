@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react';
 import type { CatalogResponse, MediaType } from '@shared/types';
 import type { BrowseSearchParams } from '@/router';
 import { fetchCatalog } from '@/lib/api';
+import { REFRESH_EVENT } from '@/lib/refresh';
 import { listWatchlist } from '@/lib/storage';
 import { MediaCard } from '@/components/MediaCard';
 import { SearchAutocomplete } from '@/components/SearchAutocomplete';
@@ -52,6 +53,21 @@ const BROWSE_CACHE_PREFIX = 'playpool:browse-pages:v1:';
 // In-memory cache of fetched pages per filter key so back-navigation to Page N is instant
 // and cross-page deduplication never serves an item from pages 1..(N-1) again.
 const sessionPageCache = new Map<string, Record<number, CatalogResponse>>();
+
+// A manual refresh drops every cached page so the remounted view loads fresh data.
+if (typeof window !== 'undefined') {
+  window.addEventListener(REFRESH_EVENT, () => {
+    sessionPageCache.clear();
+    try {
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const key = sessionStorage.key(i);
+        if (key?.startsWith(BROWSE_CACHE_PREFIX)) sessionStorage.removeItem(key);
+      }
+    } catch {
+      // storage unavailable
+    }
+  });
+}
 
 function loadCachedPages(filterKey: string): Record<number, CatalogResponse> {
   const mem = sessionPageCache.get(filterKey);

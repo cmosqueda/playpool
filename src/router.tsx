@@ -8,6 +8,8 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import { PageLoader } from '@/components/BrandLoader';
+import { PullToRefresh } from '@/components/PullToRefresh';
+import { triggerRefresh } from '@/lib/refresh';
 import { FirstUseConsentModal } from '@/components/FirstUseConsentModal';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { Navbar } from '@/components/Navbar';
@@ -37,6 +39,7 @@ function RootLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [consentAccepted, setConsentAccepted] = useState<boolean>(() => hasAcceptedUserConsent());
   const [reviewTab, setReviewTab] = useState<'overview' | 'privacy' | 'terms' | null>(null);
+  const [refreshNonce, setRefreshNonce] = useState(0);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsed);
 
   const toggleSidebar = () => {
@@ -49,6 +52,12 @@ function RootLayout() {
       }
       return next;
     });
+  };
+
+  // Remounting the page re-runs its data loading; the URL, filters and history stay exactly as they were.
+  const handleRefresh = () => {
+    triggerRefresh();
+    setRefreshNonce((n) => n + 1);
   };
 
   // The landing hero is edge to edge; every other page sits in a centred column.
@@ -80,6 +89,7 @@ function RootLayout() {
       className="hig-shell hig-canvas min-h-screen text-(--c-text)"
     >
       <SideNav collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
+      <PullToRefresh onRefresh={handleRefresh} />
       <div className="hig-side-offset">
       <Navbar />
       <ToastViewport />
@@ -90,7 +100,7 @@ function RootLayout() {
             : 'mx-auto max-w-[1320px] px-4 pb-20 pt-4 sm:px-6 md:pb-8 md:pt-6 lg:px-8'
         }
       >
-        <div key={pathname} className="hig-page-enter">
+        <div key={`${pathname}:${refreshNonce}`} className="hig-page-enter">
           <Outlet />
         </div>
       </main>

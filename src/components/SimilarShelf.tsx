@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MediaItem } from '@shared/types';
 import { fetchCatalog } from '@/lib/api';
+import { REFRESH_EVENT } from '@/lib/refresh';
 import { MediaCard } from './MediaCard';
 
 const MAX_ITEMS = 14;
 const cache = new Map<string, MediaItem[]>();
+
+if (typeof window !== 'undefined') {
+  window.addEventListener(REFRESH_EVENT, () => cache.clear());
+}
 
 async function loadSimilar(media: MediaItem, signal: AbortSignal): Promise<MediaItem[]> {
   const genres = media.genres.slice(0, 2);
