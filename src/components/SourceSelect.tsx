@@ -56,7 +56,7 @@ export function SourceSelect({
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="hig-pill hig-press inline-flex h-9 max-w-[11rem] items-center gap-2 rounded-full pl-3 pr-2.5 text-[13px] font-semibold text-(--c-white)"
+        className="hig-pill hig-press inline-flex h-9 max-w-[8.5rem] sm:max-w-[11rem] items-center gap-2 rounded-full pl-3 pr-2.5 text-[13px] font-semibold text-(--c-white)"
       >
         {hlsActive ? <Radio className="h-3.5 w-3.5 shrink-0 text-(--c-green)" /> : <Server className="h-3.5 w-3.5 shrink-0 text-(--c-accent)" />}
         <span className="truncate">{label}</span>

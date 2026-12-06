@@ -555,7 +555,7 @@ export function WatchPage() {
 
       {playing && (
         <PlayerOverlay title={detail.title} onClose={closePlayer}>
-          {({ isFullscreen, toggleFullscreen }) => (
+          {({ isFullscreen, toggleFullscreen, isLandscape, toggleOrientation }) => (
             <MultiSourcePlayer
               immersive
               chrome={{
@@ -570,6 +570,8 @@ export function WatchPage() {
                   : undefined,
                 isFullscreen,
                 onToggleFullscreen: toggleFullscreen,
+                isLandscape,
+                onToggleOrientation: toggleOrientation,
               }}
               media={detail}
               resolved={resolved}

@@ -233,7 +233,7 @@ export function VolumeBoostControl(props: VolumeBoostControlProps) {
         }`}
       >
         <Volume2 className="h-3.5 w-3.5" />
-        {boosting ? formatBoost(value) : 'Boost'}
+        <span className={boosting ? '' : 'max-sm:hidden'}>{boosting ? formatBoost(value) : 'Boost'}</span>
       </button>
 
       {open &&

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Maximize2, Minimize2, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, ChevronRight, Maximize2, Minimize2, RectangleHorizontal, RectangleVertical, SlidersHorizontal } from 'lucide-react';
+import { useMediaQuery } from '@/lib/hooks';
 
 export interface PlayerChromeProps {
   title: string;
@@ -10,6 +11,9 @@ export interface PlayerChromeProps {
   onToggleFullscreen: () => void;
   /** Opens the servers / shield settings sheet. */
   onOpenSettings?: () => void;
+  /** Quick landscape / portrait switch, shown on touch devices. */
+  isLandscape?: boolean;
+  onToggleOrientation?: () => void;
   /** Source dropdown and extra controls, placed before Next / fullscreen. */
   children?: React.ReactNode;
 }
@@ -28,8 +32,11 @@ export function PlayerChrome({
   isFullscreen,
   onToggleFullscreen,
   onOpenSettings,
+  isLandscape = false,
+  onToggleOrientation,
   children,
 }: PlayerChromeProps) {
+  const canRotate = useMediaQuery('(pointer: coarse)') && Boolean(onToggleOrientation);
   const [visible, setVisible] = useState(true);
   const timerRef = useRef<number | null>(null);
 
@@ -67,18 +74,18 @@ export function PlayerChrome({
           <button
             type="button"
             onClick={onClose}
-            className="hig-pill hig-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-3.5 text-[13px] font-semibold text-(--c-white)"
+            className="hig-pill hig-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-2.5 sm:pr-3.5 text-[13px] font-semibold text-(--c-white)"
           >
             <ChevronDown className="h-4 w-4" />
-            Details
+            <span className="max-sm:hidden">Details</span>
           </button>
 
-          <div className="min-w-0 flex-1 pt-0.5 text-center">
+          <div className="min-w-0 flex-1 pt-0.5 text-center max-sm:hidden">
             <p className="truncate text-[14px] font-semibold text-(--c-white) drop-shadow">{title}</p>
             {subtitle && <p className="truncate text-[11.5px] text-(--c-white)/65 drop-shadow">{subtitle}</p>}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5 max-sm:ml-auto sm:gap-2">
             {children}
             {onNext && (
               <button
@@ -88,6 +95,17 @@ export function PlayerChrome({
               >
                 Next
                 <ChevronRight className="h-4 w-4" />
+              </button>
+            )}
+            {canRotate && (
+              <button
+                type="button"
+                onClick={onToggleOrientation}
+                aria-label={isLandscape ? 'View in portrait' : 'View in landscape'}
+                title={isLandscape ? 'View in portrait' : 'View in landscape'}
+                className="hig-pill hig-press flex h-9 w-9 items-center justify-center rounded-full text-(--c-white)"
+              >
+                {isLandscape ? <RectangleVertical className="h-4 w-4" /> : <RectangleHorizontal className="h-4 w-4" />}
               </button>
             )}
             {onOpenSettings && (

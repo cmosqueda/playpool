@@ -1,9 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 
 export interface PlayerOverlayContext {
   isFullscreen: boolean;
   toggleFullscreen: () => void;
+  /** True when the player is currently shown wider than tall. */
+  isLandscape: boolean;
+  toggleOrientation: () => void;
+}
+
+interface OrientationApi {
+  lock?: (orientation: string) => Promise<void>;
+  unlock?: () => void;
+}
+
+function orientationApi(): OrientationApi | null {
+  return typeof screen !== 'undefined' && screen.orientation ? (screen.orientation as unknown as OrientationApi) : null;
 }
 
 interface PlayerOverlayProps {
@@ -20,6 +32,8 @@ interface PlayerOverlayProps {
 export function PlayerOverlay({ title, onClose, children }: PlayerOverlayProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [forcedLandscape, setForcedLandscape] = useState(false);
+  const [deviceLandscape, setDeviceLandscape] = useState(() => window.innerWidth > window.innerHeight);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -33,6 +47,55 @@ export function PlayerOverlay({ title, onClose, children }: PlayerOverlayProps) 
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     else enterFullscreen();
   }, [enterFullscreen]);
+
+  // Real orientation lock where the browser allows it (Android Chrome, in fullscreen); otherwise the
+  // sheet is rotated with CSS, which is the only option on iOS Safari.
+  const toggleOrientation = useCallback(async () => {
+    const api = orientationApi();
+    if (deviceLandscape || forcedLandscape) {
+      setForcedLandscape(false);
+      if (deviceLandscape) {
+        try {
+          await api?.lock?.('portrait');
+        } catch {
+          // device stays as it is
+        }
+      } else {
+        try {
+          api?.unlock?.();
+        } catch {
+          // nothing to unlock
+        }
+      }
+      return;
+    }
+    try {
+      if (!document.fullscreenElement) await rootRef.current?.requestFullscreen?.({ navigationUI: 'hide' });
+      if (!api?.lock) throw new Error('unsupported');
+      await api.lock('landscape');
+    } catch {
+      setForcedLandscape(true);
+    }
+  }, [deviceLandscape, forcedLandscape]);
+
+  useEffect(() => {
+    const onResize = () => {
+      const landscape = window.innerWidth > window.innerHeight;
+      setDeviceLandscape(landscape);
+      if (landscape) setForcedLandscape(false);
+    };
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+      try {
+        orientationApi()?.unlock?.();
+      } catch {
+        // nothing to unlock
+      }
+    };
+  }, []);
 
   useEffect(() => {
     enterFullscreen();
@@ -60,15 +123,41 @@ export function PlayerOverlay({ title, onClose, children }: PlayerOverlayProps) 
     };
   }, [enterFullscreen]);
 
+  // The root can be the fullscreen element, and browsers force "transform: none" on that element,
+  // so the rotation is applied to an inner wrapper instead.
+  const forcedStyle: CSSProperties | undefined = forcedLandscape
+    ? ({
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        width: '100dvh',
+        height: '100dvw',
+        overflowY: 'auto',
+        overscrollBehavior: 'contain',
+        transform: 'rotate(90deg) translateY(-100%)',
+        transformOrigin: 'top left',
+        '--pp-vh': '100dvw',
+      } as CSSProperties)
+    : undefined;
+
   return createPortal(
     <div
       ref={rootRef}
       role="dialog"
       aria-modal="true"
       aria-label={`Playing ${title}`}
-      className="hig-media hig-player-enter fixed inset-0 z-[90] overflow-y-auto overscroll-contain bg-[#02060c]"
+      className={`hig-media hig-player-enter fixed inset-0 z-[90] overscroll-contain bg-[#02060c] ${
+        forcedLandscape ? 'overflow-hidden' : 'overflow-y-auto'
+      }`}
     >
-      {children({ isFullscreen, toggleFullscreen })}
+      <div style={forcedStyle}>
+      {children({
+        isFullscreen,
+        toggleFullscreen,
+        isLandscape: forcedLandscape || deviceLandscape,
+        toggleOrientation: () => void toggleOrientation(),
+      })}
+      </div>
     </div>,
     document.body
   );
