@@ -106,6 +106,9 @@ export function SearchAutocomplete({
     if (!enableGlobalShortcut) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        // The header and the sidebar each mount a search box and only one is visible at a time;
+        // a hidden one must ignore the shortcut or a second dropdown opens at the wrong spot.
+        if (!inputRef.current || inputRef.current.getClientRects().length === 0) return;
         e.preventDefault();
         inputRef.current?.focus();
         setOpen(true);
