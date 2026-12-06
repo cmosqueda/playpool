@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
 import {
   Check,
@@ -16,7 +16,9 @@ import {
   getPreferences,
   getWatchHistoryItem,
   isInWatchlist,
+  resetWatchProgress,
   toggleWatchlist,
+  type WatchHistoryEntry,
 } from '@/lib/storage';
 import { MultiSourcePlayer } from '@/components/MultiSourcePlayer';
 import { BrandLoader } from '@/components/BrandLoader';
@@ -29,6 +31,13 @@ import { toast } from '@/lib/toast';
 import { sharpenPoster } from '@/lib/images';
 
 type DetailTab = 'episodes' | 'cast' | 'details';
+
+/** A title watched to within a minute of the end starts from the beginning next time. */
+function resumePoint(hist: WatchHistoryEntry | null | undefined): number {
+  if (!hist || hist.progressSeconds < 30) return 0;
+  if (hist.durationSeconds > 0 && hist.progressSeconds >= hist.durationSeconds - 60) return 0;
+  return hist.progressSeconds;
+}
 
 function formatResume(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -48,6 +57,8 @@ export function WatchPage() {
   const [audio, setAudio] = useState<AudioTrack>(() => getPreferences().preferredAudio);
   const [bookmarked, setBookmarked] = useState<boolean>(false);
   const [resumeSeconds, setResumeSeconds] = useState<number>(0);
+  const [resumeDuration, setResumeDuration] = useState<number>(0);
+  const historyRef = useRef<WatchHistoryEntry | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState<boolean>(false);
@@ -74,7 +85,9 @@ export function WatchPage() {
         if (hist.season > 0) setSeason(hist.season);
         if (hist.episode > 0) setEpisode(hist.episode);
         if (hist.audio) setAudio(hist.audio);
-        setResumeSeconds(hist.progressSeconds || 0);
+        historyRef.current = hist;
+        setResumeSeconds(resumePoint(hist));
+        setResumeDuration(hist.durationSeconds || 0);
       }
     });
 
@@ -157,7 +170,25 @@ export function WatchPage() {
     }
   };
 
-  const closePlayer = useCallback(() => setPlaying(false), []);
+  // Back on the details page, pick up the position the player just saved so Resume is current.
+  const closePlayer = useCallback(() => {
+    setPlaying(false);
+    window.setTimeout(() => {
+      void getWatchHistoryItem(`${mediaType}:${id}`).then((hist) => {
+        if (!hist) return;
+        historyRef.current = hist;
+        setResumeSeconds(resumePoint(hist));
+        setResumeDuration(hist.durationSeconds || 0);
+        if (hist.season > 0) setSeason(hist.season);
+        if (hist.episode > 0) setEpisode(hist.episode);
+      });
+    }, 400);
+  }, [mediaType, id]);
+
+  const startOver = useCallback(() => {
+    setResumeSeconds(0);
+    void resetWatchProgress(`${mediaType}:${id}`);
+  }, [mediaType, id]);
   const closeTrailer = useCallback(() => setTrailerOpen(false), []);
 
   if (loading && !detail) {
@@ -222,8 +253,10 @@ export function WatchPage() {
         : 'Play Film';
 
   const playEpisode = (n: number) => {
+    const saved = historyRef.current;
+    const sameEpisode = saved && saved.season === season && saved.episode === n;
     setEpisode(n);
-    setResumeSeconds(0);
+    setResumeSeconds(sameEpisode ? resumePoint(saved) : 0);
     setPlaying(true);
   };
 
@@ -314,6 +347,30 @@ export function WatchPage() {
             <Play className="h-[18px] w-[18px] fill-current" />
             {playLabel}
           </button>
+
+          {resumeSeconds > 30 && (
+            <div className="flex items-center gap-3 md:max-w-[26rem]">
+              <div className="h-1 flex-1 overflow-hidden rounded-full bg-(--c-white)/15">
+                <div
+                  className="h-full rounded-full bg-[#38bdf8]"
+                  style={{
+                    width: `${resumeDuration > 0 ? Math.min(100, Math.max(3, (resumeSeconds / resumeDuration) * 100)) : 12}%`,
+                  }}
+                />
+              </div>
+              <span className="text-[12px] tabular-nums text-(--c-label)/60">
+                {formatResume(resumeSeconds)}
+                {resumeDuration > 0 ? ` of ${formatResume(resumeDuration)}` : ''}
+              </span>
+              <button
+                type="button"
+                onClick={startOver}
+                className="text-[12px] font-semibold text-(--c-accent) hover:underline"
+              >
+                Start over
+              </button>
+            </div>
+          )}
 
           <div>
             <p

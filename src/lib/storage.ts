@@ -544,11 +544,34 @@ export async function removeItemFromPlaylist(playlistId: string, mediaId: string
 
 // ===== Watch History & Custom HLS =====
 
-export async function saveWatchProgress(entry: Omit<WatchHistoryEntry, 'updatedAt'>): Promise<void> {
+/**
+ * Stores where the viewer stopped (IndexedDB, on this device). With keepExisting, a bookkeeping save
+ * (opening a title, switching server) never lowers the position already recorded for the same episode.
+ */
+export async function saveWatchProgress(
+  entry: Omit<WatchHistoryEntry, 'updatedAt'>,
+  options?: { keepExisting?: boolean }
+): Promise<void> {
+  let next = entry;
+  if (options?.keepExisting) {
+    const existing = await localDb.watchHistory.get(entry.id);
+    if (existing && existing.season === entry.season && existing.episode === entry.episode) {
+      next = {
+        ...entry,
+        progressSeconds: Math.max(existing.progressSeconds, entry.progressSeconds),
+        durationSeconds: existing.durationSeconds || entry.durationSeconds,
+      };
+    }
+  }
   await localDb.watchHistory.put({
-    ...entry,
+    ...next,
     updatedAt: Date.now(),
   });
+}
+
+/** "Start over": forgets the saved position but keeps the title in Continue watching. */
+export async function resetWatchProgress(id: string): Promise<void> {
+  await localDb.watchHistory.update(id, { progressSeconds: 0, updatedAt: Date.now() });
 }
 
 export async function listWatchHistory(limit = 24): Promise<WatchHistoryEntry[]> {

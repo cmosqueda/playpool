@@ -68,6 +68,20 @@ import { HigSwitch } from './HigSwitch';
 import { PlayerChrome, type PlayerChromeProps } from './PlayerChrome';
 import { SourceSelect } from './SourceSelect';
 
+/** Providers whose embed URL accepts ?startAt=<seconds>. */
+const START_AT_PROVIDERS = new Set<EmbedProviderId>(['vidlink', 'vidlink_anime', 'vidfast', 'vidcore']);
+
+function withStartAt(id: EmbedProviderId, url: string, seconds: number): string {
+  if (seconds <= 0 || !START_AT_PROVIDERS.has(id)) return url;
+  try {
+    const u = new URL(url);
+    u.searchParams.set('startAt', String(seconds));
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
 interface MultiSourcePlayerProps {
   media: MediaDetail;
   resolved: ProviderResolveResponse | null;
@@ -188,12 +202,87 @@ export function MultiSourcePlayer({
 
   const activeProvider = providers.find((p) => p.id === selectedProvider) ?? providers[0] ?? null;
 
+  // Where to resume. Captured once per episode so later saves never reload the player.
+  const startRef = useRef({ key: mediaKey, value: initialTimeSeconds });
+  if (startRef.current.key !== mediaKey) startRef.current = { key: mediaKey, value: initialTimeSeconds };
+  const startAt = startRef.current.value >= 20 ? Math.floor(startRef.current.value) : 0;
+  const providerHandlesStartAt = Boolean(activeProvider && START_AT_PROVIDERS.has(activeProvider.id));
+  const embedSrc = activeProvider?.embedUrl
+    ? withStartAt(activeProvider.id, activeProvider.embedUrl, startAt)
+    : null;
+
+  const latestRef = useRef({
+    media,
+    season,
+    episode,
+    audio,
+    provider: selectedProvider,
+    playerMode,
+    startAt,
+    companionActive: companion.active,
+    providerHandlesStartAt,
+  });
+  latestRef.current = {
+    media,
+    season,
+    episode,
+    audio,
+    provider: selectedProvider,
+    playerMode,
+    startAt,
+    companionActive: companion.active,
+    providerHandlesStartAt,
+  };
+  const lastProgressRef = useRef({ seconds: 0, duration: 0 });
+  const lastSaveAtRef = useRef(0);
+  const startSeekDoneRef = useRef(false);
+
+  // Records the latest position, writing to storage at most every 5 seconds (and once more on close).
+  const persistProgress = useCallback((seconds: number, duration: number, force = false) => {
+    const sec = Math.floor(seconds);
+    lastProgressRef.current = { seconds: sec, duration: Math.floor(duration) };
+    if (sec < 5) return;
+    const now = Date.now();
+    if (!force && now - lastSaveAtRef.current < 5000) return;
+    lastSaveAtRef.current = now;
+    const cur = latestRef.current;
+    void saveWatchProgress({
+      id: cur.media.id,
+      mediaType: cur.media.mediaType,
+      externalId: cur.media.externalId,
+      title: cur.media.title,
+      posterUrl: cur.media.posterUrl,
+      backdropUrl: cur.media.backdropUrl,
+      season: cur.season,
+      episode: cur.episode,
+      audio: cur.audio,
+      progressSeconds: sec,
+      durationSeconds: Math.floor(duration),
+      provider: cur.playerMode === 'hls' ? 'hls' : cur.provider,
+    });
+  }, []);
+
+  useEffect(() => {
+    lastProgressRef.current = { seconds: 0, duration: 0 };
+    lastSaveAtRef.current = 0;
+  }, [mediaKey]);
+
+  // Closing the player (back to details) saves the exact position the viewer reached.
+  useEffect(
+    () => () => {
+      const { seconds, duration } = lastProgressRef.current;
+      if (seconds >= 5) persistProgress(seconds, duration, true);
+    },
+    [persistProgress]
+  );
+
   // Reset per-frame telemetry & close any active PiP when switching provider / episode / reloading
   useEffect(() => {
     setCompanionStats(EMPTY_TELEMETRY);
     setHijacksDetected(0);
     setEmbedMediaState(null);
     setSubtitleOffset(0);
+    startSeekDoneRef.current = false;
     setBoostStatus('idle');
     capturedTracksRef.current = [];
     crossFrameSubRef.current = '';
@@ -413,45 +502,40 @@ export function MultiSourcePlayer({
           return prev;
         });
 
-        // Also persist watch progress smoothly every 5s from any companion-bridged embed
+        // Providers without a start-time URL option are seeked to the saved position through the extension.
+        const cur = latestRef.current;
+        if (
+          !startSeekDoneRef.current &&
+          cur.companionActive &&
+          !cur.providerHandlesStartAt &&
+          cur.startAt > 0 &&
+          mediaState.currentTime < 5
+        ) {
+          startSeekDoneRef.current = true;
+          try {
+            (activeMediaWindowRef.current ?? iframeRef.current?.contentWindow)?.postMessage(
+              { type: 'PLAYPOOL_PLAYER_CMD', action: 'seek', time: cur.startAt },
+              '*'
+            );
+          } catch {
+            // frame gone
+          }
+        }
+
+        // Persist watch progress (throttled) from any companion-bridged embed
         if (mediaState.currentTime > 5 && now - lastCompanionSaveRef.current > 5000) {
           lastCompanionSaveRef.current = now;
           setLastSyncedSeconds(Math.floor(mediaState.currentTime));
-          void saveWatchProgress({
-            id: media.id,
-            mediaType: media.mediaType,
-            externalId: media.externalId,
-            title: media.title,
-            posterUrl: media.posterUrl,
-            backdropUrl: media.backdropUrl,
-            season,
-            episode,
-            audio,
-            progressSeconds: Math.floor(mediaState.currentTime),
-            durationSeconds: Math.floor(mediaState.duration),
-            provider: selectedProvider,
-          });
         }
+        persistProgress(mediaState.currentTime, mediaState.duration);
         return;
       }
 
       const parsed = parseValidatedProgressEvent(event, allowedOrigins);
       if (!parsed) return;
-      setLastSyncedSeconds(Math.floor(parsed.currentTime));
-      void saveWatchProgress({
-        id: media.id,
-        mediaType: media.mediaType,
-        externalId: media.externalId,
-        title: media.title,
-        posterUrl: media.posterUrl,
-        backdropUrl: media.backdropUrl,
-        season,
-        episode,
-        audio,
-        progressSeconds: Math.floor(parsed.currentTime),
-        durationSeconds: Math.floor(parsed.duration),
-        provider: selectedProvider,
-      });
+      const parsedSeconds = Math.floor(parsed.currentTime);
+      setLastSyncedSeconds((prev) => (prev !== null && Math.abs(prev - parsedSeconds) < 5 ? prev : parsedSeconds));
+      persistProgress(parsed.currentTime, parsed.duration);
     };
 
     window.addEventListener('message', handleMessage);
@@ -483,7 +567,7 @@ export function MultiSourcePlayer({
       progressSeconds: initialTimeSeconds,
       durationSeconds: 0,
       provider: playerMode === 'hls' ? 'hls' : selectedProvider,
-    });
+    }, { keepExisting: true });
   }, [
     media.id,
     media.mediaType,
@@ -1399,8 +1483,8 @@ export function MultiSourcePlayer({
             {activeProvider?.available && activeProvider.embedUrl ? (
               <iframe
                 ref={setIframeElement}
-                key={`${activeProvider.id}-${activeProvider.embedUrl}-${applySandbox}-${credentialless}-${iframeKey}`}
-                src={activeProvider.embedUrl}
+                key={`${activeProvider.id}-${embedSrc}-${applySandbox}-${credentialless}-${iframeKey}`}
+                src={embedSrc ?? undefined}
                 title={`${media.title} — ${activeProvider.name}`}
                 className="h-full w-full border-0"
                 allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
