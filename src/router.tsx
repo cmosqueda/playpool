@@ -3,26 +3,56 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Outlet,
   useRouterState,
 } from '@tanstack/react-router';
+import { PageLoader } from '@/components/BrandLoader';
 import { FirstUseConsentModal } from '@/components/FirstUseConsentModal';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { Navbar } from '@/components/Navbar';
+import { SideNav } from '@/components/SideNav';
 import { PlayPoolLogo } from '@/components/PlayPoolLogo';
 import { ToastViewport } from '@/components/ToastViewport';
 import { hasAcceptedUserConsent } from '@/lib/storage';
 import { HomePage } from '@/pages/HomePage';
-import { BrowsePage } from '@/pages/BrowsePage';
-import { WatchPage } from '@/pages/WatchPage';
-import { HlsStudioPage } from '@/pages/HlsStudioPage';
-import { LibraryPage } from '@/pages/LibraryPage';
-import { SettingsPage } from '@/pages/SettingsPage';
+
+const SIDEBAR_KEY = 'playpool:sidebar-collapsed:v1';
+
+function readSidebarCollapsed(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+const BrowsePage = lazyRouteComponent(() => import('@/pages/BrowsePage'), 'BrowsePage');
+const WatchPage = lazyRouteComponent(() => import('@/pages/WatchPage'), 'WatchPage');
+const HlsStudioPage = lazyRouteComponent(() => import('@/pages/HlsStudioPage'), 'HlsStudioPage');
+const LibraryPage = lazyRouteComponent(() => import('@/pages/LibraryPage'), 'LibraryPage');
+const SettingsPage = lazyRouteComponent(() => import('@/pages/SettingsPage'), 'SettingsPage');
 
 function RootLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [consentAccepted, setConsentAccepted] = useState<boolean>(() => hasAcceptedUserConsent());
   const [reviewTab, setReviewTab] = useState<'overview' | 'privacy' | 'terms' | null>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsed);
+
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_KEY, next ? '1' : '0');
+      } catch {
+        // storage unavailable
+      }
+      return next;
+    });
+  };
+
+  // The landing hero is edge to edge; every other page sits in a centred column.
+  const fullBleed = pathname === '/';
 
   useEffect(() => {
     const onOpenConsent = (e: Event) => {
@@ -45,10 +75,21 @@ function RootLayout() {
   }
 
   return (
-    <div className="hig-canvas min-h-screen text-[#f0f7ff]">
+    <div
+      data-side={sidebarCollapsed ? 'collapsed' : 'expanded'}
+      className="hig-shell hig-canvas min-h-screen text-[#f0f7ff]"
+    >
+      <SideNav collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
+      <div className="hig-side-offset">
       <Navbar />
       <ToastViewport />
-      <main className="mx-auto max-w-[1320px] px-4 pb-24 pt-4 sm:px-6 md:pb-8 md:pt-6 lg:px-8">
+      <main
+        className={
+          fullBleed
+            ? 'pb-20 md:pb-8'
+            : 'mx-auto max-w-[1320px] px-4 pb-20 pt-4 sm:px-6 md:pb-8 md:pt-6 lg:px-8'
+        }
+      >
         <div key={pathname} className="hig-page-enter">
           <Outlet />
         </div>
@@ -77,6 +118,7 @@ function RootLayout() {
           </div>
         </div>
       </footer>
+      </div>
 
       {reviewTab && (
         <FirstUseConsentModal
@@ -191,6 +233,9 @@ export const router = createRouter({
   routeTree,
   defaultPreload: 'intent',
   defaultViewTransition: true,
+  defaultPendingComponent: PageLoader,
+  defaultPendingMs: 160,
+  defaultPendingMinMs: 380,
 });
 
 declare module '@tanstack/react-router' {

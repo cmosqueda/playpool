@@ -10,23 +10,30 @@ import {
   type BoostStatus,
 } from '@/lib/volumeBoost';
 
+/** Only the fullscreen element is drawn in fullscreen, so popovers must be mounted inside it. */
+function portalHost(): HTMLElement {
+  return (document.fullscreenElement as HTMLElement | null) ?? document.body;
+}
+
 interface VolumeBoostControlProps {
   value: number;
   onChange: (value: number) => void;
   status: BoostStatus;
   /** When set, the control explains why boosting is unavailable and the slider is disabled. */
   unavailableReason?: string | null;
+  /** Buttons shown with the unavailable reason, e.g. install the extension or switch players. */
+  unavailableActions?: { label: string; onClick: () => void; primary?: boolean }[];
 }
 
 const STATUS_COPY: Record<BoostStatus, { text: string; tone: string } | null> = {
   idle: null,
   applied: { text: 'Boost active', tone: 'text-[#5ee07d]' },
   blocked: {
-    text: 'Your browser has not allowed audio processing yet. Press play on the video, then move the slider again.',
+    text: 'The browser keeps audio processing locked until you interact with the video. Click the video once and the boost applies automatically.',
     tone: 'text-[#ffd48a]',
   },
   unsupported: {
-    text: 'This stream’s audio can’t be boosted (it comes from another site without audio access). Use your device volume instead.',
+    text: 'This source streams its audio in a way the browser won’t let anyone amplify. Switch to another server, or use HLS.js Direct.',
     tone: 'text-[#ff9f9a]',
   },
   'no-video': {
@@ -35,11 +42,14 @@ const STATUS_COPY: Record<BoostStatus, { text: string; tone: string } | null> = 
   },
 };
 
+
+
 function BoostPanel({
   value,
   onChange,
   status,
   unavailableReason,
+  unavailableActions,
   onClose,
 }: VolumeBoostControlProps & { onClose?: () => void }) {
   const copy = STATUS_COPY[status];
@@ -115,9 +125,23 @@ function BoostPanel({
       </div>
 
       {unavailableReason ? (
-        <p className="rounded-[12px] bg-[#ff9f0a]/10 px-3 py-2 text-[12px] leading-snug text-[#ffd48a]">
-          {unavailableReason}
-        </p>
+        <div className="space-y-2.5">
+          <p className="rounded-[12px] bg-[#ff9f0a]/10 px-3 py-2 text-[12px] leading-snug text-[#ffd48a]">
+            {unavailableReason}
+          </p>
+          {unavailableActions?.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              onClick={action.onClick}
+              className={`hig-press w-full rounded-full py-2 text-[13px] font-semibold ${
+                action.primary ? 'hig-btn-opal' : 'hig-pill text-[#d4ecff]'
+              }`}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
       ) : (
         <>
           {value > 1.5 && (
@@ -225,7 +249,7 @@ export function VolumeBoostControl(props: VolumeBoostControlProps) {
           >
             <BoostPanel {...props} />
           </div>,
-          document.body
+          portalHost()
         )}
 
       {open &&
@@ -246,7 +270,7 @@ export function VolumeBoostControl(props: VolumeBoostControlProps) {
               <BoostPanel {...props} onClose={() => setOpen(false)} />
             </div>
           </div>,
-          document.body
+          portalHost()
         )}
     </div>
   );

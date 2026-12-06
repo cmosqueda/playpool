@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   BookmarkPlus,
   Check,
-  Loader2,
   Play,
   Radio,
   RefreshCw,
@@ -18,6 +17,7 @@ import { validateClientHlsUrl, type CapturedHlsStream } from '@/lib/adShieldClie
 import { saveCustomHlsStream, saveMediaHlsStream } from '@/lib/storage';
 import { toast } from '@/lib/toast';
 import { useVideoBoost } from '@/lib/volumeBoost';
+import { BrandLoader } from './BrandLoader';
 import { VolumeBoostControl } from './VolumeBoostControl';
 
 interface QualityLevel {
@@ -266,7 +266,7 @@ export function HlsPlayer({
 
             {loading && !error && (
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-[#050b14]/70">
-                <Loader2 className="h-7 w-7 animate-spin text-[#7dd3fc]" />
+                <BrandLoader size={40} />
                 <span className="text-[13px] font-medium text-[#d4ecff]/85">
                   {useProxyRelay
                     ? `Relaying ${title} via HLS Proxy…`

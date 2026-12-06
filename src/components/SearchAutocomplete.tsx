@@ -5,13 +5,13 @@ import {
   Clock,
   CornerDownLeft,
   Film,
-  Loader2,
   Search,
   Sparkles,
   Star,
   X,
 } from 'lucide-react';
 import type { MediaType, SearchSuggestionItem, SearchSuggestResponse } from '@shared/types';
+import { BrandDots } from './BrandLoader';
 import { fetchSearchSuggestions } from '@/lib/api';
 import { addRecentSearch, clearRecentSearches, getRecentSearches } from '@/lib/storage';
 
@@ -24,6 +24,8 @@ interface SearchAutocompleteProps {
   inputClassName?: string;
   onNavigateComplete?: () => void;
   onSubmitQuery?: (query: string) => void;
+  popoverAlign?: 'left' | 'right';
+  autoFocus?: boolean;
 }
 
 function HighlightMatch({ text, query }: { text: string; query: string }) {
@@ -49,6 +51,8 @@ export function SearchAutocomplete({
   inputClassName = '',
   onNavigateComplete,
   onSubmitQuery,
+  popoverAlign = 'right',
+  autoFocus = false,
 }: SearchAutocompleteProps) {
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -77,14 +81,14 @@ export function SearchAutocomplete({
     const rect = el.getBoundingClientRect();
     const desiredWidth = Math.min(Math.max(rect.width, 360), window.innerWidth - 24);
     const maxLeft = window.innerWidth - desiredWidth - 12;
-    const alignedRight = rect.right - desiredWidth;
+    const alignedRight = popoverAlign === 'left' ? rect.left : rect.right - desiredWidth;
     const left = Math.max(12, Math.min(alignedRight, maxLeft));
     setPopoverRect({
       top: rect.bottom + 8,
       left,
       width: desiredWidth,
     });
-  }, []);
+  }, [popoverAlign]);
 
   useEffect(() => {
     if (!open) return;
@@ -271,6 +275,7 @@ export function SearchAutocomplete({
 
         <input
           ref={inputRef}
+          autoFocus={autoFocus}
           type="text"
           role="combobox"
           aria-expanded={Boolean(showDropdown)}
@@ -291,7 +296,7 @@ export function SearchAutocomplete({
 
         <div className="absolute right-2.5 flex items-center gap-1">
           {loading ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#ebebf5]/45" />
+            <BrandDots />
           ) : value ? (
             <button
               type="button"

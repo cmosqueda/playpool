@@ -11,6 +11,7 @@ export const CORE_EMBED_ORIGINS = [
   'https://vidsrc.me',
   'https://vidsrc.to',
   'https://vidsrc.sh',
+  'https://vidcore.io',
 ] as const;
 
 /**

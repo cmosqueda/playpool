@@ -35,7 +35,7 @@ export function Navbar() {
 
   return (
     <>
-      <header className="hig-frosted-bar sticky top-0 z-50 pt-[env(safe-area-inset-top)]">
+      <header className="hig-frosted-bar sticky top-0 z-50 pt-[env(safe-area-inset-top)] side:hidden">
         {/* Mobile Minimalist Apple TV / iOS Header (Circular Glass Menu · Brand · Circular Glass Settings) */}
         <div className="mx-auto flex h-[56px] items-center justify-between px-4 md:hidden">
           <button

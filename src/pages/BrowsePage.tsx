@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { Calendar, ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react';
 import type { CatalogResponse, MediaType } from '@shared/types';
 import type { BrowseSearchParams } from '@/router';
 import { fetchCatalog } from '@/lib/api';
-import { useMediaQuery } from '@/lib/hooks';
 import { listWatchlist } from '@/lib/storage';
 import { MediaCard } from '@/components/MediaCard';
 import { SearchAutocomplete } from '@/components/SearchAutocomplete';
@@ -131,7 +130,6 @@ export function BrowsePage() {
   );
   const [watchlistIds, setWatchlistIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState<boolean>(() => !loadCachedPages(filterKey)[page]);
-  const isMobile = useMediaQuery('(max-width: 767px)');
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
 
   // Persist current browse filters & page per category so WatchPage's Back link restores Page N too
@@ -307,10 +305,10 @@ export function BrowsePage() {
         )}
       </div>
 
-      {isMobile ? (
-        <div className="sticky top-[calc(56px+env(safe-area-inset-top))] z-30 -mx-4 border-b border-[#94d8ff]/[0.1] bg-[#060f1c]/82 px-4 pb-2 pt-2 backdrop-blur-xl">
+      {(
+        <div className="sticky top-[calc(56px+env(safe-area-inset-top))] z-30 -mx-4 border-b border-[#94d8ff]/[0.1] bg-[#060f1c]/82 px-4 pb-2 pt-2 backdrop-blur-xl side:top-0 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
           <div className="flex items-center gap-2">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 md:max-w-md">
               <SearchAutocomplete
                 category={normalizedCat}
                 initialValue={query}
@@ -334,7 +332,7 @@ export function BrowsePage() {
             </button>
           </div>
 
-          <div className="-mx-4 mt-2 flex items-center gap-1.5 overflow-x-auto px-4 hide-scrollbar">
+          <div className="-mx-4 mt-2 flex items-center gap-1.5 overflow-x-auto px-4 hide-scrollbar [mask-image:linear-gradient(to_right,transparent,black_22px,black_calc(100%-22px),transparent)]">
             {(['all', 'movie', 'tv', 'anime'] as const).map((cat) => (
               <Link
                 key={cat}
@@ -372,98 +370,9 @@ export function BrowsePage() {
             ))}
           </div>
         </div>
-      ) : (
-      <div className="hig-frosted relative z-20 space-y-3 rounded-[20px] p-3.5 sm:space-y-3.5 sm:p-4">
-        <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
-          <div className="hig-segmented grid grid-cols-4 rounded-[12px] p-1 md:inline-flex">
-            {(['all', 'movie', 'tv', 'anime'] as const).map((cat) => (
-              <Link
-                key={cat}
-                to="/browse/$category"
-                params={{ category: cat }}
-                search={{
-                  q: query || undefined,
-                  genre: genre !== 'all' ? genre : undefined,
-                  year: year !== 'all' ? year : undefined,
-                  sort: sort !== 'trending' ? sort : undefined,
-                }}
-                className={`hig-press rounded-[9px] px-2.5 py-1.5 text-center text-[12.5px] font-medium capitalize transition md:px-3.5 md:text-[13px] ${
-                  normalizedCat === cat
-                    ? 'hig-segmented-active font-semibold'
-                    : 'text-[#c8e3fa]/65 hover:text-[#f0f7ff]'
-                }`}
-              >
-                {cat === 'tv' ? 'Series' : cat}
-              </Link>
-            ))}
-          </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <div className="w-full sm:w-56 md:w-64">
-              <SearchAutocomplete
-                category={normalizedCat}
-                initialValue={query}
-                placeholder="Titles, studios (Ghibli), themes…"
-                inputClassName="h-9"
-                onSubmitQuery={handleSubmitSearch}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-              <div className="relative flex items-center">
-                <Calendar className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#7dd3fc]/70" />
-                <select
-                  value={year}
-                  onChange={(e) => updateBrowseSearch({ year: e.target.value }, { resetPage: true })}
-                  aria-label="Filter by release year"
-                  className="hig-input h-9 w-full rounded-full pl-8 pr-3 text-[12.5px] sm:w-auto sm:pr-3.5 sm:text-[13px]"
-                >
-                  {YEARS.map((y) => (
-                    <option key={y.id} value={y.id} className="bg-[#0c1b30]">
-                      {y.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <select
-                value={sort}
-                onChange={(e) => updateBrowseSearch({ sort: e.target.value }, { resetPage: true })}
-                aria-label="Sort titles"
-                className="hig-input h-9 w-full rounded-full px-3 text-[12.5px] sm:w-auto sm:px-3.5 sm:text-[13px]"
-              >
-                {SORTS.map((s) => (
-                  <option key={s.id} value={s.id} className="bg-[#0c1b30]">
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* Clean Opal Genre Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 hide-scrollbar">
-          {GENRES.map((g) => (
-            <button
-              key={g}
-              type="button"
-              onClick={() => updateBrowseSearch({ genre: g }, { resetPage: true })}
-              className={`hig-press shrink-0 rounded-full px-3 py-1 text-[12px] font-medium transition ${
-                genre === g
-                  ? 'hig-btn-opal font-semibold'
-                  : 'bg-[#7dd3fc]/[0.08] text-[#cbe5fc]/75 hover:bg-[#7dd3fc]/[0.15] hover:text-[#f0f7ff]'
-              }`}
-            >
-              {g === 'all' ? 'All Genres' : g}
-            </button>
-          ))}
-        </div>
-      </div>
       )}
 
-      {isMobile &&
-        filterSheetOpen &&
+      {filterSheetOpen &&
         createPortal(
           <div
             className="hig-backdrop-enter fixed inset-0 z-[100] flex items-end bg-black/60 backdrop-blur-sm"
@@ -474,7 +383,7 @@ export function BrowsePage() {
               aria-modal="true"
               aria-label="Filters"
               onClick={(e) => e.stopPropagation()}
-              className="hig-frosted-popover hig-sheet-enter max-h-[85dvh] w-full overflow-y-auto rounded-t-[28px] px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-3"
+              className="hig-frosted-popover hig-sheet-enter max-h-[85dvh] w-full overflow-y-auto rounded-t-[28px] md:mx-auto md:mb-6 md:max-w-lg md:rounded-[28px] px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-3"
             >
               <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/25" />
               <div className="mb-4 flex items-center justify-between">

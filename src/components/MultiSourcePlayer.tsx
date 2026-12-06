@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -58,10 +58,14 @@ import {
   saveWatchProgress,
 } from '@/lib/storage';
 import { toast } from '@/lib/toast';
-import { clampBoost, getSavedBoost, saveBoost, type BoostStatus } from '@/lib/volumeBoost';
-import { HlsPlayer } from './HlsPlayer';
+
+// hls.js is ~190 kB gzipped, so it only loads when HLS mode is actually opened.
+const HlsPlayer = lazy(() => import('./HlsPlayer').then((m) => ({ default: m.HlsPlayer })));
 import { VolumeBoostControl } from './VolumeBoostControl';
+import { clampBoost, getSavedBoost, saveBoost, type BoostStatus } from '@/lib/volumeBoost';
 import { HigSwitch } from './HigSwitch';
+import { PlayerChrome, type PlayerChromeProps } from './PlayerChrome';
+import { SourceSelect } from './SourceSelect';
 
 interface MultiSourcePlayerProps {
   media: MediaDetail;
@@ -71,6 +75,10 @@ interface MultiSourcePlayerProps {
   audio: AudioTrack;
   onAudioChange: (audio: AudioTrack) => void;
   initialTimeSeconds?: number;
+  /** Fills the viewport under the host top bar; server and shield controls sit below the fold. */
+  immersive?: boolean;
+  /** Title, close/next and fullscreen wiring for the overlay bar (immersive mode only). */
+  chrome?: Omit<PlayerChromeProps, 'children'>;
 }
 
 const EMPTY_TELEMETRY: ShieldTelemetryCounts = {
@@ -88,6 +96,8 @@ export function MultiSourcePlayer({
   audio,
   onAudioChange,
   initialTimeSeconds = 0,
+  immersive = false,
+  chrome,
 }: MultiSourcePlayerProps) {
   const initialPrefs = useMemo(() => getPreferences(), []);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -180,10 +190,10 @@ export function MultiSourcePlayer({
     setHijacksDetected(0);
     setEmbedMediaState(null);
     setSubtitleOffset(0);
+    setBoostStatus('idle');
     capturedTracksRef.current = [];
     crossFrameSubRef.current = '';
     activeMediaWindowRef.current = null;
-    setBoostStatus('idle');
     if (pipControllerRef.current?.isOpen()) {
       pipControllerRef.current.close();
       pipControllerRef.current = null;
@@ -521,12 +531,9 @@ export function MultiSourcePlayer({
     }
   }, []);
 
+  // Embeds play inside another site's frame, so only the Shield extension/userscript (which runs
+  // inside that frame) can amplify them. HLS.js Direct boosts natively on the site instead.
   const boostSupported = companionSupportsVolumeBoost(companion);
-  const boostUnavailableReason = !companion.active
-    ? 'Boosting a streaming source needs the PlayPool Shield extension or userscript, because the video plays inside another site’s page. HLS.js Direct mode works without it.'
-    : !boostSupported
-      ? 'Update PlayPool Shield (extension v2.4+ or userscript v2.3+) to boost embed audio.'
-      : null;
 
   const sendBoost = useCallback(
     (gain: number) => {
@@ -538,7 +545,7 @@ export function MultiSourcePlayer({
   // Players load late and swap servers/episodes, so re-announce the boost a few times after each load.
   useEffect(() => {
     if (!boostSupported || boost <= 1) return;
-    const timers = [1200, 4000, 9000].map((ms) => window.setTimeout(() => sendBoost(boost), ms));
+    const timers = [600, 1800, 4500, 9000].map((ms) => window.setTimeout(() => sendBoost(boost), ms));
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, [boost, boostSupported, sendBoost, iframeKey, selectedProvider, season, episode, audio]);
 
@@ -547,6 +554,17 @@ export function MultiSourcePlayer({
     setBoost(next);
     saveBoost(next);
     if (boostSupported) sendBoost(next);
+  };
+
+  const openShieldSetup = () => {
+    setShowCompanionSetup(true);
+    window.setTimeout(
+      () =>
+        document
+          .getElementById('pp-shield-setup')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+      80
+    );
   };
 
   const activeIntro = useMemo(
@@ -658,14 +676,58 @@ export function MultiSourcePlayer({
     companionStats.overlays;
   const totalBlockedCount = companionTotalBlocked + blockedPopups;
 
+  const boostNotice = (
+    <VolumeBoostControl
+      value={boost}
+      onChange={handleBoostChange}
+      status={boostStatus}
+      unavailableReason={
+        !companion.active
+          ? 'Boosting an embedded server needs the PlayPool Shield extension or userscript, because the video plays inside another site’s page. HLS.js Direct boosts with no install.'
+          : !boostSupported
+            ? 'Update PlayPool Shield (extension v2.4+ or userscript v2.3+) to boost embed audio.'
+            : null
+      }
+      unavailableActions={
+        companion.active
+          ? [{ label: 'Use HLS.js Direct', onClick: () => setPlayerMode('hls') }]
+          : [
+              { label: 'Install PlayPool Shield', onClick: openShieldSetup, primary: true },
+              { label: 'Use HLS.js Direct', onClick: () => setPlayerMode('hls') },
+            ]
+      }
+    />
+  );
+
   const cleanStrictFallbackProvider = providers.find(
     (p) => p.available && p.sandboxCompatible && p.id !== activeProvider?.id
   );
 
   return (
-    <div className="space-y-3.5">
+    <div className="flex flex-col gap-3.5">
+      {immersive && chrome && (
+        <PlayerChrome {...chrome}>
+          <SourceSelect
+            providers={providers}
+            activeId={activeProvider?.id ?? null}
+            hlsActive={playerMode === 'hls'}
+            hlsReady={Boolean(activeHlsUrl)}
+            trustAllSources={companion.active}
+            onSelectProvider={(id) => {
+              setPlayerMode('embed');
+              handleSelectProvider(id);
+            }}
+            onSelectHls={() => setPlayerMode('hls')}
+          />
+          {playerMode === 'embed' && boostNotice}
+        </PlayerChrome>
+      )}
       {/* Top HIG Segmented Mode & Audio Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 ${
+          immersive ? 'order-last px-4 pb-2 sm:px-6' : ''
+        }`}
+      >
         <div className="hig-segmented inline-flex rounded-[12px] p-1">
           <button
             type="button"
@@ -731,6 +793,9 @@ export function MultiSourcePlayer({
 
       {/* Main Player Surface */}
       {playerMode === 'hls' ? (
+        <Suspense
+          fallback={<div className="aspect-video w-full animate-pulse bg-white/[0.04]" />}
+        >
         <HlsPlayer
           initialUrl={activeHlsUrl}
           title={mediaDisplayTitle}
@@ -770,6 +835,7 @@ export function MultiSourcePlayer({
             });
           }}
         />
+        </Suspense>
       ) : (
         <div className="hig-view-fade space-y-3">
           {/* Clean Cinema Frame (Edge-to-edge on mobile like native Apple TV / Netflix apps) */}
@@ -780,7 +846,11 @@ export function MultiSourcePlayer({
             onMouseLeave={() => {
               pointerOverPlayerRef.current = false;
             }}
-            className="relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden bg-[#040a12] ring-1 ring-[#94d8ff]/[0.18] sm:mx-0 sm:w-full sm:rounded-[22px]"
+            className={
+              immersive
+                ? 'relative h-dvh w-full overflow-hidden bg-black'
+                : 'relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden bg-[#040a12] ring-1 ring-[#94d8ff]/[0.18] sm:mx-0 sm:w-full sm:rounded-[22px]'
+            }
           >
             {activeProvider?.available && activeProvider.embedUrl ? (
               <iframe
@@ -810,6 +880,7 @@ export function MultiSourcePlayer({
             )}
           </div>
 
+          <div className={immersive ? 'space-y-3 px-4 sm:px-6' : 'space-y-3'}>
           {/* Flat Frosted Server Switcher */}
           <div className="hig-frosted rounded-[16px] p-3.5">
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
@@ -926,12 +997,7 @@ export function MultiSourcePlayer({
                     Play in HLS.js
                   </button>
                 )}
-                <VolumeBoostControl
-                  value={boost}
-                  onChange={handleBoostChange}
-                  status={boostStatus}
-                  unavailableReason={boostUnavailableReason}
-                />
+                {!immersive && boostNotice}
                 <button
                   type="button"
                   onClick={() => void handleToggleDocumentPip()}
@@ -1159,7 +1225,7 @@ export function MultiSourcePlayer({
 
             {/* Bundled Chrome Extension & Tampermonkey Userscript Quick Install Card */}
             {showCompanionSetup && !companion.active && (
-              <div className="mt-3.5 grid gap-3 border-t border-white/[0.08] pt-3.5 text-[12px] md:grid-cols-2">
+              <div id="pp-shield-setup" className="mt-3.5 grid gap-3 border-t border-white/[0.08] pt-3.5 text-[12px] md:grid-cols-2">
                 <div className="rounded-[12px] bg-white/[0.045] p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-semibold text-white">1. Chrome MV3 Extension v2 (Recommended)</p>
@@ -1169,7 +1235,7 @@ export function MultiSourcePlayer({
                   </div>
                   <p className="mt-1 text-[#ebebf5]/60">
                     Auto-closes spawned ad/redirect tabs from any nested iframe, blocks 100+ ad
-                    networks, extracts subtitles, and powers PlayPool&apos;s interactive{' '}
+                    networks, boosts embed volume up to 200%, extracts subtitles, and powers PlayPool&apos;s interactive{' '}
                     <strong className="text-white">PiP + CC</strong> (Skip Intro, Scrubbing,
                     -10s/+10s/+85s &amp; Speed).
                   </p>
@@ -1290,6 +1356,7 @@ export function MultiSourcePlayer({
                 </div>
               </div>
             )}
+          </div>
           </div>
         </div>
       )}

@@ -312,6 +312,7 @@ export function SettingsPage() {
               <option value="vidsrcme" className="bg-[#0c1b30]">VidSrc.me</option>
               <option value="vidsrcto" className="bg-[#0c1b30]">VidSrc.to</option>
               <option value="vidsrcsh" className="bg-[#0c1b30]">VidSrc.sh</option>
+              <option value="vidcore" className="bg-[#0c1b30]">VidCore</option>
             </select>
           </div>
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ListPlus, Plus } from 'lucide-react';
 import type { MediaItem } from '@shared/types';
 import {
@@ -15,7 +16,9 @@ interface PlaylistPickerButtonProps {
 
 export function PlaylistPickerButton({ media }: PlaylistPickerButtonProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
   const [playlists, setPlaylists] = useState<PlaylistEntry[]>([]);
   const [newName, setNewName] = useState('');
 
@@ -24,15 +27,48 @@ export function PlaylistPickerButton({ media }: PlaylistPickerButtonProps) {
     listPlaylists().then(setPlaylists).catch(() => {});
   }, [open]);
 
+  // The popover is portaled and pinned to the button so no sibling stacking context can cover it.
+  const toggle = () => {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (rect) {
+      const width = 288;
+      const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
+      const spaceBelow = window.innerHeight - rect.bottom;
+      setAnchor(
+        spaceBelow >= 360 || spaceBelow >= rect.top
+          ? { left, top: rect.bottom + 8 }
+          : { left, bottom: window.innerHeight - rect.top + 8 }
+      );
+    }
+    setOpen(true);
+  };
+
   useEffect(() => {
-    const onPointerDown = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
+    if (!open) return;
+    const close = () => setOpen(false);
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (containerRef.current?.contains(target) || popoverRef.current?.contains(target)) return;
+      close();
     };
-    document.addEventListener('mousedown', onPointerDown);
-    return () => document.removeEventListener('mousedown', onPointerDown);
-  }, []);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, { passive: true, capture: true });
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', close, true);
+    };
+  }, [open]);
 
   const handleToggle = async (playlistId: string) => {
     const { playlist, added } = await toggleItemInPlaylist(playlistId, media);
@@ -60,15 +96,25 @@ export function PlaylistPickerButton({ media }: PlaylistPickerButtonProps) {
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="hig-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium text-white"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        className="hig-pill hig-press inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold text-white"
       >
-        <ListPlus className="h-3.5 w-3.5" />
+        <ListPlus className="h-4 w-4" />
         <span>Playlist{savedCount > 0 ? ` (${savedCount})` : ''}</span>
       </button>
 
-      {open && (
-        <div className="hig-frosted-popover hig-popover-enter absolute right-0 top-[calc(100%+8px)] z-50 w-72 overflow-hidden rounded-[16px] p-3">
+      {open &&
+        anchor &&
+        createPortal(
+        <div
+          ref={popoverRef}
+          role="dialog"
+          aria-label="Save to playlist"
+          style={{ left: anchor.left, top: anchor.top, bottom: anchor.bottom }}
+          className="hig-frosted-popover hig-popover-enter fixed z-[100] w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-[16px] p-3"
+        >
           <p className="px-1.5 pb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/50">
             Save to Playlist
           </p>
@@ -127,7 +173,8 @@ export function PlaylistPickerButton({ media }: PlaylistPickerButtonProps) {
               <Plus className="h-4 w-4" />
             </button>
           </form>
-        </div>
+        </div>,
+        (document.fullscreenElement as HTMLElement | null) ?? document.body
       )}
     </div>
   );

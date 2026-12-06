@@ -87,7 +87,7 @@ export function HomePage() {
   ) as MediaItem[];
 
   const categoryPills = (
-    <div className="flex items-center gap-2 overflow-x-auto pb-0.5 hide-scrollbar">
+    <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-0.5 hide-scrollbar sm:-mx-6 sm:px-6 [mask-image:linear-gradient(to_right,transparent,black_22px,black_calc(100%-22px),transparent)]">
       <Link
         to="/browse/$category"
         params={{ category: 'movie' }}
@@ -143,18 +143,20 @@ export function HomePage() {
   };
 
   return (
-    <div className="space-y-8 pb-6 md:space-y-12 md:pb-12">
-      {heroPool.length === 0 && <div className="md:hidden">{categoryPills}</div>}
-
-      {/* Responsive Hero: Vertical Peeking Poster Showcase on Mobile · Widescreen Apple TV+ on Desktop */}
-      {heroPool.length > 0 && (
+    <div className="pb-6 md:pb-12">
+      {/* Full-screen hero: artwork fills the viewport, no cards */}
+      {heroPool.length > 0 ? (
         <HeroSpotlightCarousel
           items={heroPool}
           watchlistIds={watchlistIds}
           onToggleWatchlist={handleToggleHeroWatchlist}
           topSlot={categoryPills}
         />
+      ) : (
+        <div className="px-4 pt-4 sm:px-6 md:hidden">{categoryPills}</div>
       )}
+
+      <div className="mx-auto max-w-[1320px] space-y-8 px-4 pt-8 sm:px-6 md:space-y-12 md:pt-12 lg:px-8">
 
       {/* Continue Watching / Up Next (Wide 16:9 Netflix/Apple TV+ Cards on Mobile · Compact Grid on Desktop) */}
       {history.length > 0 && (
@@ -177,7 +179,7 @@ export function HomePage() {
           </div>
 
           {/* Mobile: Wide 16:9 Horizontal Snap Carousel (Reference Screen 2!) */}
-          <div className="-mx-4 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-1 hide-scrollbar md:hidden">
+          <div className="-mx-4 flex scroll-px-4 snap-x snap-mandatory sm:-mx-6 sm:scroll-px-6 sm:px-6 gap-3.5 overflow-x-auto px-4 pb-1 hide-scrollbar md:hidden">
             {history.map((item, idx) => {
               const pct =
                 item.durationSeconds > 0
@@ -363,7 +365,7 @@ export function HomePage() {
             </Link>
           </div>
 
-          <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 hide-scrollbar md:mx-0 md:grid md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0">
+          <div className="-mx-4 flex scroll-px-4 snap-x snap-mandatory sm:-mx-6 sm:scroll-px-6 sm:px-6 gap-3 overflow-x-auto px-4 pb-1 hide-scrollbar md:mx-0 md:grid md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0">
             {capturedHls.length > 0
               ? capturedHls.slice(0, 3).map((rec) => (
                   <Link
@@ -409,6 +411,7 @@ export function HomePage() {
           </div>
         </section>
       )}
+      </div>
     </div>
   );
 }
@@ -474,7 +477,7 @@ function MediaShelf({
       </div>
 
       {/* Mobile: Horizontal Snap Carousel with Peeking Cards (Reference Screen 2!) */}
-      <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 hide-scrollbar md:hidden">
+      <div className="-mx-4 flex scroll-px-4 snap-x snap-mandatory sm:-mx-6 sm:scroll-px-6 sm:px-6 gap-3 overflow-x-auto px-4 pb-1 hide-scrollbar md:hidden">
         {items.map((item, idx) => (
           <div key={item.id} className="w-[38vw] max-w-[154px] shrink-0 snap-start">
             <MediaCard

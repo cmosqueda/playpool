@@ -5,7 +5,6 @@ import {
   Clock,
   Film,
   Flame,
-  Loader2,
   Radio,
   Search,
   Sparkles,
@@ -14,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import type { MediaType, SearchSuggestionItem, SearchSuggestResponse } from '@shared/types';
+import { BrandDots } from './BrandLoader';
 import { fetchSearchSuggestions } from '@/lib/api';
 import { addRecentSearch, clearRecentSearches, getRecentSearches } from '@/lib/storage';
 
@@ -192,7 +192,7 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
             <div className="space-y-3 pt-1">
               {loading && suggestions.length === 0 ? (
                 <div className="flex items-center justify-center gap-2 py-12 text-[14px] text-[#c8e3fa]/60">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#7dd3fc]" />
+                  <BrandDots />
                   Searching catalog…
                 </div>
               ) : suggestions.length > 0 ? (

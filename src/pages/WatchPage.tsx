@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
 import {
   Check,
   ChevronLeft,
-  ChevronRight,
-  Loader2,
+  Play,
   Plus,
+  Share2,
   Star,
   User,
-  Users,
 } from 'lucide-react';
 import type { AudioTrack, MediaDetail, MediaType, ProviderResolveResponse } from '@shared/types';
 import { fetchMediaDetail, fetchResolvedProviders } from '@/lib/api';
@@ -19,9 +18,21 @@ import {
   toggleWatchlist,
 } from '@/lib/storage';
 import { MultiSourcePlayer } from '@/components/MultiSourcePlayer';
+import { BrandLoader } from '@/components/BrandLoader';
+import { PlayerOverlay } from '@/components/PlayerOverlay';
+import { SimilarShelf } from '@/components/SimilarShelf';
 import { PlaylistPickerButton } from '@/components/PlaylistPickerButton';
 import { getLastBrowseState } from '@/pages/BrowsePage';
 import { toast } from '@/lib/toast';
+import { sharpenPoster } from '@/lib/images';
+
+type DetailTab = 'episodes' | 'cast' | 'details';
+
+function formatResume(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const h = Math.floor(m / 60);
+  return h > 0 ? `${h}h ${m % 60}m` : `${m}m`;
+}
 
 export function WatchPage() {
   const { type, id } = useParams({ from: '/watch/$type/$id' });
@@ -37,6 +48,16 @@ export function WatchPage() {
   const [resumeSeconds, setResumeSeconds] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [playing, setPlaying] = useState<boolean>(false);
+  const [tab, setTab] = useState<DetailTab | null>(null);
+  const [overviewOpen, setOverviewOpen] = useState<boolean>(false);
+
+  // A different title always starts on its details page.
+  useEffect(() => {
+    setPlaying(false);
+    setTab(null);
+    setOverviewOpen(false);
+  }, [mediaType, id]);
 
   useEffect(() => {
     let active = true;
@@ -117,11 +138,27 @@ export function WatchPage() {
     }
   };
 
+  const handleShare = async () => {
+    if (!detail) return;
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: detail.title, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        toast.success('Link copied', detail.title);
+      }
+    } catch {
+      // share sheet dismissed
+    }
+  };
+
+  const closePlayer = useCallback(() => setPlaying(false), []);
+
   if (loading && !detail) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
-        <Loader2 className="h-7 w-7 animate-spin text-white/75" />
-        <p className="text-[13px] text-[#ebebf5]/55">Loading…</p>
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <BrandLoader label="Loading details…" />
       </div>
     );
   }
@@ -142,300 +179,399 @@ export function WatchPage() {
   }
 
   const isAnimeMovie =
-    detail.mediaType === 'anime' &&
-    detail.format === 'MOVIE' &&
-    detail.episodes.length <= 1;
+    detail.mediaType === 'anime' && detail.format === 'MOVIE' && detail.episodes.length <= 1;
   const hasEpisodes = detail.mediaType === 'tv' || (detail.mediaType === 'anime' && !isAnimeMovie);
+  const hasCast = Boolean(detail.cast && detail.cast.length > 0);
   const currentEpisodeMeta = detail.episodes.find((ep) => ep.episodeNumber === episode);
-  const canGoNext =
-    hasEpisodes && detail.episodes.some((ep) => ep.episodeNumber === episode + 1);
+  const canGoNext = hasEpisodes && detail.episodes.some((ep) => ep.episodeNumber === episode + 1);
+
+  const tabs: { key: DetailTab; label: string }[] = [
+    ...(hasEpisodes ? [{ key: 'episodes' as const, label: 'Episodes' }] : []),
+    ...(hasCast
+      ? [{ key: 'cast' as const, label: detail.mediaType === 'anime' ? 'Characters' : 'Cast' }]
+      : []),
+    { key: 'details', label: 'Details' },
+  ];
+  const activeTab: DetailTab = tab && tabs.some((t) => t.key === tab) ? tab : tabs[0].key;
+
+  const typeLabel =
+    detail.mediaType === 'tv' ? 'Series' : detail.mediaType === 'anime' ? (isAnimeMovie ? 'Anime Film' : 'Anime') : 'Movie';
+  const seasonLabel =
+    detail.mediaType === 'tv' && detail.seasons.length > 0
+      ? `${detail.seasons.length} Season${detail.seasons.length > 1 ? 's' : ''}`
+      : detail.mediaType === 'anime' && !isAnimeMovie && detail.episodes.length > 0
+        ? `${detail.episodes.length} Episodes`
+        : null;
+  const episodeLabel = hasEpisodes
+    ? detail.mediaType === 'tv'
+      ? `S${season} · E${episode}`
+      : `Episode ${episode} · ${audio.toUpperCase()}`
+    : isAnimeMovie
+      ? `Film · ${audio.toUpperCase()}`
+      : '';
+  const playLabel =
+    resumeSeconds > 30
+      ? `Resume${hasEpisodes ? ` ${episodeLabel.split(' · ')[0]}` : ''} · ${formatResume(resumeSeconds)}`
+      : hasEpisodes
+        ? `Play ${episodeLabel.split(' · ').slice(0, 2).join(' · ')}`
+        : 'Play Film';
+
+  const playEpisode = (n: number) => {
+    setEpisode(n);
+    setResumeSeconds(0);
+    setPlaying(true);
+  };
+
+  const overviewLong = detail.overview.length > 180;
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Minimal HIG Back Navigation & Actions (restores exact Browse page & filters!) */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="-mt-4 pb-14 md:mt-0">
+      {/* Backdrop hero */}
+      <div className="relative -mx-4 h-[52svh] min-h-[360px] overflow-hidden sm:-mx-6 md:mx-0 md:h-[520px] md:rounded-[28px]">
+        {(detail.backdropUrl || detail.posterUrl) && (
+          <picture>
+            {detail.backdropUrl && (
+              <source media="(min-aspect-ratio: 1/1)" srcSet={detail.backdropUrl} />
+            )}
+            <img
+              src={sharpenPoster(detail.posterUrl) ?? detail.backdropUrl ?? undefined}
+              alt=""
+              decoding="async"
+              fetchPriority="high"
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 h-full w-full object-cover object-[50%_20%]"
+            />
+          </picture>
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#050b14] via-[#050b14]/55 to-[#050b14]/10" />
+        <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#050b14]/70 to-transparent" />
+
         <Link
           to="/browse/$category"
           params={{ category: detail.mediaType }}
           search={backBrowseSearch}
-          className="inline-flex items-center gap-1 text-[14px] font-medium text-[#7dd3fc] hover:text-[#bae6fd] hover:underline"
+          aria-label="Back"
+          className="hig-pill hig-press absolute left-4 top-[max(1rem,env(safe-area-inset-top))] z-10 inline-flex h-10 items-center gap-1 rounded-full pl-2.5 pr-4 text-[13.5px] font-semibold text-white backdrop-blur-md sm:left-6 md:left-6 md:top-6"
         >
-          <ChevronLeft className="h-4 w-4" />
+          <ChevronLeft className="h-[18px] w-[18px]" />
           {detail.mediaType === 'tv' ? 'Series' : detail.mediaType === 'anime' ? 'Anime' : 'Movies'}
-          {backBrowseSearch.page && backBrowseSearch.page > 1 ? ` · Page ${backBrowseSearch.page}` : ''}
         </Link>
-
-        <div className="flex items-center gap-2">
-          {canGoNext && (
-            <button
-              type="button"
-              onClick={() => setEpisode((e) => e + 1)}
-              className="hig-pill inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[13px] font-medium text-[#f0f7ff]"
-            >
-              Next Episode
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-          )}
-          <PlaylistPickerButton media={detail} />
-          <button
-            type="button"
-            onClick={handleToggleWatchlist}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold transition ${
-              bookmarked
-                ? 'hig-btn-opal'
-                : 'hig-pill text-[#f0f7ff]'
-            }`}
-          >
-            {bookmarked ? (
-              <>
-                <Check className="h-3.5 w-3.5" />
-                In Up Next
-              </>
-            ) : (
-              <>
-                <Plus className="h-3.5 w-3.5" />
-                Up Next
-              </>
-            )}
-          </button>
-        </div>
       </div>
 
-      {/* Main Cinema Grid */}
-      <div className={`grid grid-cols-1 gap-6 ${hasEpisodes ? 'lg:grid-cols-12' : ''}`}>
-        <div className={hasEpisodes ? 'min-w-0 lg:col-span-8 xl:col-span-9' : 'min-w-0'}>
-          <MultiSourcePlayer
-            media={detail}
-            resolved={resolved}
-            season={season}
-            episode={episode}
-            audio={audio}
-            onAudioChange={setAudio}
-            initialTimeSeconds={resumeSeconds}
-          />
-        </div>
+      {/* Title block overlaps the artwork */}
+      <div className="relative z-10 -mt-28 px-0 md:-mt-52 md:px-8">
+        <div className="max-w-3xl space-y-3.5">
+          <span className="inline-flex rounded-md bg-[#38bdf8] px-2.5 py-1 text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#031320]">
+            {typeLabel}
+          </span>
 
-        {hasEpisodes && (
-          <aside className="hig-frosted flex max-h-[420px] flex-col rounded-[20px] p-3.5 sm:max-h-[650px] sm:p-4 lg:col-span-4 xl:col-span-3">
-            <div className="mb-3 flex items-center justify-between gap-2 px-1">
-              <h2 className="text-[15px] font-semibold text-white">
-                Episodes <span className="text-[12px] font-normal text-[#c8e3fa]/50">({detail.episodes.length})</span>
-              </h2>
-              {detail.mediaType === 'tv' && detail.seasons.length > 1 && (
-                <select
-                  value={season}
-                  onChange={(e) => {
-                    setSeason(Number(e.target.value));
-                    setEpisode(1);
-                  }}
-                  className="hig-input rounded-[10px] px-2.5 py-1 text-[12px]"
-                >
-                  {detail.seasons.map((s) => (
-                    <option key={s.seasonNumber} value={s.seasonNumber} className="bg-[#0c1b30]">
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-
-            <div className="flex-1 divide-y divide-[#94d8ff]/[0.08] overflow-y-auto pr-1">
-              {detail.episodes.map((ep) => {
-                const isActive = ep.episodeNumber === episode;
-                return (
-                  <button
-                    key={`${ep.seasonNumber}-${ep.episodeNumber}`}
-                    type="button"
-                    onClick={() => setEpisode(ep.episodeNumber)}
-                    className={`hig-press flex w-full items-center gap-3 rounded-[12px] px-2.5 py-2.5 text-left transition ${
-                      isActive
-                        ? 'bg-[#38bdf8]/20 text-[#f0f9ff] ring-1 ring-[#7dd3fc]/25'
-                        : 'text-[#c8e3fa]/75 hover:bg-[#7dd3fc]/[0.07] hover:text-[#f0f7ff]'
-                    }`}
-                  >
-                    <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[12px] font-semibold ${
-                        isActive ? 'bg-[#38bdf8] text-[#031320]' : 'bg-[#7dd3fc]/[0.1] text-[#c8e3fa]/80'
-                      }`}
-                    >
-                      {ep.episodeNumber}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-1 text-[13px] font-medium">{ep.title}</p>
-                      {ep.durationMinutes ? (
-                        <p className="text-[11px] text-[#ebebf5]/45">{ep.durationMinutes} min</p>
-                      ) : null}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </aside>
-        )}
-      </div>
-
-      {/* Flat Frosted Metadata Sheet */}
-      <section className="hig-frosted grid grid-cols-1 gap-6 rounded-[20px] p-4 sm:p-6 md:grid-cols-12">
-        {detail.posterUrl && (
-          <div className="hidden md:col-span-3 md:block lg:col-span-2">
-            <img
-              src={detail.posterUrl}
-              alt={detail.title}
-              referrerPolicy="no-referrer"
-              className="w-full rounded-[12px] object-cover ring-1 ring-white/[0.1]"
-            />
-          </div>
-        )}
-        <div
-          className={
-            detail.posterUrl ? 'space-y-3 md:col-span-9 lg:col-span-10' : 'space-y-3 md:col-span-12'
-          }
-        >
-          <div className="flex flex-wrap items-baseline gap-3">
-            <h1 className="text-[26px] font-bold tracking-[-0.025em] text-[#f0f7ff]">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="text-[30px] font-bold leading-[1.05] tracking-[-0.03em] text-white md:text-[44px]">
               {detail.title}
             </h1>
-            {(hasEpisodes || isAnimeMovie) && (
-              <span className="rounded-full bg-[#38bdf8]/15 px-2.5 py-0.5 text-[12px] font-semibold text-[#7dd3fc]">
-                {detail.mediaType === 'tv'
-                  ? `Season ${season}, Episode ${episode}`
-                  : isAnimeMovie
-                    ? `Anime Film · ${audio.toUpperCase()}`
-                    : `Episode ${episode} · ${audio.toUpperCase()}`}
-              </span>
-            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#ebebf5]/60">
+          <div className="flex flex-wrap items-center gap-2 text-[13.5px] text-[#ebebf5]/70">
+            {detail.rating ? (
+              <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.1] px-2 py-0.5 font-semibold text-white">
+                <Star className="h-3.5 w-3.5 fill-current text-[#fbbf24]" />
+                {detail.rating.toFixed(1)}
+              </span>
+            ) : null}
             {detail.releaseYear && <span>{detail.releaseYear}</span>}
-            {detail.rating && (
+            {detail.genres.length > 0 && (
               <>
-                <span className="text-white/25">·</span>
-                <span className="inline-flex items-center gap-1 text-white">
-                  <Star className="h-3.5 w-3.5 fill-current text-[#ff9f0a]" />
-                  {detail.rating.toFixed(1)}
-                </span>
+                <span className="text-white/25">•</span>
+                <span>{detail.genres.slice(0, 3).join(' / ')}</span>
+              </>
+            )}
+            {seasonLabel && (
+              <>
+                <span className="text-white/25">•</span>
+                <span>{seasonLabel}</span>
               </>
             )}
             {detail.status && (
               <>
-                <span className="text-white/25">·</span>
+                <span className="text-white/25">•</span>
                 <span>{detail.status}</span>
               </>
             )}
-            {detail.tmdbId && (
-              <>
-                <span className="text-white/25">·</span>
-                <span className="text-[#ebebf5]/40">TMDB {detail.tmdbId}</span>
-              </>
-            )}
-            {detail.anilistId && (
-              <>
-                <span className="text-white/25">·</span>
-                <span className="text-[#ebebf5]/40">AniList {detail.anilistId}</span>
-              </>
-            )}
-            {detail.malId && (
-              <>
-                <span className="text-white/25">·</span>
-                <span className="text-[#ebebf5]/40">MAL {detail.malId}</span>
-              </>
-            )}
           </div>
-
-          <p className="max-w-4xl text-[14px] leading-relaxed text-[#ebebf5]/75">
-            {detail.overview}
-          </p>
-
-          {currentEpisodeMeta?.overview && (
-            <div className="rounded-[12px] bg-white/[0.045] p-3.5 text-[13px] text-[#ebebf5]/70">
-              <span className="font-semibold text-white">{currentEpisodeMeta.title}: </span>
-              {currentEpisodeMeta.overview}
-            </div>
-          )}
-
-          {detail.genres.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {detail.genres.map((g) => (
-                <span
-                  key={g}
-                  className="rounded-full bg-[#7dd3fc]/[0.09] px-3 py-1 text-[12px] font-medium text-[#cfe7fc]/85 ring-1 ring-[#94d8ff]/[0.14]"
-                >
-                  {g}
-                </span>
-              ))}
-            </div>
-          )}
-
-          {(detail.director || (detail.studios && detail.studios.length > 0)) && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[12.5px] text-[#c8e3fa]/65">
-              {detail.director && (
-                <span>
-                  Director: <strong className="font-medium text-[#f0f7ff]">{detail.director}</strong>
-                </span>
-              )}
-              {detail.studios && detail.studios.length > 0 && (
-                <span>
-                  Studio:{' '}
-                  <strong className="font-medium text-[#f0f7ff]">
-                    {detail.studios.slice(0, 3).join(', ')}
-                  </strong>
-                </span>
-              )}
-            </div>
-          )}
         </div>
-      </section>
 
-      {/* Apple HIG Cast & Characters Shelf (lightweight, lazy-decoded portraits) */}
-      {detail.cast && detail.cast.length > 0 && (
-        <section className="hig-frosted hig-shelf space-y-4 rounded-[20px] p-5 sm:p-6">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.015em] text-[#f0f7ff]">
-              <Users className="h-4.5 w-4.5 text-[#7dd3fc]" />
-              {detail.mediaType === 'anime' ? 'Characters & Voice Cast' : 'Top Cast'}
-            </h2>
-            <span className="text-[12px] text-[#c8e3fa]/50">
-              {detail.cast.length} {detail.mediaType === 'anime' ? 'characters' : 'cast members'}
-            </span>
-          </div>
+        <div className="mt-5 max-w-3xl space-y-5">
+          <button
+            type="button"
+            onClick={() => setPlaying(true)}
+            className="hig-btn-opal hig-press flex h-[52px] w-full items-center justify-center gap-2.5 rounded-[16px] px-6 text-[16px] font-semibold md:w-auto md:min-w-[260px] md:rounded-full"
+          >
+            <Play className="h-[18px] w-[18px] fill-current" />
+            {playLabel}
+          </button>
 
-          <div className="flex gap-3.5 overflow-x-auto pb-1 hide-scrollbar">
-            {detail.cast.map((member) => (
-              <div
-                key={member.id}
-                className="hig-card-contain flex w-[112px] shrink-0 flex-col items-center gap-2 rounded-[16px] bg-[#7dd3fc]/[0.055] p-3 text-center ring-1 ring-[#94d8ff]/[0.11]"
+          <div>
+            <p
+              className={`text-[14.5px] leading-relaxed text-[#ebebf5]/70 ${
+                overviewOpen ? '' : 'line-clamp-3'
+              }`}
+            >
+              {detail.overview}
+            </p>
+            {overviewLong && (
+              <button
+                type="button"
+                onClick={() => setOverviewOpen((o) => !o)}
+                className="mt-1 text-[13.5px] font-semibold text-[#7dd3fc] hover:underline"
               >
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0b1829] ring-1 ring-[#94d8ff]/20">
-                  {member.profileUrl ? (
-                    <img
-                      src={member.profileUrl}
-                      alt={member.name}
-                      loading="lazy"
-                      decoding="async"
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <User className="h-7 w-7 text-[#7dd3fc]/40" />
-                  )}
-                </div>
-                <div className="w-full space-y-0.5">
-                  <p className="line-clamp-1 text-[12.5px] font-semibold text-[#f0f7ff]">
-                    {member.name}
-                  </p>
-                  <p className="line-clamp-1 text-[11px] text-[#7dd3fc]/80">{member.role}</p>
-                  {member.sublabel && (
-                    <p className="line-clamp-1 text-[10.5px] text-[#c8e3fa]/55">
-                      {member.sublabel}
-                    </p>
-                  )}
-                </div>
-              </div>
-            ))}
+                {overviewOpen ? 'Show less' : 'Read more'}
+              </button>
+            )}
           </div>
-        </section>
+
+          <div className="flex items-center gap-2.5 border-b border-white/[0.08] pb-5">
+            <button
+              type="button"
+              onClick={handleToggleWatchlist}
+              className={`hig-press inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold ${
+                bookmarked ? 'hig-btn-opal' : 'hig-pill text-white'
+              }`}
+            >
+              {bookmarked ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+              {bookmarked ? 'In Up Next' : 'Up Next'}
+            </button>
+            <PlaylistPickerButton media={detail} />
+            <button
+              type="button"
+              onClick={() => void handleShare()}
+              className="hig-pill hig-press inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold text-white"
+            >
+              <Share2 className="h-4 w-4" />
+              Share
+            </button>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="mt-5">
+          <div role="tablist" className="flex items-center gap-6 border-b border-white/[0.08]">
+            {tabs.map((t) => {
+              const active = t.key === activeTab;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTab(t.key)}
+                  className={`relative pb-3 text-[15px] font-semibold transition-colors duration-200 ${
+                    active ? 'text-white' : 'text-[#ebebf5]/45 hover:text-[#ebebf5]/75'
+                  }`}
+                >
+                  {t.label}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-x-0 -bottom-px h-[2.5px] origin-center rounded-full bg-[#38bdf8] transition-transform duration-300 ease-[var(--hig-sheet)] ${
+                      active ? 'scale-x-100' : 'scale-x-0'
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
+
+          <div key={activeTab} className="hig-view-fade pt-5">
+            {activeTab === 'episodes' && (
+              <section>
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h2 className="text-[15px] font-semibold text-white">
+                    {detail.episodes.length} Episodes
+                  </h2>
+                  {detail.mediaType === 'tv' && detail.seasons.length > 1 && (
+                    <select
+                      value={season}
+                      onChange={(e) => {
+                        setSeason(Number(e.target.value));
+                        setEpisode(1);
+                        setResumeSeconds(0);
+                      }}
+                      className="hig-input rounded-[10px] px-2.5 py-1.5 text-[13px]"
+                    >
+                      {detail.seasons.map((s) => (
+                        <option key={s.seasonNumber} value={s.seasonNumber} className="bg-[#0c1b30]">
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                <div className="grid gap-1 md:grid-cols-2 md:gap-x-4">
+                  {detail.episodes.map((ep) => {
+                    const isActive = ep.episodeNumber === episode;
+                    const still = ep.stillUrl ?? detail.backdropUrl ?? detail.posterUrl;
+                    return (
+                      <button
+                        key={`${ep.seasonNumber}-${ep.episodeNumber}`}
+                        type="button"
+                        onClick={() => playEpisode(ep.episodeNumber)}
+                        className={`hig-press hig-card-contain group flex w-full items-center gap-3.5 rounded-[16px] p-2.5 text-left transition-colors ${
+                          isActive ? 'bg-[#38bdf8]/[0.14] ring-1 ring-[#7dd3fc]/25' : 'hover:bg-white/[0.05]'
+                        }`}
+                      >
+                        <span className="relative aspect-video w-[132px] shrink-0 overflow-hidden rounded-[12px] bg-[#0b1829]">
+                          {still && (
+                            <img
+                              src={still}
+                              alt=""
+                              loading="lazy"
+                              decoding="async"
+                              referrerPolicy="no-referrer"
+                              className="h-full w-full object-cover"
+                            />
+                          )}
+                          <span className="absolute inset-0 flex items-center justify-center bg-black/25">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white ring-1 ring-white/50 transition-transform duration-200 group-hover:scale-110">
+                              <Play className="ml-0.5 h-4 w-4 fill-current" />
+                            </span>
+                          </span>
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="line-clamp-2 text-[14px] font-semibold text-white">
+                            {ep.episodeNumber}. {ep.title}
+                          </span>
+                          {ep.durationMinutes ? (
+                            <span className="mt-0.5 block text-[12px] text-[#ebebf5]/45">
+                              {ep.durationMinutes} min
+                            </span>
+                          ) : null}
+                          {ep.overview && (
+                            <span className="mt-1 line-clamp-2 hidden text-[12.5px] leading-snug text-[#ebebf5]/50 sm:block">
+                              {ep.overview}
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {activeTab === 'cast' && detail.cast && (
+              <div className="flex gap-3.5 overflow-x-auto pb-1 hide-scrollbar">
+                {detail.cast.map((member) => (
+                  <div
+                    key={member.id}
+                    className="hig-card-contain flex w-[112px] shrink-0 flex-col items-center gap-2 rounded-[16px] bg-[#7dd3fc]/[0.055] p-3 text-center ring-1 ring-[#94d8ff]/[0.11]"
+                  >
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0b1829] ring-1 ring-[#94d8ff]/20">
+                      {member.profileUrl ? (
+                        <img
+                          src={member.profileUrl}
+                          alt={member.name}
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <User className="h-7 w-7 text-[#7dd3fc]/40" />
+                      )}
+                    </div>
+                    <div className="w-full space-y-0.5">
+                      <p className="line-clamp-1 text-[12.5px] font-semibold text-[#f0f7ff]">{member.name}</p>
+                      <p className="line-clamp-1 text-[11px] text-[#7dd3fc]/80">{member.role}</p>
+                      {member.sublabel && (
+                        <p className="line-clamp-1 text-[10.5px] text-[#c8e3fa]/55">{member.sublabel}</p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {activeTab === 'details' && (
+              <dl className="grid gap-x-8 gap-y-4 text-[14px] sm:grid-cols-2">
+                {currentEpisodeMeta?.overview && (
+                  <div className="sm:col-span-2">
+                    <dt className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#ebebf5]/40">
+                      Now selected · {currentEpisodeMeta.title}
+                    </dt>
+                    <dd className="mt-1 leading-relaxed text-[#ebebf5]/75">{currentEpisodeMeta.overview}</dd>
+                  </div>
+                )}
+                {detail.genres.length > 0 && (
+                  <div className="sm:col-span-2">
+                    <dt className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#ebebf5]/40">
+                      Genres
+                    </dt>
+                    <dd className="mt-2 flex flex-wrap gap-1.5">
+                      {detail.genres.map((g) => (
+                        <span
+                          key={g}
+                          className="rounded-full bg-[#7dd3fc]/[0.09] px-3 py-1 text-[12px] font-medium text-[#cfe7fc]/85 ring-1 ring-[#94d8ff]/[0.14]"
+                        >
+                          {g}
+                        </span>
+                      ))}
+                    </dd>
+                  </div>
+                )}
+                {detail.director && <Fact label="Director" value={detail.director} />}
+                {detail.studios && detail.studios.length > 0 && (
+                  <Fact label="Studio" value={detail.studios.slice(0, 3).join(', ')} />
+                )}
+                {detail.releaseYear && <Fact label="Released" value={String(detail.releaseYear)} />}
+                {detail.status && <Fact label="Status" value={detail.status} />}
+                {detail.tmdbId && <Fact label="TMDB" value={String(detail.tmdbId)} muted />}
+                {detail.anilistId && <Fact label="AniList" value={String(detail.anilistId)} muted />}
+                {detail.malId && <Fact label="MyAnimeList" value={String(detail.malId)} muted />}
+              </dl>
+            )}
+          </div>
+        </div>
+        <SimilarShelf media={detail} />
+      </div>
+
+      {playing && (
+        <PlayerOverlay title={detail.title} onClose={closePlayer}>
+          {({ isFullscreen, toggleFullscreen }) => (
+            <MultiSourcePlayer
+              immersive
+              chrome={{
+                title: detail.title,
+                subtitle: episodeLabel || undefined,
+                onClose: closePlayer,
+                onNext: canGoNext
+                  ? () => {
+                      setEpisode((e) => e + 1);
+                      setResumeSeconds(0);
+                    }
+                  : undefined,
+                isFullscreen,
+                onToggleFullscreen: toggleFullscreen,
+              }}
+              media={detail}
+              resolved={resolved}
+              season={season}
+              episode={episode}
+              audio={audio}
+              onAudioChange={setAudio}
+              initialTimeSeconds={resumeSeconds}
+            />
+          )}
+        </PlayerOverlay>
       )}
+    </div>
+  );
+}
+
+function Fact({ label, value, muted = false }: { label: string; value: string; muted?: boolean }) {
+  return (
+    <div>
+      <dt className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#ebebf5]/40">{label}</dt>
+      <dd className={`mt-1 ${muted ? 'text-[#ebebf5]/50' : 'text-[#f0f7ff]'}`}>{value}</dd>
     </div>
   );
 }

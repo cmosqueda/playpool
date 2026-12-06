@@ -179,6 +179,24 @@ export function resolveEmbedProviders(input: ResolveInput): ProviderResolveRespo
     }
   }
 
+  // 8) VidCore (vidcore.io) — TMDB movie/tv embed with theme + autoplay options
+  let vidcoreUrl: string | null = null;
+  let vidcoreReason: string | undefined;
+  const vidcoreParams = 'autoPlay=false&theme=38bdf8';
+  if (mediaType === 'movie' && tmdbId) {
+    vidcoreUrl = `https://vidcore.io/movie/${tmdbId}?${vidcoreParams}`;
+  } else if (mediaType === 'tv' && tmdbId) {
+    vidcoreUrl = `https://vidcore.io/tv/${tmdbId}/${season}/${episode}?${vidcoreParams}`;
+  } else if (mediaType === 'anime') {
+    if (tmdbId) {
+      vidcoreUrl = isAnimeMovie
+        ? `https://vidcore.io/movie/${tmdbId}?${vidcoreParams}`
+        : `https://vidcore.io/tv/${tmdbId}/${season}/${episode}?${vidcoreParams}`;
+    } else {
+      vidcoreReason = 'VidCore requires a TMDB ID mapping. Use VidLink for direct MAL SUB/DUB.';
+    }
+  }
+
   const safeVidlink = validateUrl(vidlinkUrl);
   const safeVidlinkAnime =
     isAnimeMovie && malId && tmdbId
@@ -190,6 +208,7 @@ export function resolveEmbedProviders(input: ResolveInput): ProviderResolveRespo
   const safeVidsrcme = validateUrl(vidsrcmeUrl);
   const safeVidsrcto = validateUrl(vidsrctoUrl);
   const safeVidsrcsh = validateUrl(vidsrcshUrl);
+  const safeVidcore = validateUrl(vidcoreUrl);
 
   const providers: ResolvedProvider[] = [
     {
@@ -241,6 +260,20 @@ export function resolveEmbedProviders(input: ResolveInput): ProviderResolveRespo
       adPressure: 'low',
       recommendedShieldMode: 'strict',
       notes: 'High-speed TMDB embed player with adaptive streams and watch-progress sync.',
+    },
+    {
+      id: 'vidcore',
+      name: 'VidCore',
+      domain: 'vidcore.io',
+      embedUrl: safeVidcore,
+      available: Boolean(safeVidcore),
+      reason: vidcoreReason,
+      supportsSubDub: false,
+      supportsProgressPostMessage: false,
+      sandboxCompatible: false,
+      adPressure: 'medium',
+      recommendedShieldMode: 'balanced',
+      notes: 'TMDB embed player with multiple servers and subtitles. Use PlayPool Chrome Shield or Balanced mode.',
     },
     {
       id: 'cinesrc',
@@ -336,6 +369,7 @@ export function resolveEmbedProviders(input: ResolveInput): ProviderResolveRespo
 const PROVIDER_TARGETS: Array<{ id: EmbedProviderId; name: string; domain: string; url: string }> = [
   { id: 'vidlink', name: 'VidLink', domain: 'vidlink.pro', url: 'https://vidlink.pro/' },
   { id: 'vidfast', name: 'VidFast', domain: 'vidfast.vc', url: 'https://vidfast.vc/' },
+  { id: 'vidcore', name: 'VidCore', domain: 'vidcore.io', url: 'https://vidcore.io/' },
   { id: 'cinesrc', name: 'CineSrc', domain: 'cinesrc.st', url: 'https://cinesrc.st/' },
   { id: 'twoembed', name: '2Embed', domain: 'www.2embed.cc', url: 'https://www.2embed.cc/' },
   { id: 'vidsrcme', name: 'VidSrc.me', domain: 'vidsrc.me', url: 'https://vidsrc.me/' },

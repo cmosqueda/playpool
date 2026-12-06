@@ -19,29 +19,29 @@ export function MobileBottomNav() {
       {/* Subtle bottom vignette matching Apple TV / iOS cinema reference */}
       <div
         aria-hidden="true"
-        className={`hig-dock-vignette pointer-events-none fixed inset-x-0 bottom-0 z-40 h-28 bg-gradient-to-t from-[#030811] via-[#050b14]/70 to-transparent md:hidden ${hidden ? 'hig-dock-hidden' : ''}`}
+        className={`hig-dock-vignette pointer-events-none fixed inset-x-0 bottom-0 z-40 h-20 bg-gradient-to-t from-[#030811] via-[#050b14]/70 to-transparent md:hidden ${hidden ? 'hig-dock-hidden' : ''}`}
       />
 
       <nav
         aria-label="Primary Mobile Navigation"
         className={`hig-mobile-dock fixed inset-x-0 bottom-0 z-50 md:hidden ${hidden ? 'hig-dock-hidden' : ''}`}
       >
-        <div className="mx-auto grid max-w-md grid-cols-4 items-center px-3 pt-2">
+        <div className="mx-auto grid max-w-md grid-cols-4 items-center px-3 pt-1">
           {/* 1. Home */}
           <Link
             to="/"
             aria-label="Home"
-            className="hig-press flex flex-col items-center justify-center gap-1 py-1.5"
+            className="hig-press flex flex-col items-center justify-center gap-0.5 py-1"
           >
             <span
-              className={`flex h-9 w-11 items-center justify-center rounded-full transition-colors ${
+              className={`flex h-8 w-10 items-center justify-center rounded-full transition-colors ${
                 isHome ? 'hig-tab-icon-active text-white' : 'text-[#b8d8f4]/55'
               }`}
             >
-              <Home className="h-[22px] w-[22px]" strokeWidth={isHome ? 2.25 : 1.75} />
+              <Home className="h-5 w-5" strokeWidth={isHome ? 2.25 : 1.75} />
             </span>
             <span
-              className={`h-1.5 w-1.5 rounded-full transition-opacity ${
+              className={`h-1 w-1 rounded-full transition-opacity ${
                 isHome
                   ? 'hig-tab-dot bg-white opacity-100 shadow-[0_0_8px_rgba(125,211,252,0.9)]'
                   : 'opacity-0'
@@ -54,17 +54,17 @@ export function MobileBottomNav() {
             to="/browse/$category"
             params={{ category: 'all' }}
             aria-label="Explore"
-            className="hig-press flex flex-col items-center justify-center gap-1 py-1.5"
+            className="hig-press flex flex-col items-center justify-center gap-0.5 py-1"
           >
             <span
-              className={`flex h-9 w-11 items-center justify-center rounded-full transition-colors ${
+              className={`flex h-8 w-10 items-center justify-center rounded-full transition-colors ${
                 isBrowse ? 'hig-tab-icon-active text-white' : 'text-[#b8d8f4]/55'
               }`}
             >
-              <Clapperboard className="h-[22px] w-[22px]" strokeWidth={isBrowse ? 2.25 : 1.75} />
+              <Clapperboard className="h-5 w-5" strokeWidth={isBrowse ? 2.25 : 1.75} />
             </span>
             <span
-              className={`h-1.5 w-1.5 rounded-full transition-opacity ${
+              className={`h-1 w-1 rounded-full transition-opacity ${
                 isBrowse
                   ? 'hig-tab-dot bg-white opacity-100 shadow-[0_0_8px_rgba(125,211,252,0.9)]'
                   : 'opacity-0'
@@ -77,17 +77,17 @@ export function MobileBottomNav() {
             type="button"
             onClick={() => setSearchOpen(true)}
             aria-label="Search"
-            className="hig-press flex flex-col items-center justify-center gap-1 py-1.5"
+            className="hig-press flex flex-col items-center justify-center gap-0.5 py-1"
           >
             <span
-              className={`flex h-9 w-11 items-center justify-center rounded-full transition-colors ${
+              className={`flex h-8 w-10 items-center justify-center rounded-full transition-colors ${
                 searchOpen ? 'hig-tab-icon-active text-white' : 'text-[#b8d8f4]/55'
               }`}
             >
-              <Search className="h-[22px] w-[22px]" strokeWidth={searchOpen ? 2.25 : 1.75} />
+              <Search className="h-5 w-5" strokeWidth={searchOpen ? 2.25 : 1.75} />
             </span>
             <span
-              className={`h-1.5 w-1.5 rounded-full transition-opacity ${
+              className={`h-1 w-1 rounded-full transition-opacity ${
                 searchOpen
                   ? 'hig-tab-dot bg-white opacity-100 shadow-[0_0_8px_rgba(125,211,252,0.9)]'
                   : 'opacity-0'
@@ -99,17 +99,17 @@ export function MobileBottomNav() {
           <Link
             to="/library"
             aria-label="Library"
-            className="hig-press flex flex-col items-center justify-center gap-1 py-1.5"
+            className="hig-press flex flex-col items-center justify-center gap-0.5 py-1"
           >
             <span
-              className={`flex h-9 w-11 items-center justify-center rounded-full transition-colors ${
+              className={`flex h-8 w-10 items-center justify-center rounded-full transition-colors ${
                 isLibrary ? 'hig-tab-icon-active text-white' : 'text-[#b8d8f4]/55'
               }`}
             >
-              <Layers className="h-[22px] w-[22px]" strokeWidth={isLibrary ? 2.25 : 1.75} />
+              <Layers className="h-5 w-5" strokeWidth={isLibrary ? 2.25 : 1.75} />
             </span>
             <span
-              className={`h-1.5 w-1.5 rounded-full transition-opacity ${
+              className={`h-1 w-1 rounded-full transition-opacity ${
                 isLibrary
                   ? 'hig-tab-dot bg-white opacity-100 shadow-[0_0_8px_rgba(125,211,252,0.9)]'
                   : 'opacity-0'

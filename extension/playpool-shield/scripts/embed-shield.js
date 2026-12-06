@@ -17,6 +17,7 @@
     'vidsrc.me',
     'vidsrc.to',
     'vidsrc.sh',
+    'vidcore.io',
     'vidsrc.xyz',
     'vidsrc.net',
     'vidsrc.in',
@@ -1387,14 +1388,25 @@
   }
 
   // ===== Volume boost: WebAudio gain up to 200% + soft limiter =====
-  // Only hooks media that is safe to route through WebAudio (blob:/MSE or same-origin) and only
-  // once the audio context is actually running, because hooking a suspended context mutes the player.
+  // Runs inside the embed's own frame, so it can reach the <video> that the parent page cannot.
+  // Every video in the frame is hooked (not just the main one), the audio context is unlocked by any
+  // click/key inside the frame, and new or swapped players are picked up instantly through media
+  // events and a DOM observer. Only media that is safe to route through WebAudio (blob:/MSE or
+  // same-origin) is hooked, and only once the context is running, because hooking while suspended
+  // or cross-origin would silence the player.
   var boostGain = 1;
   var boostCtx = null;
   var boostGraphs = typeof WeakMap === 'function' ? new WeakMap() : null;
   var boostWatchTimer = null;
+  var boostObserver = null;
+  var boostObserverTimer = null;
+  var boostUnlockBound = false;
+  var boostLastReport = '';
 
   function reportBoost(ok, reason) {
+    var key = ok + '|' + (reason || '') + '|' + boostGain;
+    if (key === boostLastReport) return;
+    boostLastReport = key;
     postToTop({ type: 'PLAYPOOL_VOLUME_BOOST_STATE', ok: ok, gain: boostGain, reason: reason || null });
   }
 
@@ -1429,64 +1441,142 @@
     }
     return curve;
   }
+
+  function listBoostVideos() {
+    var light = document.getElementsByTagName('video');
+    if (light && light.length > 0) return Array.prototype.slice.call(light);
+    try {
+      return typeof queryAllDeep === 'function' ? Array.prototype.slice.call(queryAllDeep('video', document)) : [];
+    } catch (_) { return []; }
+  }
+
+  function hasUnhookedVideo() {
+    if (!boostGraphs) return false;
+    var vids = listBoostVideos();
+    for (var i = 0; i < vids.length; i++) if (!boostGraphs.get(vids[i])) return true;
+    return false;
+  }
+
+  function ensureBoostCtx() {
+    if (boostCtx) return boostCtx;
+    var Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!Ctor) return null;
+    try {
+      boostCtx = new Ctor();
+      boostCtx.onstatechange = function () {
+        if (boostCtx && boostCtx.state === 'running' && boostGain > 1.001) applyVolumeBoost();
+      };
+    } catch (_) { boostCtx = null; }
+    return boostCtx;
+  }
+
   function applyVolumeBoost() {
-    var video = findPrimaryVideo(true);
-    if (!video) {
+    if (!boostGraphs) { reportBoost(false, 'unsupported'); return; }
+    var videos = listBoostVideos();
+    if (videos.length === 0) {
       relayBoostToChildFrames();
       return;
     }
-    var graph = boostGraphs ? boostGraphs.get(video) : null;
 
-    if (!graph) {
-      if (boostGain <= 1.001) return;
-      if (!boostGraphs || !isBoostSafeMedia(video)) { reportBoost(false, 'unsupported'); return; }
-      var Ctor = window.AudioContext || window.webkitAudioContext;
-      if (!Ctor) { reportBoost(false, 'unsupported'); return; }
-      try {
-        if (!boostCtx) {
-          boostCtx = new Ctor();
-          boostCtx.onstatechange = function () {
-            if (boostCtx && boostCtx.state === 'running' && boostGain > 1.001) applyVolumeBoost();
-          };
+    var hooked = 0, unsafe = 0, waiting = false;
+    for (var i = 0; i < videos.length; i++) {
+      var video = videos[i];
+      var graph = boostGraphs.get(video);
+
+      if (!graph) {
+        if (boostGain <= 1.001) continue;
+        if (!isBoostSafeMedia(video)) { unsafe++; continue; }
+        var ctx = ensureBoostCtx();
+        if (!ctx) { reportBoost(false, 'unsupported'); return; }
+        if (ctx.state !== 'running') {
+          try { ctx.resume(); } catch (_) {}
+          waiting = true;
+          continue;
         }
-      } catch (_) { reportBoost(false, 'unsupported'); return; }
-
-      if (boostCtx.state !== 'running') {
-        try { boostCtx.resume(); } catch (_) {}
-        setTimeout(function () {
-          if (boostCtx && boostCtx.state === 'running') applyVolumeBoost();
-          else reportBoost(false, 'blocked');
-        }, 900);
-        return;
+        try {
+          var source = ctx.createMediaElementSource(video);
+          var gainNode = ctx.createGain();
+          var limiter = ctx.createWaveShaper();
+          limiter.curve = makeSoftClipCurve();
+          limiter.oversample = '2x';
+          source.connect(gainNode);
+          gainNode.connect(limiter);
+          limiter.connect(ctx.destination);
+          graph = { gain: gainNode };
+          boostGraphs.set(video, graph);
+        } catch (_) { unsafe++; continue; }
       }
 
-      try {
-        var source = boostCtx.createMediaElementSource(video);
-        var gainNode = boostCtx.createGain();
-        var limiter = boostCtx.createWaveShaper();
-        limiter.curve = makeSoftClipCurve();
-        limiter.oversample = '2x';
-        source.connect(gainNode);
-        gainNode.connect(limiter);
-        limiter.connect(boostCtx.destination);
-        graph = { gain: gainNode };
-        boostGraphs.set(video, graph);
-      } catch (_) { reportBoost(false, 'unsupported'); return; }
+      if (graph && boostCtx) {
+        graph.gain.gain.setTargetAtTime(boostGain, boostCtx.currentTime, 0.03);
+        hooked++;
+      }
     }
 
-    var now = boostCtx.currentTime;
-    graph.gain.gain.setTargetAtTime(boostGain, now, 0.03);
-    reportBoost(boostGain > 1.001, null);
+    if (waiting) {
+      bindBoostUnlock();
+      setTimeout(function () {
+        if (boostCtx && boostCtx.state === 'running') applyVolumeBoost();
+        else reportBoost(false, 'blocked');
+      }, 900);
+      return;
+    }
+    if (hooked > 0) reportBoost(boostGain > 1.001, null);
+    else if (unsafe > 0 && boostGain > 1.001) reportBoost(false, 'unsupported');
+  }
+
+  // Browsers keep audio contexts suspended until the user interacts with this frame: any click or
+  // key press inside the player unlocks it and applies the pending boost automatically.
+  function bindBoostUnlock() {
+    if (boostUnlockBound) return;
+    boostUnlockBound = true;
+    var unlock = function () {
+      if (boostGain <= 1.001) return;
+      if (boostCtx && boostCtx.state !== 'running') {
+        try {
+          var p = boostCtx.resume();
+          if (p && typeof p.then === 'function') p.then(applyVolumeBoost, function () {});
+        } catch (_) {}
+      }
+      applyVolumeBoost();
+    };
+    ['pointerdown', 'keydown', 'touchend', 'click'].forEach(function (t) {
+      window.addEventListener(t, unlock, true);
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) unlock();
+    });
   }
 
   // Players swap <video> elements between episodes/servers: hook any new one while boosting.
   function startBoostWatch() {
+    bindBoostUnlock();
     if (boostWatchTimer) return;
+
     boostWatchTimer = setInterval(function () {
-      if (boostGain <= 1.001) return;
-      var v = findPrimaryVideo(true);
-      if (v && boostGraphs && !boostGraphs.get(v)) applyVolumeBoost();
+      if (boostGain > 1.001 && hasUnhookedVideo()) applyVolumeBoost();
     }, 2500);
+
+    ['play', 'playing', 'loadedmetadata'].forEach(function (t) {
+      document.addEventListener(
+        t,
+        function (e) {
+          if (boostGain > 1.001 && e.target && e.target.tagName === 'VIDEO') applyVolumeBoost();
+        },
+        true
+      );
+    });
+
+    if (typeof MutationObserver === 'function' && document.documentElement) {
+      boostObserver = new MutationObserver(function () {
+        if (boostObserverTimer || boostGain <= 1.001) return;
+        boostObserverTimer = setTimeout(function () {
+          boostObserverTimer = null;
+          if (hasUnhookedVideo()) applyVolumeBoost();
+        }, 300);
+      });
+      try { boostObserver.observe(document.documentElement, { childList: true, subtree: true }); } catch (_) {}
+    }
   }
 
   window.addEventListener('message', function (event) {

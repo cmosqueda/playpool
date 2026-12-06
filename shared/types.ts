@@ -5,6 +5,7 @@ export type EmbedProviderId =
   | 'vidlink'
   | 'vidlink_anime'
   | 'vidfast'
+  | 'vidcore'
   | 'cinesrc'
   | 'twoembed'
   | 'vidsrcme'
