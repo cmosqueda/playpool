@@ -53,6 +53,7 @@ interface AniListMediaNode {
   status?: string | null;
   format?: string | null;
   studios?: { nodes?: Array<{ name: string }> };
+  trailer?: { id?: string | null; site?: string | null } | null;
   characters?: {
     edges?: Array<{
       role?: string | null;
@@ -270,6 +271,10 @@ query ($id: Int) {
     duration
     status
     format
+    trailer {
+      id
+      site
+    }
     studios(isMain: true) {
       nodes {
         name
@@ -508,8 +513,11 @@ export async function fetchAniListDetail(anilistId: number): Promise<MediaDetail
       };
     });
 
+  const trailerId = node.trailer?.site?.toLowerCase() === 'youtube' ? node.trailer.id : null;
+
   const detail: MediaDetail = {
     ...base,
+    trailer: trailerId && /^[\w-]{11}$/.test(trailerId) ? { site: 'youtube', key: trailerId } : null,
     episodesCount: availableCount,
     seasons: [{ seasonNumber: 1, name: 'Episodes', episodeCount: cappedCount }],
     episodes,

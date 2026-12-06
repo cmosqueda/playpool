@@ -27,7 +27,7 @@ export function BrandLoader({ size = 52, label, className = '' }: BrandLoaderPro
           <span
             key={i}
             aria-hidden="true"
-            className="hig-loader-ring absolute rounded-full border border-[#7dd3fc]/50"
+            className="hig-loader-ring absolute rounded-full border border-(--c-accent)/50"
             style={{ width: size * 1.15, height: size * 1.15, animationDelay: `${i * 0.7}s` }}
           />
         ))}
@@ -35,7 +35,7 @@ export function BrandLoader({ size = 52, label, className = '' }: BrandLoaderPro
           <PlayPoolMark size={size} />
         </div>
       </div>
-      <p className="text-[13px] font-medium tracking-[-0.01em] text-[#d4ecff]/70">
+      <p className="text-[13px] font-medium tracking-[-0.01em] text-(--c-sub)/70">
         {label ?? <span className="sr-only">Loading</span>}
       </p>
     </div>
@@ -49,7 +49,7 @@ export function BrandDots({ className = '' }: { className?: string }) {
       {[0, 1, 2].map((i) => (
         <span
           key={i}
-          className="hig-loader-dot h-1.5 w-1.5 rounded-full bg-[#7dd3fc]"
+          className="hig-loader-dot h-1.5 w-1.5 rounded-full bg-(--c-accent)"
           style={{ animationDelay: `${i * 0.16}s` }}
         />
       ))}

@@ -115,7 +115,7 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex flex-col bg-[#050b14]/96 backdrop-blur-2xl hig-backdrop-enter md:hidden"
+      className="fixed inset-0 z-[100] flex flex-col bg-(--c-bg)/96 backdrop-blur-2xl hig-backdrop-enter md:hidden"
       role="dialog"
       aria-modal="true"
       aria-label="Search PlayPool"
@@ -130,7 +130,7 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
             }}
             className="relative flex flex-1 items-center"
           >
-            <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#7dd3fc]/70" />
+            <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-(--c-accent)/70" />
             <input
               ref={inputRef}
               type="search"
@@ -149,7 +149,7 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
                   inputRef.current?.focus();
                 }}
                 aria-label="Clear search"
-                className="absolute right-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-[#d4ecff]"
+                className="absolute right-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-(--c-white)/10 text-(--c-sub)"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -159,7 +159,7 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
           <button
             type="button"
             onClick={onClose}
-            className="hig-press shrink-0 px-1.5 py-2 text-[15px] font-medium text-[#7dd3fc]"
+            className="hig-press shrink-0 px-1.5 py-2 text-[15px] font-medium text-(--c-accent)"
           >
             Cancel
           </button>
@@ -176,8 +176,8 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
                 onClick={() => setCategory(cat.id)}
                 className={`hig-press shrink-0 rounded-full px-4 py-1.5 text-[13px] font-semibold transition ${
                   active
-                    ? 'bg-white text-[#050b14] shadow-sm'
-                    : 'bg-[#7dd3fc]/[0.09] text-[#cfe7fc]/80 ring-1 ring-[#94d8ff]/[0.14]'
+                    ? 'bg-white text-(--c-bg) shadow-sm'
+                    : 'bg-(--c-accent)/[0.09] text-(--c-sub)/80 ring-1 ring-(--c-line)/[0.14]'
                 }`}
               >
                 {cat.label}
@@ -191,7 +191,7 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
           {query.trim() ? (
             <div className="space-y-3 pt-1">
               {loading && suggestions.length === 0 ? (
-                <div className="flex items-center justify-center gap-2 py-12 text-[14px] text-[#c8e3fa]/60">
+                <div className="flex items-center justify-center gap-2 py-12 text-[14px] text-(--c-sub)/60">
                   <BrandDots />
                   Searching catalog…
                 </div>
@@ -200,25 +200,25 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
                   <button
                     type="button"
                     onClick={() => submitSearch(query)}
-                    className="hig-press flex w-full items-center justify-between rounded-[16px] bg-[#38bdf8]/12 px-4 py-3 text-left ring-1 ring-[#7dd3fc]/25"
+                    className="hig-press flex w-full items-center justify-between rounded-[16px] bg-[#38bdf8]/12 px-4 py-3 text-left ring-1 ring-(--c-accent)/25"
                   >
-                    <span className="flex items-center gap-2.5 text-[14px] font-medium text-[#e6f6ff]">
-                      <Search className="h-4 w-4 text-[#7dd3fc]" />
+                    <span className="flex items-center gap-2.5 text-[14px] font-medium text-(--c-text)">
+                      <Search className="h-4 w-4 text-(--c-accent)" />
                       Search all results for “{query.trim()}”
                     </span>
-                    <Sparkles className="h-4 w-4 text-[#7dd3fc]" />
+                    <Sparkles className="h-4 w-4 text-(--c-accent)" />
                   </button>
 
-                  <div className="divide-y divide-[#94d8ff]/[0.08] overflow-hidden rounded-[18px] bg-[#0b1829]/80 ring-1 ring-[#94d8ff]/[0.12]">
+                  <div className="divide-y divide-(--c-line)/[0.08] overflow-hidden rounded-[18px] bg-(--c-surface)/80 ring-1 ring-(--c-line)/[0.12]">
                     {suggestions.map((item, idx) => (
                       <button
                         key={item.id}
                         type="button"
                         onClick={() => openSuggestion(item)}
                         style={{ '--hig-idx': idx } as React.CSSProperties}
-                        className="hig-stagger-item hig-press flex w-full items-center gap-3.5 px-3.5 py-2.5 text-left active:bg-white/[0.06]"
+                        className="hig-stagger-item hig-press flex w-full items-center gap-3.5 px-3.5 py-2.5 text-left active:bg-(--c-white)/[0.06]"
                       >
-                        <div className="h-14 w-10 shrink-0 overflow-hidden rounded-[9px] bg-[#0d1f36] ring-1 ring-white/[0.1]">
+                        <div className="h-14 w-10 shrink-0 overflow-hidden rounded-[9px] bg-(--c-surface) ring-1 ring-(--c-white)/[0.1]">
                           {item.posterUrl ? (
                             <img
                               src={item.posterUrl}
@@ -229,16 +229,16 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
                               className="h-full w-full object-cover"
                             />
                           ) : (
-                            <div className="flex h-full w-full items-center justify-center text-[#7dd3fc]/35">
+                            <div className="flex h-full w-full items-center justify-center text-(--c-accent)/35">
                               <Film className="h-4 w-4" />
                             </div>
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[15px] font-semibold text-[#f0f7ff]">
+                          <p className="truncate text-[15px] font-semibold text-(--c-text)">
                             {item.title}
                           </p>
-                          <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#c8e3fa]/60">
+                          <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-(--c-sub)/60">
                             <span className="capitalize">
                               {item.mediaType === 'tv' ? 'Series' : item.mediaType}
                             </span>
@@ -251,7 +251,7 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
                             {item.rating && (
                               <>
                                 <span>·</span>
-                                <span className="inline-flex items-center gap-0.5 text-[#f0f7ff]/85">
+                                <span className="inline-flex items-center gap-0.5 text-(--c-text)/85">
                                   <Star className="h-3 w-3 fill-current text-[#fbbf24]" />
                                   {item.rating.toFixed(1)}
                                 </span>
@@ -265,8 +265,8 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
                 </>
               ) : (
                 <div className="py-12 text-center">
-                  <p className="text-[15px] font-semibold text-white">No instant matches</p>
-                  <p className="mt-1 text-[13px] text-[#c8e3fa]/55">
+                  <p className="text-[15px] font-semibold text-(--c-white)">No instant matches</p>
+                  <p className="mt-1 text-[13px] text-(--c-sub)/55">
                     Tap Enter to run full semantic search for “{query.trim()}”.
                   </p>
                 </div>
@@ -277,7 +277,7 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
               {recent.length > 0 && (
                 <section className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-[12px] font-semibold uppercase tracking-[0.07em] text-[#94d8ff]/60">
+                    <h3 className="text-[12px] font-semibold uppercase tracking-[0.07em] text-(--c-line)/60">
                       Recent Searches
                     </h3>
                     <button
@@ -286,7 +286,7 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
                         clearRecentSearches();
                         setRecent([]);
                       }}
-                      className="text-[12px] font-medium text-[#7dd3fc]"
+                      className="text-[12px] font-medium text-(--c-accent)"
                     >
                       Clear
                     </button>
@@ -297,9 +297,9 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
                         key={term}
                         type="button"
                         onClick={() => setQuery(term)}
-                        className="hig-pill hig-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] text-[#e6f5ff]"
+                        className="hig-pill hig-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] text-(--c-text)"
                       >
-                        <Clock className="h-3.5 w-3.5 text-[#7dd3fc]/70" />
+                        <Clock className="h-3.5 w-3.5 text-(--c-accent)/70" />
                         {term}
                       </button>
                     ))}
@@ -308,7 +308,7 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
               )}
 
               <section className="space-y-2.5">
-                <h3 className="text-[12px] font-semibold uppercase tracking-[0.07em] text-[#94d8ff]/60">
+                <h3 className="text-[12px] font-semibold uppercase tracking-[0.07em] text-(--c-line)/60">
                   Quick Explore
                 </h3>
                 <div className="grid grid-cols-2 gap-2.5">
@@ -316,28 +316,28 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
                     {
                       label: 'Trending Movies',
                       icon: Flame,
-                      color: 'text-[#ff9f0a]',
+                      color: 'text-(--c-orange)',
                       action: () =>
                         void navigate({ to: '/browse/$category', params: { category: 'movie' } }),
                     },
                     {
                       label: 'Popular Series',
                       icon: Tv,
-                      color: 'text-[#7dd3fc]',
+                      color: 'text-(--c-accent)',
                       action: () =>
                         void navigate({ to: '/browse/$category', params: { category: 'tv' } }),
                     },
                     {
                       label: 'Anime · SUB/DUB',
                       icon: Sparkles,
-                      color: 'text-[#bf5af2]',
+                      color: 'text-(--c-purple)',
                       action: () =>
                         void navigate({ to: '/browse/$category', params: { category: 'anime' } }),
                     },
                     {
                       label: 'HLS.js Studio',
                       icon: Radio,
-                      color: 'text-[#30d158]',
+                      color: 'text-(--c-green)',
                       action: () => void navigate({ to: '/hls' }),
                     },
                   ].map((tile) => {
@@ -352,10 +352,10 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
                         }}
                         className="hig-frosted hig-press flex items-center gap-2.5 rounded-[16px] p-3.5 text-left"
                       >
-                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-white/[0.06] ${tile.color}`}>
+                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-(--c-white)/[0.06] ${tile.color}`}>
                           <Icon className="h-4.5 w-4.5" />
                         </span>
-                        <span className="text-[13.5px] font-semibold text-[#f0f7ff]">{tile.label}</span>
+                        <span className="text-[13.5px] font-semibold text-(--c-text)">{tile.label}</span>
                       </button>
                     );
                   })}

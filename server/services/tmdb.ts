@@ -301,6 +301,16 @@ export async function fetchTmdbDetail(
         episode_count: number;
         air_date?: string | null;
       }>;
+      videos?: {
+        results?: Array<{
+          key?: string;
+          site?: string;
+          type?: string;
+          official?: boolean;
+          iso_639_1?: string;
+          published_at?: string;
+        }>;
+      };
       credits?: {
         cast?: Array<{
           id: number;
@@ -315,7 +325,7 @@ export async function fetchTmdbDetail(
         }>;
       };
     }
-  >(`/${mediaType}/${tmdbId}`, { append_to_response: 'credits' });
+  >(`/${mediaType}/${tmdbId}`, { append_to_response: 'credits,videos' });
 
   if (!raw?.id) return null;
   const base = mapTmdbItem(raw, mediaType);
@@ -329,6 +339,15 @@ export async function fetchTmdbDetail(
 
   const director =
     (raw.credits?.crew ?? []).find((m) => m.job === 'Director')?.name ?? null;
+
+  // Trailers ride along in the same TMDB request, so they cost no extra calls.
+  const trailerKey = (raw.videos?.results ?? [])
+    .filter((v) => v.site === 'YouTube' && /^[\w-]{11}$/.test(v.key ?? '') && (v.type === 'Trailer' || v.type === 'Teaser'))
+    .sort((a, b) => {
+      const rank = (v: typeof a) =>
+        (v.type === 'Trailer' ? 4 : 0) + (v.official ? 2 : 0) + (v.iso_639_1 === 'en' ? 1 : 0);
+      return rank(b) - rank(a) || (b.published_at ?? '').localeCompare(a.published_at ?? '');
+    })[0]?.key;
 
   let seasons: SeasonSummary[] = [];
   let episodes: EpisodeItem[] = [];
@@ -380,6 +399,7 @@ export async function fetchTmdbDetail(
     episodes,
     director,
     cast,
+    trailer: trailerKey ? { site: 'youtube', key: trailerKey } : null,
   };
 }
 

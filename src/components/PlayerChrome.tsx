@@ -67,15 +67,15 @@ export function PlayerChrome({
           <button
             type="button"
             onClick={onClose}
-            className="hig-pill hig-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-3.5 text-[13px] font-semibold text-white"
+            className="hig-pill hig-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-3.5 text-[13px] font-semibold text-(--c-white)"
           >
             <ChevronDown className="h-4 w-4" />
             Details
           </button>
 
           <div className="min-w-0 flex-1 pt-0.5 text-center">
-            <p className="truncate text-[14px] font-semibold text-white drop-shadow">{title}</p>
-            {subtitle && <p className="truncate text-[11.5px] text-white/65 drop-shadow">{subtitle}</p>}
+            <p className="truncate text-[14px] font-semibold text-(--c-white) drop-shadow">{title}</p>
+            {subtitle && <p className="truncate text-[11.5px] text-(--c-white)/65 drop-shadow">{subtitle}</p>}
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
@@ -84,7 +84,7 @@ export function PlayerChrome({
               <button
                 type="button"
                 onClick={onNext}
-                className="hig-pill hig-press hidden h-9 items-center gap-1 rounded-full pl-3.5 pr-2.5 text-[13px] font-medium text-white sm:inline-flex"
+                className="hig-pill hig-press hidden h-9 items-center gap-1 rounded-full pl-3.5 pr-2.5 text-[13px] font-medium text-(--c-white) sm:inline-flex"
               >
                 Next
                 <ChevronRight className="h-4 w-4" />
@@ -95,7 +95,7 @@ export function PlayerChrome({
                 type="button"
                 onClick={onOpenSettings}
                 aria-label="Playback settings"
-                className="hig-pill hig-press flex h-9 w-9 items-center justify-center rounded-full text-white"
+                className="hig-pill hig-press flex h-9 w-9 items-center justify-center rounded-full text-(--c-white)"
               >
                 <SlidersHorizontal className="h-4 w-4" />
               </button>
@@ -104,7 +104,7 @@ export function PlayerChrome({
               type="button"
               onClick={onToggleFullscreen}
               aria-label={isFullscreen ? 'Exit full screen' : 'Enter full screen'}
-              className="hig-pill hig-press flex h-9 w-9 items-center justify-center rounded-full text-white"
+              className="hig-pill hig-press flex h-9 w-9 items-center justify-center rounded-full text-(--c-white)"
             >
               {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
             </button>

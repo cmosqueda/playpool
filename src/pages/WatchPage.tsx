@@ -6,6 +6,7 @@ import {
   Play,
   Plus,
   Share2,
+  Clapperboard,
   Star,
   User,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ import { MultiSourcePlayer } from '@/components/MultiSourcePlayer';
 import { BrandLoader } from '@/components/BrandLoader';
 import { PlayerOverlay } from '@/components/PlayerOverlay';
 import { SimilarShelf } from '@/components/SimilarShelf';
+import { TrailerModal } from '@/components/TrailerModal';
 import { PlaylistPickerButton } from '@/components/PlaylistPickerButton';
 import { getLastBrowseState } from '@/pages/BrowsePage';
 import { toast } from '@/lib/toast';
@@ -51,12 +53,14 @@ export function WatchPage() {
   const [playing, setPlaying] = useState<boolean>(false);
   const [tab, setTab] = useState<DetailTab | null>(null);
   const [overviewOpen, setOverviewOpen] = useState<boolean>(false);
+  const [trailerOpen, setTrailerOpen] = useState<boolean>(false);
 
   // A different title always starts on its details page.
   useEffect(() => {
     setPlaying(false);
     setTab(null);
     setOverviewOpen(false);
+    setTrailerOpen(false);
   }, [mediaType, id]);
 
   useEffect(() => {
@@ -154,6 +158,7 @@ export function WatchPage() {
   };
 
   const closePlayer = useCallback(() => setPlaying(false), []);
+  const closeTrailer = useCallback(() => setTrailerOpen(false), []);
 
   if (loading && !detail) {
     return (
@@ -166,7 +171,7 @@ export function WatchPage() {
   if (error || !detail) {
     return (
       <div className="hig-frosted mx-auto max-w-lg rounded-[20px] p-8 text-center">
-        <p className="text-[16px] font-semibold text-white">{error ?? 'Title not found.'}</p>
+        <p className="text-[16px] font-semibold text-(--c-white)">{error ?? 'Title not found.'}</p>
         <Link
           to="/"
           className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2 text-[13px] font-semibold text-black"
@@ -243,15 +248,15 @@ export function WatchPage() {
             />
           </picture>
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#050b14] via-[#050b14]/55 to-[#050b14]/10" />
-        <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#050b14]/70 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-(--c-bg) via-(--c-bg)/55 to-(--c-bg)/10" />
+        <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-(--c-bg)/70 to-transparent" />
 
         <Link
           to="/browse/$category"
           params={{ category: detail.mediaType }}
           search={backBrowseSearch}
           aria-label="Back"
-          className="hig-pill hig-press absolute left-4 top-[max(1rem,env(safe-area-inset-top))] z-10 inline-flex h-10 items-center gap-1 rounded-full pl-2.5 pr-4 text-[13.5px] font-semibold text-white backdrop-blur-md sm:left-6 md:left-6 md:top-6"
+          className="hig-pill hig-press absolute left-4 top-[max(1rem,env(safe-area-inset-top))] z-10 inline-flex h-10 items-center gap-1 rounded-full pl-2.5 pr-4 text-[13.5px] font-semibold text-(--c-white) backdrop-blur-md sm:left-6 md:left-6 md:top-6"
         >
           <ChevronLeft className="h-[18px] w-[18px]" />
           {detail.mediaType === 'tv' ? 'Series' : detail.mediaType === 'anime' ? 'Anime' : 'Movies'}
@@ -266,14 +271,14 @@ export function WatchPage() {
           </span>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="text-[30px] font-bold leading-[1.05] tracking-[-0.03em] text-white md:text-[44px]">
+            <h1 className="text-[30px] font-bold leading-[1.05] tracking-[-0.03em] text-(--c-white) md:text-[44px]">
               {detail.title}
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-[13.5px] text-[#ebebf5]/70">
+          <div className="flex flex-wrap items-center gap-2 text-[13.5px] text-(--c-label)/70">
             {detail.rating ? (
-              <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.1] px-2 py-0.5 font-semibold text-white">
+              <span className="inline-flex items-center gap-1 rounded-md bg-(--c-white)/[0.1] px-2 py-0.5 font-semibold text-(--c-white)">
                 <Star className="h-3.5 w-3.5 fill-current text-[#fbbf24]" />
                 {detail.rating.toFixed(1)}
               </span>
@@ -281,19 +286,19 @@ export function WatchPage() {
             {detail.releaseYear && <span>{detail.releaseYear}</span>}
             {detail.genres.length > 0 && (
               <>
-                <span className="text-white/25">•</span>
+                <span className="text-(--c-white)/25">•</span>
                 <span>{detail.genres.slice(0, 3).join(' / ')}</span>
               </>
             )}
             {seasonLabel && (
               <>
-                <span className="text-white/25">•</span>
+                <span className="text-(--c-white)/25">•</span>
                 <span>{seasonLabel}</span>
               </>
             )}
             {detail.status && (
               <>
-                <span className="text-white/25">•</span>
+                <span className="text-(--c-white)/25">•</span>
                 <span>{detail.status}</span>
               </>
             )}
@@ -312,7 +317,7 @@ export function WatchPage() {
 
           <div>
             <p
-              className={`text-[14.5px] leading-relaxed text-[#ebebf5]/70 ${
+              className={`text-[14.5px] leading-relaxed text-(--c-label)/70 ${
                 overviewOpen ? '' : 'line-clamp-3'
               }`}
             >
@@ -322,29 +327,39 @@ export function WatchPage() {
               <button
                 type="button"
                 onClick={() => setOverviewOpen((o) => !o)}
-                className="mt-1 text-[13.5px] font-semibold text-[#7dd3fc] hover:underline"
+                className="mt-1 text-[13.5px] font-semibold text-(--c-accent) hover:underline"
               >
                 {overviewOpen ? 'Show less' : 'Read more'}
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 border-b border-white/[0.08] pb-5">
+          <div className="flex flex-wrap items-center gap-2.5 border-b border-(--c-white)/[0.08] pb-5">
             <button
               type="button"
               onClick={handleToggleWatchlist}
               className={`hig-press inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold ${
-                bookmarked ? 'hig-btn-opal' : 'hig-pill text-white'
+                bookmarked ? 'hig-btn-opal' : 'hig-pill text-(--c-white)'
               }`}
             >
               {bookmarked ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
               {bookmarked ? 'In Up Next' : 'Up Next'}
             </button>
+            {detail.trailer && (
+              <button
+                type="button"
+                onClick={() => setTrailerOpen(true)}
+                className="hig-pill hig-press inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold text-(--c-white)"
+              >
+                <Clapperboard className="h-4 w-4" />
+                Trailer
+              </button>
+            )}
             <PlaylistPickerButton media={detail} />
             <button
               type="button"
               onClick={() => void handleShare()}
-              className="hig-pill hig-press inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold text-white"
+              className="hig-pill hig-press inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold text-(--c-white)"
             >
               <Share2 className="h-4 w-4" />
               Share
@@ -354,7 +369,7 @@ export function WatchPage() {
 
         {/* Tabs */}
         <div className="mt-5">
-          <div role="tablist" className="flex items-center gap-6 border-b border-white/[0.08]">
+          <div role="tablist" className="flex items-center gap-6 border-b border-(--c-white)/[0.08]">
             {tabs.map((t) => {
               const active = t.key === activeTab;
               return (
@@ -365,7 +380,7 @@ export function WatchPage() {
                   aria-selected={active}
                   onClick={() => setTab(t.key)}
                   className={`relative pb-3 text-[15px] font-semibold transition-colors duration-200 ${
-                    active ? 'text-white' : 'text-[#ebebf5]/45 hover:text-[#ebebf5]/75'
+                    active ? 'text-(--c-white)' : 'text-(--c-label)/45 hover:text-(--c-label)/75'
                   }`}
                 >
                   {t.label}
@@ -384,7 +399,7 @@ export function WatchPage() {
             {activeTab === 'episodes' && (
               <section>
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <h2 className="text-[15px] font-semibold text-white">
+                  <h2 className="text-[15px] font-semibold text-(--c-white)">
                     {detail.episodes.length} Episodes
                   </h2>
                   {detail.mediaType === 'tv' && detail.seasons.length > 1 && (
@@ -398,7 +413,7 @@ export function WatchPage() {
                       className="hig-input rounded-[10px] px-2.5 py-1.5 text-[13px]"
                     >
                       {detail.seasons.map((s) => (
-                        <option key={s.seasonNumber} value={s.seasonNumber} className="bg-[#0c1b30]">
+                        <option key={s.seasonNumber} value={s.seasonNumber} className="bg-(--c-surface)">
                           {s.name}
                         </option>
                       ))}
@@ -416,10 +431,10 @@ export function WatchPage() {
                         type="button"
                         onClick={() => playEpisode(ep.episodeNumber)}
                         className={`hig-press hig-card-contain group flex w-full items-center gap-3.5 rounded-[16px] p-2.5 text-left transition-colors ${
-                          isActive ? 'bg-[#38bdf8]/[0.14] ring-1 ring-[#7dd3fc]/25' : 'hover:bg-white/[0.05]'
+                          isActive ? 'bg-[#38bdf8]/[0.14] ring-1 ring-(--c-accent)/25' : 'hover:bg-(--c-white)/[0.05]'
                         }`}
                       >
-                        <span className="relative aspect-video w-[132px] shrink-0 overflow-hidden rounded-[12px] bg-[#0b1829]">
+                        <span className="hig-media relative aspect-video w-[132px] shrink-0 overflow-hidden rounded-[12px] bg-(--c-surface)">
                           {still && (
                             <img
                               src={still}
@@ -431,22 +446,22 @@ export function WatchPage() {
                             />
                           )}
                           <span className="absolute inset-0 flex items-center justify-center bg-black/25">
-                            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white ring-1 ring-white/50 transition-transform duration-200 group-hover:scale-110">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-(--c-white) ring-1 ring-(--c-white)/50 transition-transform duration-200 group-hover:scale-110">
                               <Play className="ml-0.5 h-4 w-4 fill-current" />
                             </span>
                           </span>
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="line-clamp-2 text-[14px] font-semibold text-white">
+                          <span className="line-clamp-2 text-[14px] font-semibold text-(--c-white)">
                             {ep.episodeNumber}. {ep.title}
                           </span>
                           {ep.durationMinutes ? (
-                            <span className="mt-0.5 block text-[12px] text-[#ebebf5]/45">
+                            <span className="mt-0.5 block text-[12px] text-(--c-label)/45">
                               {ep.durationMinutes} min
                             </span>
                           ) : null}
                           {ep.overview && (
-                            <span className="mt-1 line-clamp-2 hidden text-[12.5px] leading-snug text-[#ebebf5]/50 sm:block">
+                            <span className="mt-1 line-clamp-2 hidden text-[12.5px] leading-snug text-(--c-label)/50 sm:block">
                               {ep.overview}
                             </span>
                           )}
@@ -463,9 +478,9 @@ export function WatchPage() {
                 {detail.cast.map((member) => (
                   <div
                     key={member.id}
-                    className="hig-card-contain flex w-[112px] shrink-0 flex-col items-center gap-2 rounded-[16px] bg-[#7dd3fc]/[0.055] p-3 text-center ring-1 ring-[#94d8ff]/[0.11]"
+                    className="hig-card-contain flex w-[112px] shrink-0 flex-col items-center gap-2 rounded-[16px] bg-(--c-accent)/[0.055] p-3 text-center ring-1 ring-(--c-line)/[0.11]"
                   >
-                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0b1829] ring-1 ring-[#94d8ff]/20">
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-(--c-surface) ring-1 ring-(--c-line)/20">
                       {member.profileUrl ? (
                         <img
                           src={member.profileUrl}
@@ -476,14 +491,14 @@ export function WatchPage() {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <User className="h-7 w-7 text-[#7dd3fc]/40" />
+                        <User className="h-7 w-7 text-(--c-accent)/40" />
                       )}
                     </div>
                     <div className="w-full space-y-0.5">
-                      <p className="line-clamp-1 text-[12.5px] font-semibold text-[#f0f7ff]">{member.name}</p>
-                      <p className="line-clamp-1 text-[11px] text-[#7dd3fc]/80">{member.role}</p>
+                      <p className="line-clamp-1 text-[12.5px] font-semibold text-(--c-text)">{member.name}</p>
+                      <p className="line-clamp-1 text-[11px] text-(--c-accent)/80">{member.role}</p>
                       {member.sublabel && (
-                        <p className="line-clamp-1 text-[10.5px] text-[#c8e3fa]/55">{member.sublabel}</p>
+                        <p className="line-clamp-1 text-[10.5px] text-(--c-sub)/55">{member.sublabel}</p>
                       )}
                     </div>
                   </div>
@@ -495,22 +510,22 @@ export function WatchPage() {
               <dl className="grid gap-x-8 gap-y-4 text-[14px] sm:grid-cols-2">
                 {currentEpisodeMeta?.overview && (
                   <div className="sm:col-span-2">
-                    <dt className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#ebebf5]/40">
+                    <dt className="text-[12px] font-semibold uppercase tracking-[0.08em] text-(--c-label)/40">
                       Now selected · {currentEpisodeMeta.title}
                     </dt>
-                    <dd className="mt-1 leading-relaxed text-[#ebebf5]/75">{currentEpisodeMeta.overview}</dd>
+                    <dd className="mt-1 leading-relaxed text-(--c-label)/75">{currentEpisodeMeta.overview}</dd>
                   </div>
                 )}
                 {detail.genres.length > 0 && (
                   <div className="sm:col-span-2">
-                    <dt className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#ebebf5]/40">
+                    <dt className="text-[12px] font-semibold uppercase tracking-[0.08em] text-(--c-label)/40">
                       Genres
                     </dt>
                     <dd className="mt-2 flex flex-wrap gap-1.5">
                       {detail.genres.map((g) => (
                         <span
                           key={g}
-                          className="rounded-full bg-[#7dd3fc]/[0.09] px-3 py-1 text-[12px] font-medium text-[#cfe7fc]/85 ring-1 ring-[#94d8ff]/[0.14]"
+                          className="rounded-full bg-(--c-accent)/[0.09] px-3 py-1 text-[12px] font-medium text-(--c-sub)/85 ring-1 ring-(--c-line)/[0.14]"
                         >
                           {g}
                         </span>
@@ -533,6 +548,10 @@ export function WatchPage() {
         </div>
         <SimilarShelf media={detail} />
       </div>
+
+      {trailerOpen && detail.trailer && (
+        <TrailerModal trailer={detail.trailer} title={detail.title} onClose={closeTrailer} />
+      )}
 
       {playing && (
         <PlayerOverlay title={detail.title} onClose={closePlayer}>
@@ -570,8 +589,8 @@ export function WatchPage() {
 function Fact({ label, value, muted = false }: { label: string; value: string; muted?: boolean }) {
   return (
     <div>
-      <dt className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#ebebf5]/40">{label}</dt>
-      <dd className={`mt-1 ${muted ? 'text-[#ebebf5]/50' : 'text-[#f0f7ff]'}`}>{value}</dd>
+      <dt className="text-[12px] font-semibold uppercase tracking-[0.08em] text-(--c-label)/40">{label}</dt>
+      <dd className={`mt-1 ${muted ? 'text-(--c-label)/50' : 'text-(--c-text)'}`}>{value}</dd>
     </div>
   );
 }

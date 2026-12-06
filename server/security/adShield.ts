@@ -158,7 +158,7 @@ export function sanitizeAudioTrack(value: unknown): AudioTrack {
 }
 
 export function buildCspHeader(): string {
-  const frames = ["'self'", ...getAllowedEmbedOrigins()].join(' ');
+  const frames = ["'self'", ...getAllowedEmbedOrigins(), 'https://www.youtube-nocookie.com'].join(' ');
   return [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline'",

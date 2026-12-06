@@ -65,7 +65,7 @@ function RootLayout() {
 
   if (!consentAccepted) {
     return (
-      <div className="hig-canvas min-h-screen text-[#f0f7ff]">
+      <div className="hig-canvas min-h-screen text-(--c-text)">
         <FirstUseConsentModal
           blocking
           onAccepted={() => setConsentAccepted(true)}
@@ -77,7 +77,7 @@ function RootLayout() {
   return (
     <div
       data-side={sidebarCollapsed ? 'collapsed' : 'expanded'}
-      className="hig-shell hig-canvas min-h-screen text-[#f0f7ff]"
+      className="hig-shell hig-canvas min-h-screen text-(--c-text)"
     >
       <SideNav collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
       <div className="hig-side-offset">
@@ -95,23 +95,23 @@ function RootLayout() {
         </div>
       </main>
       <MobileBottomNav />
-      <footer className="mt-16 hidden border-t border-[#94d8ff]/[0.12] bg-[#07111f]/90 py-8 text-center text-[12px] text-[#bddbf5]/55 md:block">
+      <footer className="mt-16 hidden border-t border-(--c-line)/[0.12] bg-(--c-bg)/90 py-8 text-center text-[12px] text-(--c-sub)/55 md:block">
         <div className="mx-auto flex max-w-[1320px] flex-col items-center justify-between gap-3 px-4 sm:flex-row sm:px-6 lg:px-8">
           <PlayPoolLogo size="sm" className="opacity-90" />
           <div className="flex flex-wrap items-center justify-center gap-3">
             <span>Local-first storage (IndexedDB) · Zero Personal Data Collected</span>
-            <span className="text-[#94d8ff]/25">·</span>
+            <span className="text-(--c-line)/25">·</span>
             <button
               type="button"
               onClick={() => setReviewTab('privacy')}
-              className="text-[#bae6fd]/75 transition hover:text-[#7dd3fc] hover:underline"
+              className="text-(--c-accent-soft)/75 transition hover:text-(--c-accent) hover:underline"
             >
               Privacy Policy
             </button>
             <button
               type="button"
               onClick={() => setReviewTab('terms')}
-              className="text-[#bae6fd]/75 transition hover:text-[#7dd3fc] hover:underline"
+              className="text-(--c-accent-soft)/75 transition hover:text-(--c-accent) hover:underline"
             >
               Terms &amp; Conditions
             </button>

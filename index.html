@@ -13,9 +13,18 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
+    <script>
+      try {
+        var t = JSON.parse(localStorage.getItem('playpool:preferences:v1') || '{}').theme;
+        if (t === 'grey' || t === 'light') {
+          document.documentElement.dataset.theme = t;
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'light' ? '#f2f5f9' : '#121214');
+        }
+      } catch (e) {}
+    </script>
     <title>PlayPool — Movies, Series, Anime & HLS</title>
   </head>
-  <body class="bg-[#050b14] text-[#f0f7ff] antialiased selection:bg-[#38bdf8]/30 selection:text-white">
+  <body class="antialiased selection:bg-[#38bdf8]/30">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

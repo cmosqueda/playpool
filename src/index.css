@@ -84,9 +84,9 @@
 .hig-canvas {
   background-color: var(--hig-bg);
   background-image:
-    radial-gradient(ellipse 85% 42% at 50% -12%, rgba(56, 189, 248, 0.16), transparent 64%),
-    radial-gradient(ellipse 52% 38% at 88% 12%, rgba(125, 211, 252, 0.085), transparent 62%),
-    radial-gradient(ellipse 46% 36% at 12% 28%, rgba(45, 212, 191, 0.055), transparent 60%);
+    radial-gradient(ellipse 85% 42% at 50% -12%, var(--hig-glow-a), transparent 64%),
+    radial-gradient(ellipse 52% 38% at 88% 12%, var(--hig-glow-b), transparent 62%),
+    radial-gradient(ellipse 46% 36% at 12% 28%, var(--hig-glow-c), transparent 60%);
 }
 
 /* Apple HIG Opal Frosted Materials — blur capped for smooth GPU frame budgets */
@@ -112,15 +112,15 @@
 }
 
 .hig-frosted-popover {
-  background: var(--hig-gloss), rgba(10, 22, 38, 0.92);
+  background: var(--hig-gloss), var(--hig-popover);
   backdrop-filter: blur(26px) saturate(170%);
   -webkit-backdrop-filter: blur(26px) saturate(170%);
-  border: 1px solid rgba(165, 226, 255, 0.22);
-  box-shadow: var(--hig-rim), 0 20px 48px rgba(2, 8, 18, 0.72);
+  border: 1px solid var(--hig-hairline-strong);
+  box-shadow: var(--hig-rim), 0 20px 48px var(--hig-shadow);
 }
 
 .hig-frosted-bar {
-  background: rgba(7, 16, 28, 0.80);
+  background: var(--hig-bar);
   backdrop-filter: blur(20px) saturate(165%);
   -webkit-backdrop-filter: blur(20px) saturate(165%);
   border-bottom: 1px solid var(--hig-hairline);
@@ -128,26 +128,22 @@
 
 /* iOS-inspired Mobile Floating / Translucent Bottom Tab Dock */
 .hig-mobile-dock {
-  background: linear-gradient(
-    180deg,
-    rgba(8, 18, 32, 0.76) 0%,
-    rgba(6, 13, 24, 0.94) 100%
-  );
+  background: linear-gradient(180deg, var(--hig-dock-top) 0%, var(--hig-dock-bottom) 100%);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border-top: 1px solid rgba(148, 216, 255, 0.14);
+  border-top: 1px solid var(--hig-hairline);
   box-shadow:
-    inset 0 1px 0 rgba(210, 242, 255, 0.12),
-    0 -12px 36px rgba(2, 8, 18, 0.65);
+    inset 0 1px 0 var(--hig-top-rim-color),
+    0 -12px 36px var(--hig-shadow);
   padding-bottom: max(6px, env(safe-area-inset-bottom));
 }
 
 .hig-pill {
-  background: var(--hig-sheen), var(--hig-gloss), rgba(125, 211, 252, 0.09);
+  background: var(--hig-sheen), var(--hig-gloss), var(--hig-pill-bg);
   background-size: 260% 100%, 100% 100%, 100% 100%;
   background-position: 140% 0, 0 0, 0 0;
   background-repeat: no-repeat;
-  border: 1px solid rgba(148, 216, 255, 0.18);
+  border: 1px solid var(--hig-pill-border);
   box-shadow: var(--hig-rim);
   transition:
     background-position 720ms var(--hig-fluid),
@@ -160,7 +156,7 @@
 .hig-pill:hover,
 .hig-pill:active {
   background-position: -40% 0, 0 0, 0 0;
-  border-color: rgba(165, 226, 255, 0.3);
+  border-color: var(--hig-hairline-strong);
 }
 
 .hig-pill:active {
@@ -215,15 +211,15 @@
 
 /* Grouped Apple HIG Segmented Control */
 .hig-segmented {
-  background: var(--hig-gloss), rgba(9, 21, 37, 0.72);
-  border: 1px solid rgba(148, 216, 255, 0.12);
-  box-shadow: inset 0 1px 3px rgba(2, 8, 18, 0.5), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+  background: var(--hig-gloss), var(--hig-seg-bg);
+  border: 1px solid var(--hig-seg-border);
+  box-shadow: inset 0 1px 3px var(--hig-inset-shadow), inset 0 -1px 0 var(--hig-inset-light);
 }
 
 .hig-segmented-active {
-  background: var(--hig-gloss-btn), rgba(56, 189, 248, 0.26);
-  color: #f0f9ff;
-  box-shadow: var(--hig-rim), 0 2px 8px rgba(2, 8, 18, 0.35);
+  background: var(--hig-gloss-btn), var(--hig-seg-active);
+  color: var(--hig-seg-active-text);
+  box-shadow: var(--hig-rim), 0 2px 8px var(--hig-shadow-soft);
   transition:
     background-color var(--hig-t-fast) var(--hig-fluid),
     color var(--hig-t-fast) var(--hig-fluid),
@@ -233,10 +229,10 @@
 
 /* Inset Apple HIG Input Field */
 .hig-input {
-  background: var(--hig-gloss), rgba(125, 211, 252, 0.065);
-  border: 1px solid rgba(148, 216, 255, 0.14);
-  box-shadow: inset 0 1px 3px rgba(2, 8, 18, 0.42), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
-  color: #f0f7ff;
+  background: var(--hig-gloss), var(--hig-input-bg);
+  border: 1px solid var(--hig-input-border);
+  box-shadow: inset 0 1px 3px var(--hig-inset-shadow), inset 0 -1px 0 var(--hig-inset-light);
+  color: var(--c-text);
   transition:
     background-color var(--hig-t-fast) var(--hig-fluid),
     border-color var(--hig-t-fast) var(--hig-fluid),
@@ -244,11 +240,11 @@
 }
 
 .hig-input::placeholder {
-  color: rgba(186, 218, 246, 0.44);
+  color: var(--hig-tertiary);
 }
 
 .hig-input:focus {
-  background: var(--hig-gloss), rgba(125, 211, 252, 0.11);
+  background: var(--hig-gloss), var(--hig-input-bg-focus);
   border-color: rgba(56, 189, 248, 0.78);
   box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
   outline: none;
@@ -256,12 +252,12 @@
 
 /* Subtle Opal Accent Link */
 .hig-link {
-  color: var(--hig-opal-bright);
+  color: var(--c-accent);
   transition: color var(--hig-t-fast) var(--hig-fluid);
 }
 
 .hig-link:hover {
-  color: #bae6fd;
+  color: var(--c-accent-soft);
 }
 
 /* Off-screen rendering containment for smooth 60fps scrolling on low-end devices */
@@ -302,12 +298,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 216, 255, 0.20);
+  background: var(--hig-scroll);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 216, 255, 0.34);
+  background: var(--hig-scroll-hover);
 }
 
 .hide-scrollbar::-webkit-scrollbar {
@@ -568,11 +564,11 @@
 .hig-sidebar {
   width: var(--side-w);
   background:
-    linear-gradient(180deg, rgba(12, 26, 44, 0.74) 0%, rgba(6, 14, 25, 0.9) 100%);
+    linear-gradient(180deg, var(--hig-side-top) 0%, var(--hig-side-bottom) 100%);
   backdrop-filter: blur(28px) saturate(180%);
   -webkit-backdrop-filter: blur(28px) saturate(180%);
   border-right: 1px solid var(--hig-hairline);
-  box-shadow: inset -1px 0 0 rgba(200, 240, 255, 0.05), 18px 0 48px rgba(2, 8, 18, 0.35);
+  box-shadow: inset -1px 0 0 var(--hig-top-rim-color), 18px 0 48px var(--hig-shadow-soft);
   transition: width 480ms var(--hig-sheet);
   contain: layout style;
 }
@@ -589,9 +585,9 @@
 }
 
 .hig-side-indicator {
-  background: var(--hig-gloss-btn), rgba(56, 189, 248, 0.24);
-  box-shadow: var(--hig-rim), 0 4px 14px rgba(2, 8, 18, 0.3);
-  border: 1px solid rgba(165, 226, 255, 0.2);
+  background: var(--hig-gloss-btn), var(--hig-seg-active);
+  box-shadow: var(--hig-rim), 0 4px 14px var(--hig-shadow-soft);
+  border: 1px solid var(--hig-hairline-strong);
   transition:
     transform 520ms var(--hig-sheet),
     height 520ms var(--hig-sheet),
@@ -641,35 +637,35 @@ html[data-quality="balanced"] {
 }
 
 html[data-quality="balanced"] .hig-canvas {
-  background-image: radial-gradient(ellipse 80% 38% at 50% -10%, rgba(56, 189, 248, 0.13), transparent 64%);
+  background-image: radial-gradient(ellipse 80% 38% at 50% -10%, var(--hig-glow-a), transparent 64%);
 }
 
 html[data-quality="balanced"] .hig-frosted {
-  background: var(--hig-gloss), rgba(13, 28, 48, 0.90);
+  background: var(--hig-gloss), var(--hig-frosted-matte);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
 html[data-quality="balanced"] .hig-frosted-strong {
-  background: var(--hig-gloss), rgba(16, 35, 58, 0.94);
+  background: var(--hig-gloss), var(--hig-frosted-strong-matte);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
 html[data-quality="balanced"] .hig-frosted-bar {
-  background: rgba(8, 18, 32, 0.90);
+  background: var(--hig-bar-matte);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
 
 html[data-quality="balanced"] .hig-mobile-dock {
-  background: rgba(7, 15, 27, 0.92);
+  background: var(--hig-dock-matte);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
 
 html[data-quality="balanced"] .hig-frosted-popover {
-  background: var(--hig-gloss), rgba(11, 24, 41, 0.96);
+  background: var(--hig-gloss), var(--hig-popover-matte);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
@@ -697,7 +693,7 @@ html[data-motion="reduced"] .hig-ripple-host {
 html[data-quality="performance"] .hig-canvas,
 html[data-motion="reduced"] .hig-canvas {
   background-image: none;
-  background-color: #060d18;
+  background-color: var(--hig-bg);
 }
 
 html[data-quality="performance"] *,
@@ -715,14 +711,14 @@ html[data-motion="reduced"] *::after {
 
 html[data-quality="performance"] .hig-sidebar,
 html[data-motion="reduced"] .hig-sidebar {
-  background: #07111f !important;
+  background: var(--hig-solid-bar) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   box-shadow: none !important;
 }
 
 html[data-quality="balanced"] .hig-sidebar {
-  background: rgba(7, 15, 27, 0.94);
+  background: var(--hig-side-matte);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
@@ -752,14 +748,14 @@ html[data-quality="performance"] .hig-frosted-bar,
 html[data-motion="reduced"] .hig-frosted-bar,
 html[data-quality="performance"] .hig-mobile-dock,
 html[data-motion="reduced"] .hig-mobile-dock {
-  background: #081322 !important;
+  background: var(--hig-solid-bar) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
 html[data-quality="performance"] .hig-frosted-popover,
 html[data-motion="reduced"] .hig-frosted-popover {
-  background: #0c1b30 !important;
+  background: var(--hig-solid-popover) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55) !important;
@@ -927,4 +923,243 @@ html[data-motion="reduced"]::view-transition-new(root) {
 html,
 body {
   overflow-x: clip;
+}
+
+/* ============================================================================
+ * THEMES
+ * Every color class in the app points at a --c-* variable. The default (Opal Blue) values live in
+ * :root; Dark Grey and Light override them. .hig-media re-pins the dark set so text that sits on
+ * artwork (hero, posters, player) stays white in every theme.
+ * ========================================================================== */
+:root,
+.hig-media {
+  --c-white: #ffffff;
+  --c-text: #f0f7ff;
+  --c-label: #ebebf5;
+  --c-sub: #c8e3fa;
+  --c-accent-soft: #bae6fd;
+  --c-accent: #7dd3fc;
+  --c-line: #94d8ff;
+  --c-green: #30d158;
+  --c-orange: #ff9f0a;
+  --c-red: #ff453a;
+  --c-purple: #bf5af2;
+  --c-blue2: #0a84ff;
+  --c-bg: #050b14;
+  --c-surface: #0c1b30;
+  --c-logo-ring: #d8f1ff;
+}
+
+:root {
+  --hig-glow-a: rgba(56, 189, 248, 0.16);
+  --hig-glow-b: rgba(125, 211, 252, 0.085);
+  --hig-glow-c: rgba(45, 212, 191, 0.055);
+  --hig-popover: rgba(10, 22, 38, 0.92);
+  --hig-popover-matte: rgba(11, 24, 41, 0.96);
+  --hig-bar: rgba(7, 16, 28, 0.8);
+  --hig-bar-matte: rgba(8, 18, 32, 0.9);
+  --hig-dock-top: rgba(8, 18, 32, 0.76);
+  --hig-dock-bottom: rgba(6, 13, 24, 0.94);
+  --hig-dock-matte: rgba(7, 15, 27, 0.92);
+  --hig-side-top: rgba(12, 26, 44, 0.74);
+  --hig-side-bottom: rgba(6, 14, 25, 0.9);
+  --hig-side-matte: rgba(7, 15, 27, 0.94);
+  --hig-frosted-matte: rgba(13, 28, 48, 0.9);
+  --hig-frosted-strong-matte: rgba(16, 35, 58, 0.94);
+  --hig-pill-bg: rgba(125, 211, 252, 0.09);
+  --hig-pill-border: rgba(148, 216, 255, 0.18);
+  --hig-seg-bg: rgba(9, 21, 37, 0.72);
+  --hig-seg-border: rgba(148, 216, 255, 0.12);
+  --hig-seg-active: rgba(56, 189, 248, 0.26);
+  --hig-seg-active-text: #f0f9ff;
+  --hig-input-bg: rgba(125, 211, 252, 0.065);
+  --hig-input-bg-focus: rgba(125, 211, 252, 0.11);
+  --hig-input-border: rgba(148, 216, 255, 0.14);
+  --hig-inset-shadow: rgba(2, 8, 18, 0.45);
+  --hig-inset-light: rgba(255, 255, 255, 0.06);
+  --hig-shadow: rgba(2, 8, 18, 0.7);
+  --hig-shadow-soft: rgba(2, 8, 18, 0.33);
+  --hig-top-rim-color: rgba(205, 241, 255, 0.1);
+  --hig-scroll: rgba(148, 216, 255, 0.2);
+  --hig-scroll-hover: rgba(148, 216, 255, 0.34);
+  --hig-solid-bar: #081322;
+  --hig-solid-popover: #0c1b30;
+}
+
+/* ---- Dark Grey ---- */
+html[data-theme="grey"] {
+  --hig-bg: #121214;
+  --hig-frosted: rgba(36, 36, 40, 0.74);
+  --hig-frosted-strong: rgba(44, 44, 49, 0.84);
+  --hig-frosted-solid: #1f1f23;
+  --hig-frosted-strong-solid: #26262b;
+  --hig-hairline: rgba(255, 255, 255, 0.1);
+  --hig-hairline-strong: rgba(255, 255, 255, 0.18);
+  --hig-label: #f4f4f6;
+  --hig-secondary: rgba(228, 228, 234, 0.68);
+  --hig-tertiary: rgba(200, 200, 210, 0.44);
+  --hig-glow-a: rgba(255, 255, 255, 0.06);
+  --hig-glow-b: rgba(125, 211, 252, 0.05);
+  --hig-glow-c: rgba(255, 255, 255, 0.025);
+  --hig-popover: rgba(30, 30, 34, 0.94);
+  --hig-popover-matte: rgba(30, 30, 34, 0.97);
+  --hig-bar: rgba(18, 18, 20, 0.82);
+  --hig-bar-matte: rgba(18, 18, 20, 0.92);
+  --hig-dock-top: rgba(24, 24, 27, 0.78);
+  --hig-dock-bottom: rgba(16, 16, 18, 0.95);
+  --hig-dock-matte: rgba(18, 18, 20, 0.94);
+  --hig-side-top: rgba(28, 28, 31, 0.78);
+  --hig-side-bottom: rgba(16, 16, 18, 0.92);
+  --hig-side-matte: rgba(18, 18, 20, 0.96);
+  --hig-frosted-matte: rgba(34, 34, 38, 0.92);
+  --hig-frosted-strong-matte: rgba(42, 42, 47, 0.95);
+  --hig-pill-bg: rgba(255, 255, 255, 0.08);
+  --hig-pill-border: rgba(255, 255, 255, 0.14);
+  --hig-seg-bg: rgba(0, 0, 0, 0.32);
+  --hig-seg-border: rgba(255, 255, 255, 0.1);
+  --hig-seg-active: rgba(255, 255, 255, 0.16);
+  --hig-seg-active-text: #ffffff;
+  --hig-input-bg: rgba(255, 255, 255, 0.07);
+  --hig-input-bg-focus: rgba(255, 255, 255, 0.11);
+  --hig-input-border: rgba(255, 255, 255, 0.13);
+  --hig-top-rim-color: rgba(255, 255, 255, 0.08);
+  --hig-scroll: rgba(255, 255, 255, 0.2);
+  --hig-scroll-hover: rgba(255, 255, 255, 0.34);
+  --hig-solid-bar: #18181b;
+  --hig-solid-popover: #202024;
+  --hig-shadow: rgba(0, 0, 0, 0.7);
+  --hig-shadow-soft: rgba(0, 0, 0, 0.35);
+  --hig-inset-shadow: rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="grey"],
+html[data-theme="grey"] .hig-media {
+  --c-text: #f4f4f6;
+  --c-label: #ececf0;
+  --c-sub: #cfcfd6;
+  --c-line: #d8d8e0;
+  --c-bg: #121214;
+  --c-surface: #212125;
+}
+
+html[data-theme="grey"] .hig-canvas {
+  background-color: #121214;
+}
+
+html[data-theme="grey"] body,
+html[data-theme="grey"] {
+  background-color: #121214;
+}
+
+/* ---- Light ---- */
+html[data-theme="light"] {
+  color-scheme: light;
+  --hig-bg: #f2f5f9;
+  --hig-frosted: rgba(255, 255, 255, 0.78);
+  --hig-frosted-strong: rgba(255, 255, 255, 0.9);
+  --hig-frosted-solid: #ffffff;
+  --hig-frosted-strong-solid: #ffffff;
+  --hig-frosted-soft: rgba(2, 132, 199, 0.07);
+  --hig-hairline: rgba(15, 40, 70, 0.12);
+  --hig-hairline-strong: rgba(15, 40, 70, 0.2);
+  --hig-label: #0b1626;
+  --hig-secondary: rgba(15, 30, 55, 0.7);
+  --hig-tertiary: rgba(15, 30, 55, 0.45);
+  --hig-gloss:
+    linear-gradient(158deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0.2) 30%, rgba(255, 255, 255, 0) 55%),
+    linear-gradient(0deg, rgba(2, 132, 199, 0.03) 0%, rgba(2, 132, 199, 0) 40%);
+  --hig-sheen: linear-gradient(112deg, transparent 36%, rgba(255, 255, 255, 0.7) 50%, transparent 64%);
+  --hig-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(15, 40, 70, 0.06),
+    0 1px 2px rgba(15, 40, 70, 0.06);
+  --hig-glow-a: rgba(56, 189, 248, 0.2);
+  --hig-glow-b: rgba(125, 211, 252, 0.14);
+  --hig-glow-c: rgba(45, 212, 191, 0.08);
+  --hig-popover: rgba(255, 255, 255, 0.96);
+  --hig-popover-matte: rgba(255, 255, 255, 0.98);
+  --hig-bar: rgba(247, 249, 252, 0.84);
+  --hig-bar-matte: rgba(247, 249, 252, 0.94);
+  --hig-dock-top: rgba(250, 252, 255, 0.82);
+  --hig-dock-bottom: rgba(244, 247, 251, 0.96);
+  --hig-dock-matte: rgba(246, 249, 252, 0.96);
+  --hig-side-top: rgba(250, 252, 255, 0.8);
+  --hig-side-bottom: rgba(240, 244, 249, 0.92);
+  --hig-side-matte: rgba(246, 249, 252, 0.97);
+  --hig-frosted-matte: rgba(255, 255, 255, 0.94);
+  --hig-frosted-strong-matte: rgba(255, 255, 255, 0.97);
+  --hig-pill-bg: rgba(255, 255, 255, 0.7);
+  --hig-pill-border: rgba(15, 40, 70, 0.14);
+  --hig-seg-bg: rgba(15, 40, 70, 0.07);
+  --hig-seg-border: rgba(15, 40, 70, 0.1);
+  --hig-seg-active: rgba(255, 255, 255, 0.95);
+  --hig-seg-active-text: #0b1626;
+  --hig-input-bg: rgba(255, 255, 255, 0.85);
+  --hig-input-bg-focus: #ffffff;
+  --hig-input-border: rgba(15, 40, 70, 0.16);
+  --hig-inset-shadow: rgba(15, 40, 70, 0.1);
+  --hig-inset-light: rgba(255, 255, 255, 0.8);
+  --hig-shadow: rgba(15, 40, 70, 0.22);
+  --hig-shadow-soft: rgba(15, 40, 70, 0.12);
+  --hig-top-rim-color: rgba(255, 255, 255, 0.9);
+  --hig-scroll: rgba(15, 40, 70, 0.22);
+  --hig-scroll-hover: rgba(15, 40, 70, 0.36);
+  --hig-solid-bar: #f7f9fc;
+  --hig-solid-popover: #ffffff;
+}
+
+html[data-theme="light"],
+html[data-theme="light"] body {
+  background-color: #f2f5f9;
+}
+
+html[data-theme="light"] .hig-canvas {
+  background-color: #f2f5f9;
+}
+
+html[data-theme="light"] {
+  --c-white: #0b1626;
+  --c-text: #0b1626;
+  --c-label: #1a2a40;
+  --c-sub: #34506f;
+  --c-accent-soft: #0369a1;
+  --c-accent: #0284c7;
+  --c-line: #1e3a5f;
+  --c-green: #15803d;
+  --c-orange: #b45309;
+  --c-red: #c81e1e;
+  --c-purple: #7e22ce;
+  --c-blue2: #0a63d6;
+  --c-bg: #f2f5f9;
+  --c-surface: #ffffff;
+  --c-logo-ring: #0b3a5c;
+}
+
+/* Art-backed regions keep the dark palette in the light theme */
+html[data-theme="light"] .hig-media {
+  --hig-gloss:
+    linear-gradient(158deg, rgba(255, 255, 255, 0.17) 0%, rgba(255, 255, 255, 0.055) 24%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(0deg, rgba(125, 211, 252, 0.075) 0%, rgba(125, 211, 252, 0) 40%);
+  --hig-sheen: linear-gradient(112deg, transparent 36%, rgba(255, 255, 255, 0.34) 50%, transparent 64%);
+  --hig-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1px 0 rgba(2, 8, 18, 0.38),
+    inset 0 0 16px rgba(125, 211, 252, 0.075);
+  --hig-pill-bg: rgba(125, 211, 252, 0.09);
+  --hig-pill-border: rgba(148, 216, 255, 0.18);
+  --hig-hairline-strong: rgba(165, 226, 255, 0.22);
+  --hig-popover: rgba(10, 22, 38, 0.92);
+  --hig-shadow: rgba(2, 8, 18, 0.7);
+  --hig-seg-bg: rgba(9, 21, 37, 0.72);
+  --hig-seg-border: rgba(148, 216, 255, 0.12);
+  --hig-seg-active: rgba(56, 189, 248, 0.26);
+  --hig-seg-active-text: #f0f9ff;
+  --hig-shadow-soft: rgba(2, 8, 18, 0.33);
+  --hig-inset-shadow: rgba(2, 8, 18, 0.45);
+  --hig-inset-light: rgba(255, 255, 255, 0.06);
+  color: #f0f7ff;
+}
+
+html[data-theme="light"] .hig-hero-screen {
+  border-radius: 0 0 28px 28px;
 }

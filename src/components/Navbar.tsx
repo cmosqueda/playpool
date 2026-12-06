@@ -41,7 +41,7 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => setMobileSheetOpen(true)}
-            className="hig-pill hig-press inline-flex h-10 w-10 items-center justify-center rounded-full text-[#f0f7ff]"
+            className="hig-pill hig-press inline-flex h-10 w-10 items-center justify-center rounded-full text-(--c-text)"
             aria-label="Open menu"
           >
             <Menu className="h-[19px] w-[19px]" />
@@ -54,7 +54,7 @@ export function Navbar() {
           <Link
             to="/settings"
             aria-label="Settings"
-            className="hig-pill hig-press inline-flex h-10 w-10 items-center justify-center rounded-full text-[#f0f7ff]"
+            className="hig-pill hig-press inline-flex h-10 w-10 items-center justify-center rounded-full text-(--c-text)"
           >
             <Settings className="h-[19px] w-[19px]" />
           </Link>
@@ -75,7 +75,7 @@ export function Navbar() {
                   to={item.to}
                   params={item.params}
                   activeProps={{ className: 'hig-segmented-active font-semibold' }}
-                  className="hig-press rounded-full px-3 py-1 text-[13px] font-medium text-[#cbe5fc]/70 transition-colors hover:text-[#f0f7ff] lg:px-3.5"
+                  className="hig-press rounded-full px-3 py-1 text-[13px] font-medium text-(--c-sub)/70 transition-colors hover:text-(--c-text) lg:px-3.5"
                 >
                   {item.label}
                 </Link>
@@ -84,7 +84,7 @@ export function Navbar() {
                   key={item.label}
                   to={item.to}
                   activeProps={{ className: 'hig-segmented-active font-semibold' }}
-                  className="hig-press rounded-full px-3 py-1 text-[13px] font-medium text-[#cbe5fc]/70 transition-colors hover:text-[#f0f7ff] lg:px-3.5"
+                  className="hig-press rounded-full px-3 py-1 text-[13px] font-medium text-(--c-sub)/70 transition-colors hover:text-(--c-text) lg:px-3.5"
                 >
                   {item.label}
                 </Link>
@@ -116,7 +116,7 @@ export function Navbar() {
               className="hig-frosted-popover hig-sheet-enter w-full rounded-t-[28px] px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-3"
             >
               {/* iOS Grabber Pill */}
-              <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/25" />
+              <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-(--c-white)/25" />
 
               <div className="mb-4 flex items-center justify-between">
                 <PlayPoolLogo size="sm" />
@@ -124,7 +124,7 @@ export function Navbar() {
                   type="button"
                   onClick={() => setMobileSheetOpen(false)}
                   aria-label="Close menu"
-                  className="hig-pill flex h-8 w-8 items-center justify-center rounded-full text-[#d4ecff]"
+                  className="hig-pill flex h-8 w-8 items-center justify-center rounded-full text-(--c-sub)"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -136,7 +136,7 @@ export function Navbar() {
                     label: 'Movies',
                     sub: 'Trending & top rated films',
                     icon: Film,
-                    color: 'text-[#7dd3fc] bg-[#38bdf8]/15',
+                    color: 'text-(--c-accent) bg-[#38bdf8]/15',
                     to: '/browse/$category' as const,
                     params: { category: 'movie' },
                   },
@@ -152,7 +152,7 @@ export function Navbar() {
                     label: 'Anime',
                     sub: 'SUB & DUB with AniList sync',
                     icon: Sparkles,
-                    color: 'text-[#d98fff] bg-[#bf5af2]/15',
+                    color: 'text-(--c-purple) bg-(--c-purple)/15',
                     to: '/browse/$category' as const,
                     params: { category: 'anime' },
                   },
@@ -160,14 +160,14 @@ export function Navbar() {
                     label: 'HLS.js Studio',
                     sub: 'Captured & custom .m3u8 streams',
                     icon: Radio,
-                    color: 'text-[#30d158] bg-[#30d158]/15',
+                    color: 'text-(--c-green) bg-(--c-green)/15',
                     to: '/hls' as const,
                   },
                   {
                     label: 'Settings & Ad Shield',
                     sub: 'Render quality, storage & sources',
                     icon: ShieldCheck,
-                    color: 'text-[#ff9f0a] bg-[#ff9f0a]/15',
+                    color: 'text-(--c-orange) bg-(--c-orange)/15',
                     to: '/settings' as const,
                   },
                 ].map((entry) => {
@@ -178,47 +178,47 @@ export function Navbar() {
                       to={entry.to}
                       params={entry.params}
                       onClick={() => setMobileSheetOpen(false)}
-                      className="hig-press flex items-center justify-between gap-3 rounded-[16px] bg-white/[0.045] px-3.5 py-3 active:bg-white/[0.09]"
+                      className="hig-press flex items-center justify-between gap-3 rounded-[16px] bg-(--c-white)/[0.045] px-3.5 py-3 active:bg-(--c-white)/[0.09]"
                     >
                       <div className="flex items-center gap-3">
                         <span className={`flex h-9 w-9 items-center justify-center rounded-[11px] ${entry.color}`}>
                           <Icon className="h-4.5 w-4.5" />
                         </span>
                         <div>
-                          <p className="text-[14.5px] font-semibold text-white">{entry.label}</p>
-                          <p className="text-[12px] text-[#c8e3fa]/55">{entry.sub}</p>
+                          <p className="text-[14.5px] font-semibold text-(--c-white)">{entry.label}</p>
+                          <p className="text-[12px] text-(--c-sub)/55">{entry.sub}</p>
                         </div>
                       </div>
-                      <ChevronRight className="h-4 w-4 text-[#c8e3fa]/40" />
+                      <ChevronRight className="h-4 w-4 text-(--c-sub)/40" />
                     </Link>
                   ) : (
                     <Link
                       key={entry.label}
                       to={entry.to}
                       onClick={() => setMobileSheetOpen(false)}
-                      className="hig-press flex items-center justify-between gap-3 rounded-[16px] bg-white/[0.045] px-3.5 py-3 active:bg-white/[0.09]"
+                      className="hig-press flex items-center justify-between gap-3 rounded-[16px] bg-(--c-white)/[0.045] px-3.5 py-3 active:bg-(--c-white)/[0.09]"
                     >
                       <div className="flex items-center gap-3">
                         <span className={`flex h-9 w-9 items-center justify-center rounded-[11px] ${entry.color}`}>
                           <Icon className="h-4.5 w-4.5" />
                         </span>
                         <div>
-                          <p className="text-[14.5px] font-semibold text-white">{entry.label}</p>
-                          <p className="text-[12px] text-[#c8e3fa]/55">{entry.sub}</p>
+                          <p className="text-[14.5px] font-semibold text-(--c-white)">{entry.label}</p>
+                          <p className="text-[12px] text-(--c-sub)/55">{entry.sub}</p>
                         </div>
                       </div>
-                      <ChevronRight className="h-4 w-4 text-[#c8e3fa]/40" />
+                      <ChevronRight className="h-4 w-4 text-(--c-sub)/40" />
                     </Link>
                   );
                 })}
               </div>
 
-              <div className="mt-4 flex items-center justify-center gap-4 border-t border-white/[0.08] pt-3.5 text-[12px] text-[#bae6fd]/65">
-                <button type="button" onClick={() => openPolicy('privacy')} className="hover:text-white">
+              <div className="mt-4 flex items-center justify-center gap-4 border-t border-(--c-white)/[0.08] pt-3.5 text-[12px] text-(--c-accent-soft)/65">
+                <button type="button" onClick={() => openPolicy('privacy')} className="hover:text-(--c-white)">
                   Privacy Policy
                 </button>
-                <span className="text-white/20">·</span>
-                <button type="button" onClick={() => openPolicy('terms')} className="hover:text-white">
+                <span className="text-(--c-white)/20">·</span>
+                <button type="button" onClick={() => openPolicy('terms')} className="hover:text-(--c-white)">
                   Terms &amp; Conditions
                 </button>
               </div>

@@ -19,7 +19,7 @@ export function MobileBottomNav() {
       {/* Subtle bottom vignette matching Apple TV / iOS cinema reference */}
       <div
         aria-hidden="true"
-        className={`hig-dock-vignette pointer-events-none fixed inset-x-0 bottom-0 z-40 h-20 bg-gradient-to-t from-[#030811] via-[#050b14]/70 to-transparent md:hidden ${hidden ? 'hig-dock-hidden' : ''}`}
+        className={`hig-dock-vignette pointer-events-none fixed inset-x-0 bottom-0 z-40 h-20 bg-gradient-to-t from-(--c-bg) via-(--c-bg)/70 to-transparent md:hidden ${hidden ? 'hig-dock-hidden' : ''}`}
       />
 
       <nav
@@ -35,7 +35,7 @@ export function MobileBottomNav() {
           >
             <span
               className={`flex h-8 w-10 items-center justify-center rounded-full transition-colors ${
-                isHome ? 'hig-tab-icon-active text-white' : 'text-[#b8d8f4]/55'
+                isHome ? 'hig-tab-icon-active text-(--c-white)' : 'text-(--c-sub)/55'
               }`}
             >
               <Home className="h-5 w-5" strokeWidth={isHome ? 2.25 : 1.75} />
@@ -58,7 +58,7 @@ export function MobileBottomNav() {
           >
             <span
               className={`flex h-8 w-10 items-center justify-center rounded-full transition-colors ${
-                isBrowse ? 'hig-tab-icon-active text-white' : 'text-[#b8d8f4]/55'
+                isBrowse ? 'hig-tab-icon-active text-(--c-white)' : 'text-(--c-sub)/55'
               }`}
             >
               <Clapperboard className="h-5 w-5" strokeWidth={isBrowse ? 2.25 : 1.75} />
@@ -81,7 +81,7 @@ export function MobileBottomNav() {
           >
             <span
               className={`flex h-8 w-10 items-center justify-center rounded-full transition-colors ${
-                searchOpen ? 'hig-tab-icon-active text-white' : 'text-[#b8d8f4]/55'
+                searchOpen ? 'hig-tab-icon-active text-(--c-white)' : 'text-(--c-sub)/55'
               }`}
             >
               <Search className="h-5 w-5" strokeWidth={searchOpen ? 2.25 : 1.75} />
@@ -103,7 +103,7 @@ export function MobileBottomNav() {
           >
             <span
               className={`flex h-8 w-10 items-center justify-center rounded-full transition-colors ${
-                isLibrary ? 'hig-tab-icon-active text-white' : 'text-[#b8d8f4]/55'
+                isLibrary ? 'hig-tab-icon-active text-(--c-white)' : 'text-(--c-sub)/55'
               }`}
             >
               <Layers className="h-5 w-5" strokeWidth={isLibrary ? 2.25 : 1.75} />

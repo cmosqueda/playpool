@@ -26,12 +26,12 @@ function ToastCard({ item }: { item: ToastItem }) {
 
   const iconMeta =
     item.variant === 'success'
-      ? { Icon: CheckCircle2, bg: 'bg-[#30d158]/15 text-[#30d158]', bar: 'bg-[#30d158]' }
+      ? { Icon: CheckCircle2, bg: 'bg-(--c-green)/15 text-(--c-green)', bar: 'bg-(--c-green)' }
       : item.variant === 'warning'
-        ? { Icon: AlertTriangle, bg: 'bg-[#ff9f0a]/15 text-[#ff9f0a]', bar: 'bg-[#ff9f0a]' }
+        ? { Icon: AlertTriangle, bg: 'bg-(--c-orange)/15 text-(--c-orange)', bar: 'bg-(--c-orange)' }
         : item.variant === 'error'
-          ? { Icon: XCircle, bg: 'bg-[#ff453a]/15 text-[#ff453a]', bar: 'bg-[#ff453a]' }
-          : { Icon: Info, bg: 'bg-[#38bdf8]/18 text-[#7dd3fc]', bar: 'bg-[#38bdf8]' };
+          ? { Icon: XCircle, bg: 'bg-(--c-red)/15 text-(--c-red)', bar: 'bg-(--c-red)' }
+          : { Icon: Info, bg: 'bg-[#38bdf8]/18 text-(--c-accent)', bar: 'bg-[#38bdf8]' };
 
   const Icon = iconMeta.Icon;
 
@@ -98,11 +98,11 @@ function ToastCard({ item }: { item: ToastItem }) {
         <Icon className="h-4 w-4" />
       </span>
       <div className="min-w-0 flex-1 pt-0.5">
-        <p className="text-[13.5px] font-semibold leading-snug text-[#f5f5f7] md:text-[13px]">
+        <p className="text-[13.5px] font-semibold leading-snug text-(--c-text) md:text-[13px]">
           {item.title}
         </p>
         {item.description && (
-          <p className="mt-0.5 text-[12.5px] leading-snug text-[#ebebf5]/65 md:text-[12px]">
+          <p className="mt-0.5 text-[12.5px] leading-snug text-(--c-label)/65 md:text-[12px]">
             {item.description}
           </p>
         )}
@@ -111,7 +111,7 @@ function ToastCard({ item }: { item: ToastItem }) {
         type="button"
         onClick={leave}
         aria-label="Dismiss notification"
-        className="rounded-full p-1.5 text-[#ebebf5]/45 transition hover:bg-white/[0.1] hover:text-white"
+        className="rounded-full p-1.5 text-(--c-label)/45 transition hover:bg-(--c-white)/[0.1] hover:text-(--c-white)"
       >
         <X className="h-3.5 w-3.5" />
       </button>
@@ -124,7 +124,7 @@ function ToastCard({ item }: { item: ToastItem }) {
       )}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1.5 h-1 w-9 -translate-x-1/2 rounded-full bg-white/20 md:hidden"
+        className="pointer-events-none absolute left-1/2 top-1.5 h-1 w-9 -translate-x-1/2 rounded-full bg-(--c-white)/20 md:hidden"
       />
     </div>
   );

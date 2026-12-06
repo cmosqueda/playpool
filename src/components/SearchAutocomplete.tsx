@@ -36,7 +36,7 @@ function HighlightMatch({ text, query }: { text: string; query: string }) {
   return (
     <>
       {text.slice(0, idx)}
-      <span className="font-semibold text-white">{text.slice(idx, idx + q.length)}</span>
+      <span className="font-semibold text-(--c-white)">{text.slice(idx, idx + q.length)}</span>
       {text.slice(idx + q.length)}
     </>
   );
@@ -260,7 +260,7 @@ export function SearchAutocomplete({
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <div className="relative flex items-center">
-        <Search className="pointer-events-none absolute left-3 z-10 h-3.5 w-3.5 text-[#ebebf5]/45" />
+        <Search className="pointer-events-none absolute left-3 z-10 h-3.5 w-3.5 text-(--c-label)/45" />
 
         {/* Inline ghost autofill layer */}
         {ghostSuffix && open && (
@@ -269,7 +269,7 @@ export function SearchAutocomplete({
             className="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre pl-8 pr-14 text-[13px]"
           >
             <span className="invisible">{value}</span>
-            <span className="truncate text-[#ebebf5]/32">{ghostSuffix}</span>
+            <span className="truncate text-(--c-label)/32">{ghostSuffix}</span>
           </div>
         )}
 
@@ -306,12 +306,12 @@ export function SearchAutocomplete({
                 inputRef.current?.focus();
               }}
               aria-label="Clear search"
-              className="rounded-full p-0.5 text-[#ebebf5]/45 hover:bg-white/[0.1] hover:text-white"
+              className="rounded-full p-0.5 text-(--c-label)/45 hover:bg-(--c-white)/[0.1] hover:text-(--c-white)"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           ) : enableGlobalShortcut ? (
-            <kbd className="hidden rounded bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-medium text-[#ebebf5]/45 sm:inline-block">
+            <kbd className="hidden rounded bg-(--c-white)/[0.08] px-1.5 py-0.5 text-[10px] font-medium text-(--c-label)/45 sm:inline-block">
               ⌘K
             </kbd>
           ) : null}
@@ -334,7 +334,7 @@ export function SearchAutocomplete({
             {!value.trim() ? (
               <div className="p-2">
                 <div className="flex items-center justify-between px-2.5 py-1.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/50">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-(--c-label)/50">
                     Recent Searches
                   </span>
                   <button
@@ -343,7 +343,7 @@ export function SearchAutocomplete({
                       clearRecentSearches();
                       setRecent([]);
                     }}
-                    className="text-[11px] font-medium text-[#7dd3fc] hover:underline"
+                    className="text-[11px] font-medium text-(--c-accent) hover:underline"
                   >
                     Clear
                   </button>
@@ -360,11 +360,11 @@ export function SearchAutocomplete({
                       }}
                       className={`flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left text-[13px] transition ${
                         idx === activeIndex
-                          ? 'bg-white/[0.16] text-white'
-                          : 'text-[#ebebf5]/85 hover:bg-white/[0.1] hover:text-white'
+                          ? 'bg-(--c-white)/[0.16] text-(--c-white)'
+                          : 'text-(--c-label)/85 hover:bg-(--c-white)/[0.1] hover:text-(--c-white)'
                       }`}
                     >
-                      <Clock className="h-3.5 w-3.5 shrink-0 text-[#ebebf5]/45" />
+                      <Clock className="h-3.5 w-3.5 shrink-0 text-(--c-label)/45" />
                       <span className="truncate">{q}</span>
                     </button>
                   ))}
@@ -373,18 +373,18 @@ export function SearchAutocomplete({
             ) : (
               <div className="p-2">
                 {ghostSuffix && (
-                  <div className="mb-1.5 flex items-center justify-between rounded-[10px] bg-white/[0.08] px-2.5 py-1.5 text-[11px] text-[#ebebf5]/75">
+                  <div className="mb-1.5 flex items-center justify-between rounded-[10px] bg-(--c-white)/[0.08] px-2.5 py-1.5 text-[11px] text-(--c-label)/75">
                     <span className="truncate">
-                      Autofill: <strong className="text-white">{completion}</strong>
+                      Autofill: <strong className="text-(--c-white)">{completion}</strong>
                     </span>
-                    <kbd className="ml-2 shrink-0 rounded bg-white/[0.12] px-1.5 py-0.5 text-[10px] text-white">
+                    <kbd className="ml-2 shrink-0 rounded bg-(--c-white)/[0.12] px-1.5 py-0.5 text-[10px] text-(--c-white)">
                       Tab
                     </kbd>
                   </div>
                 )}
 
                 {suggestions.length === 0 && !loading ? (
-                  <div className="px-3 py-5 text-center text-[13px] text-[#ebebf5]/60">
+                  <div className="px-3 py-5 text-center text-[13px] text-(--c-label)/60">
                     No instant matches for “{value.trim()}”
                   </div>
                 ) : (
@@ -400,11 +400,11 @@ export function SearchAutocomplete({
 
                       const badge =
                         item.matchReason === 'semantic'
-                          ? { label: 'Related', color: 'bg-[#38bdf8]/20 text-[#7dd3fc]' }
+                          ? { label: 'Related', color: 'bg-[#38bdf8]/20 text-(--c-accent)' }
                           : item.matchReason === 'fuzzy'
-                            ? { label: 'Similar', color: 'bg-[#ff9f0a]/20 text-[#ffb340]' }
+                            ? { label: 'Similar', color: 'bg-(--c-orange)/20 text-[#ffb340]' }
                             : item.matchReason === 'fulltext'
-                              ? { label: 'Plot', color: 'bg-[#bf5af2]/20 text-[#d98fff]' }
+                              ? { label: 'Plot', color: 'bg-(--c-purple)/20 text-(--c-purple)' }
                               : null;
 
                       return (
@@ -415,10 +415,10 @@ export function SearchAutocomplete({
                           onClick={() => selectSuggestion(item)}
                           onMouseEnter={() => setActiveIndex(idx)}
                           className={`flex w-full items-center gap-3 rounded-[12px] p-2 text-left transition ${
-                            isSelected ? 'bg-white/[0.16]' : 'hover:bg-white/[0.1]'
+                            isSelected ? 'bg-(--c-white)/[0.16]' : 'hover:bg-(--c-white)/[0.1]'
                           }`}
                         >
-                          <div className="flex h-12 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-[#1c1c1e] ring-1 ring-white/[0.12]">
+                          <div className="flex h-12 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-(--c-surface) ring-1 ring-(--c-white)/[0.12]">
                             {item.posterUrl ? (
                               <img
                                 src={item.posterUrl}
@@ -427,14 +427,14 @@ export function SearchAutocomplete({
                                 className="h-full w-full object-cover"
                               />
                             ) : (
-                              <Film className="h-3.5 w-3.5 text-[#ebebf5]/35" />
+                              <Film className="h-3.5 w-3.5 text-(--c-label)/35" />
                             )}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-[13px] text-[#f5f5f7]">
+                            <p className="truncate text-[13px] text-(--c-text)">
                               <HighlightMatch text={item.title} query={value} />
                             </p>
-                            <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#ebebf5]/60">
+                            <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-(--c-label)/60">
                               <span>{typeLabel}</span>
                               {item.releaseYear && (
                                 <>
@@ -445,8 +445,8 @@ export function SearchAutocomplete({
                               {item.rating ? (
                                 <>
                                   <span>·</span>
-                                  <span className="inline-flex items-center gap-0.5 text-[#ebebf5]/85">
-                                    <Star className="h-2.5 w-2.5 fill-current text-[#ff9f0a]" />
+                                  <span className="inline-flex items-center gap-0.5 text-(--c-label)/85">
+                                    <Star className="h-2.5 w-2.5 fill-current text-(--c-orange)" />
                                     {item.rating.toFixed(1)}
                                   </span>
                                 </>
@@ -466,7 +466,7 @@ export function SearchAutocomplete({
                   </div>
                 )}
 
-                <div className="mt-1.5 border-t border-white/[0.1] pt-1.5">
+                <div className="mt-1.5 border-t border-(--c-white)/[0.1] pt-1.5">
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
@@ -474,8 +474,8 @@ export function SearchAutocomplete({
                     onMouseEnter={() => setActiveIndex(suggestions.length)}
                     className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-2 text-[12px] font-medium transition ${
                       activeIndex === suggestions.length
-                        ? 'bg-[#38bdf8]/20 text-white'
-                        : 'text-[#7dd3fc] hover:bg-[#7dd3fc]/10'
+                        ? 'bg-[#38bdf8]/20 text-(--c-white)'
+                        : 'text-(--c-accent) hover:bg-(--c-accent)/10'
                     }`}
                   >
                     <span className="flex items-center gap-1.5 truncate">

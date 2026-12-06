@@ -67,7 +67,7 @@ export const MediaCard = memo(function MediaCard({
     >
       {/* Apple HIG Opal Poster Tile — compositor-only spring lift + tactile press recoil */}
       <div
-        className={`hig-card-tile relative aspect-[2/3] w-full overflow-hidden bg-[#0b1829] ring-1 ring-[#94d8ff]/[0.14] ${
+        className={`hig-media hig-card-tile relative aspect-[2/3] w-full overflow-hidden bg-(--c-surface) ring-1 ring-(--c-line)/[0.14] ${
           compact ? 'rounded-[14px]' : 'rounded-[16px]'
         }`}
       >
@@ -82,9 +82,9 @@ export const MediaCard = memo(function MediaCard({
             className="h-full w-full object-cover transition-opacity duration-200 group-hover:opacity-90"
           />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#0d1d32] p-3 text-center">
-            <Film className="h-7 w-7 text-[#7dd3fc]/30" />
-            <span className="line-clamp-3 text-[11px] font-medium text-[#d4eaff]/55">
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-(--c-surface) p-3 text-center">
+            <Film className="h-7 w-7 text-(--c-accent)/30" />
+            <span className="line-clamp-3 text-[11px] font-medium text-(--c-sub)/55">
               {item.title}
             </span>
           </div>
@@ -93,7 +93,7 @@ export const MediaCard = memo(function MediaCard({
         {/* Lightweight matte opal badges */}
         {item.mediaType === 'anime' && (isAnimeMovie || item.hasDub) && (
           <span
-            className={`absolute left-1.5 top-1.5 rounded-full bg-[#061222]/85 font-semibold tracking-wide text-[#bae6fd] ring-1 ring-[#7dd3fc]/25 ${
+            className={`absolute left-1.5 top-1.5 rounded-full bg-[#061222]/85 font-semibold tracking-wide text-(--c-accent-soft) ring-1 ring-(--c-accent)/25 ${
               compact ? 'px-1.5 py-0.5 text-[9px]' : 'left-2 top-2 px-2 py-0.5 text-[10px]'
             }`}
           >
@@ -110,8 +110,8 @@ export const MediaCard = memo(function MediaCard({
             compact ? 'h-7 w-7' : 'h-8 w-8'
           } ${
             saved
-              ? 'bg-[#38bdf8] text-[#031320] ring-1 ring-[#bae6fd]/60'
-              : 'bg-[#061222]/78 text-[#e0f2fe] opacity-0 ring-1 ring-[#94d8ff]/22 hover:bg-[#0b1f38] group-hover:opacity-100 [@media(hover:none)]:opacity-100'
+              ? 'bg-[#38bdf8] text-[#031320] ring-1 ring-(--c-accent-soft)/60'
+              : 'bg-[#061222]/78 text-(--c-sub) opacity-0 ring-1 ring-(--c-line)/22 hover:bg-[#0b1f38] group-hover:opacity-100 [@media(hover:none)]:opacity-100'
           }`}
         >
           {saved ? (
@@ -123,7 +123,7 @@ export const MediaCard = memo(function MediaCard({
 
         {/* Centered play glyph on desktop hover */}
         <div className="pointer-events-none absolute inset-0 hidden items-center justify-center bg-[#040c18]/28 opacity-0 transition-opacity duration-200 group-hover:opacity-100 md:flex">
-          <div className="flex h-11 w-11 scale-90 items-center justify-center rounded-full bg-[#e6f6ff]/95 text-[#041320] shadow-md transition-transform duration-200 group-hover:scale-100">
+          <div className="flex h-11 w-11 scale-90 items-center justify-center rounded-full bg-(--c-text)/95 text-[#041320] shadow-md transition-transform duration-200 group-hover:scale-100">
             <Play className="ml-0.5 h-5 w-5 fill-current" />
           </div>
         </div>
@@ -132,31 +132,31 @@ export const MediaCard = memo(function MediaCard({
       {/* Apple HIG Typography Hierarchy */}
       <div className="space-y-0.5 px-0.5">
         <h3
-          className={`line-clamp-1 font-medium tracking-[-0.012em] text-[#f0f7ff] transition-colors group-hover:text-[#7dd3fc] ${
+          className={`line-clamp-1 font-medium tracking-[-0.012em] text-(--c-text) transition-colors group-hover:text-(--c-accent) ${
             compact ? 'text-[12.5px] sm:text-[13.5px]' : 'text-[13.5px] sm:text-[14px]'
           }`}
         >
           {item.title}
         </h3>
         {subtitleOverride ? (
-          <p className="line-clamp-1 text-[11px] font-medium text-[#c8e3fa]/55">{subtitleOverride}</p>
+          <p className="line-clamp-1 text-[11px] font-medium text-(--c-sub)/55">{subtitleOverride}</p>
         ) : (
           <div
-            className={`flex items-center gap-1 text-[#c8e3fa]/60 ${
+            className={`flex items-center gap-1 text-(--c-sub)/60 ${
               compact ? 'text-[11px]' : 'gap-1.5 text-[12px]'
             }`}
           >
             <span className="truncate">{typeLabel}</span>
             {item.releaseYear && (
               <>
-                <span className="text-[#94d8ff]/30">·</span>
+                <span className="text-(--c-line)/30">·</span>
                 <span>{item.releaseYear}</span>
               </>
             )}
             {item.rating && !compact ? (
               <>
-                <span className="text-[#94d8ff]/30">·</span>
-                <span className="inline-flex items-center gap-0.5 text-[#e2f2ff]/80">
+                <span className="text-(--c-line)/30">·</span>
+                <span className="inline-flex items-center gap-0.5 text-(--c-sub)/80">
                   <Star className="h-3 w-3 fill-current text-[#fbbf24]" />
                   {item.rating.toFixed(1)}
                 </span>

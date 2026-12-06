@@ -155,7 +155,7 @@ export function HeroSpotlightCarousel({
           dragMovedRef.current = false;
         }
       }}
-      className="group hig-hero-screen relative isolate select-none overflow-hidden bg-[#050b14] outline-none touch-pan-y"
+      className="group hig-media hig-hero-screen relative isolate select-none overflow-hidden bg-(--c-bg) outline-none touch-pan-y"
     >
       {items.map((hero, idx) => {
         const active = idx === safeIndex;
@@ -171,9 +171,9 @@ export function HeroSpotlightCarousel({
       })}
 
       {/* Scrims keep text legible on any artwork */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050b14] via-[#050b14]/45 to-[#050b14]/10" />
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-[#050b14]/70 to-transparent" />
-      <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-r from-[#050b14]/85 via-[#050b14]/25 to-transparent landscape:block" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-(--c-bg) via-(--c-bg)/45 to-(--c-bg)/10" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-(--c-bg)/70 to-transparent" />
+      <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-r from-(--c-bg)/85 via-(--c-bg)/25 to-transparent landscape:block" />
 
       {topSlot && <div className="absolute inset-x-0 top-0 z-20 px-4 pt-3 sm:px-6 md:hidden">{topSlot}</div>}
 
@@ -185,13 +185,13 @@ export function HeroSpotlightCarousel({
             key={hero.id}
             className="hig-view-fade absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-3 px-5 pb-[calc(92px+env(safe-area-inset-bottom))] text-center md:items-start md:px-10 md:pb-16 md:text-left side:px-14 side:pb-20 lg:px-14"
           >
-            <div className="flex flex-wrap items-center justify-center gap-2 text-[12px] font-medium text-[#d4ecff]/85 md:justify-start">
-              <span className="rounded-full bg-white/[0.14] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-white backdrop-blur-sm">
+            <div className="flex flex-wrap items-center justify-center gap-2 text-[12px] font-medium text-(--c-sub)/85 md:justify-start">
+              <span className="rounded-full bg-(--c-white)/[0.14] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-(--c-white) backdrop-blur-sm">
                 {getTypeLabel(hero)}
               </span>
               {hero.releaseYear && <span>{hero.releaseYear}</span>}
               {hero.genres.length > 0 && (
-                <span className="text-[#d4ecff]/70">{hero.genres.slice(0, 2).join(' · ')}</span>
+                <span className="text-(--c-sub)/70">{hero.genres.slice(0, 2).join(' · ')}</span>
               )}
               {hero.rating ? (
                 <span className="inline-flex items-center gap-1">
@@ -201,12 +201,12 @@ export function HeroSpotlightCarousel({
               ) : null}
             </div>
 
-            <h1 className="line-clamp-2 max-w-[18ch] pb-1 text-[34px] font-bold leading-[1.1] tracking-[-0.03em] text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.6)] md:max-w-[22ch] md:text-[48px] lg:text-[60px]">
+            <h1 className="line-clamp-2 max-w-[18ch] pb-1 text-[34px] font-bold leading-[1.1] tracking-[-0.03em] text-(--c-white) drop-shadow-[0_2px_16px_rgba(0,0,0,0.6)] md:max-w-[22ch] md:text-[48px] lg:text-[60px]">
               {hero.title}
             </h1>
 
             {hero.overview && (
-              <p className="line-clamp-2 max-w-[34ch] text-[13.5px] leading-snug text-[#e3f1ff]/75 md:line-clamp-3 md:max-w-xl md:text-[15.5px] md:leading-relaxed">
+              <p className="line-clamp-2 max-w-[34ch] text-[13.5px] leading-snug text-(--c-sub)/75 md:line-clamp-3 md:max-w-xl md:text-[15.5px] md:leading-relaxed">
                 {hero.overview}
               </p>
             )}
@@ -227,7 +227,7 @@ export function HeroSpotlightCarousel({
                 params={{ type: hero.mediaType, id: hero.externalId }}
                 draggable={false}
                 aria-label={`More about ${hero.title}`}
-                className="hig-pill hig-press hidden h-12 items-center gap-2 rounded-full px-5 text-[14px] font-medium text-white md:inline-flex"
+                className="hig-pill hig-press hidden h-12 items-center gap-2 rounded-full px-5 text-[14px] font-medium text-(--c-white) md:inline-flex"
               >
                 <Info className="h-4 w-4" />
                 Details
@@ -238,7 +238,7 @@ export function HeroSpotlightCarousel({
                 onClick={() => void onToggleWatchlist(hero)}
                 aria-label={inWatchlist ? 'Remove from Up Next' : 'Add to Up Next'}
                 className={`hig-pill hig-press flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${
-                  inWatchlist ? 'text-[#5ee07d]' : 'text-white'
+                  inWatchlist ? 'text-(--c-green)' : 'text-(--c-white)'
                 }`}
               >
                 {inWatchlist ? <Check className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
@@ -254,7 +254,7 @@ export function HeroSpotlightCarousel({
             type="button"
             onClick={goPrev}
             aria-label="Previous featured title"
-            className="hig-pill absolute left-5 top-1/2 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-white opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 md:[@media(hover:hover)]:flex"
+            className="hig-pill absolute left-5 top-1/2 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-(--c-white) opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 md:[@media(hover:hover)]:flex"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
@@ -262,7 +262,7 @@ export function HeroSpotlightCarousel({
             type="button"
             onClick={goNext}
             aria-label="Next featured title"
-            className="hig-pill absolute right-5 top-1/2 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-white opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 md:[@media(hover:hover)]:flex"
+            className="hig-pill absolute right-5 top-1/2 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-(--c-white) opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 md:[@media(hover:hover)]:flex"
           >
             <ChevronRight className="h-5 w-5" />
           </button>
@@ -276,7 +276,7 @@ export function HeroSpotlightCarousel({
                 aria-label={`Show ${item.title}`}
                 aria-current={idx === safeIndex}
                 className={`h-1.5 rounded-full transition-[width,background-color] duration-500 ease-[var(--hig-sheet)] ${
-                  idx === safeIndex ? 'w-6 bg-white' : 'w-1.5 bg-white/35 hover:bg-white/60'
+                  idx === safeIndex ? 'w-6 bg-white' : 'w-1.5 bg-(--c-white)/35 hover:bg-(--c-white)/60'
                 }`}
               />
             ))}

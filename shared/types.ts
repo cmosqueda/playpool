@@ -64,7 +64,14 @@ export interface CastMember {
   sublabel?: string | null;
 }
 
+export interface TrailerInfo {
+  site: 'youtube';
+  /** 11-character YouTube video id */
+  key: string;
+}
+
 export interface MediaDetail extends MediaItem {
+  trailer?: TrailerInfo | null;
   seasons: SeasonSummary[];
   episodes: EpisodeItem[];
   studios?: string[];

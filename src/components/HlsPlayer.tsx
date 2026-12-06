@@ -252,7 +252,7 @@ export function HlsPlayer({
 
   return (
     <div className="hig-view-fade space-y-3">
-      <div className="relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden rounded-none bg-[#040a12] ring-1 ring-[#94d8ff]/[0.16] sm:mx-0 sm:w-full sm:rounded-[22px]">
+      <div className="hig-media relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden rounded-none bg-[#040a12] ring-1 ring-(--c-line)/[0.16] sm:mx-0 sm:w-full sm:rounded-[22px]">
         {streamUrl ? (
           <>
             <video
@@ -265,9 +265,9 @@ export function HlsPlayer({
             />
 
             {loading && !error && (
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-[#050b14]/70">
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-(--c-bg)/70">
                 <BrandLoader size={40} />
-                <span className="text-[13px] font-medium text-[#d4ecff]/85">
+                <span className="text-[13px] font-medium text-(--c-sub)/85">
                   {useProxyRelay
                     ? `Relaying ${title} via HLS Proxy…`
                     : `Loading ${title}…`}
@@ -276,9 +276,9 @@ export function HlsPlayer({
             )}
 
             {error && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#07111f]/95 p-6 text-center">
-                <AlertTriangle className="h-8 w-8 text-[#ff9f0a]" />
-                <p className="max-w-md text-[14px] text-[#f0f7ff]">{error}</p>
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-(--c-bg)/95 p-6 text-center">
+                <AlertTriangle className="h-8 w-8 text-(--c-orange)" />
+                <p className="max-w-md text-[14px] text-(--c-text)">{error}</p>
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <button
                     type="button"
@@ -295,18 +295,18 @@ export function HlsPlayer({
                       setUseProxyRelay((p) => !p);
                       setReloadNonce((n) => n + 1);
                     }}
-                    className="hig-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-medium text-[#f0f7ff]"
+                    className="hig-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-medium text-(--c-text)"
                   >
-                    <Wifi className="h-3.5 w-3.5 text-[#7dd3fc]" />
+                    <Wifi className="h-3.5 w-3.5 text-(--c-accent)" />
                     {useProxyRelay ? 'Try Direct Mode' : 'Try Proxy Relay'}
                   </button>
                   {onSwitchToEmbed && (
                     <button
                       type="button"
                       onClick={onSwitchToEmbed}
-                      className="hig-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-medium text-[#f0f7ff]"
+                      className="hig-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-medium text-(--c-text)"
                     >
-                      <Server className="h-3.5 w-3.5 text-[#7dd3fc]" />
+                      <Server className="h-3.5 w-3.5 text-(--c-accent)" />
                       Back to Embed
                     </button>
                   )}
@@ -325,17 +325,17 @@ export function HlsPlayer({
                 className="pointer-events-none absolute inset-0 h-full w-full scale-105 object-cover opacity-30 blur-[6px]"
               />
             )}
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050b14] via-[#061222]/80 to-[#061222]/60" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-(--c-bg) via-[#061222]/80 to-[#061222]/60" />
 
             <div className="relative z-10 flex max-w-lg flex-col items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#38bdf8]/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-[#7dd3fc] ring-1 ring-[#7dd3fc]/25">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#38bdf8]/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-(--c-accent) ring-1 ring-(--c-accent)/25">
                 <Radio className="h-3.5 w-3.5" />
                 Direct HLS.js Ready for {title}
               </span>
-              <h3 className="text-[17px] font-bold tracking-[-0.02em] text-white sm:text-[20px]">
+              <h3 className="text-[17px] font-bold tracking-[-0.02em] text-(--c-white) sm:text-[20px]">
                 No direct .m3u8 stream linked yet
               </h3>
-              <p className="text-[12.5px] leading-relaxed text-[#cfe7fc]/75 sm:text-[13.5px]">
+              <p className="text-[12.5px] leading-relaxed text-(--c-sub)/75 sm:text-[13.5px]">
                 {companionActive
                   ? 'Press Play for 2 seconds in Embed Servers to auto-capture this title’s real .m3u8 stream, or paste a direct .m3u8 link below.'
                   : 'Install PlayPool Chrome Shield v2.3 to auto-capture live .m3u8 streams from Embed Servers, or paste a direct .m3u8 URL for this title below.'}
@@ -361,11 +361,11 @@ export function HlsPlayer({
       {/* Captured Live Streams Strip (when one or more .m3u8 playlists were sniffed from the active embed) */}
       {capturedStreams.length > 0 && (
         <div className="hig-frosted flex flex-wrap items-center justify-between gap-2 rounded-[16px] px-3.5 py-2.5 text-[12px]">
-          <div className="flex items-center gap-2 text-[#30d158]">
+          <div className="flex items-center gap-2 text-(--c-green)">
             <Sparkles className="h-3.5 w-3.5 shrink-0" />
             <span className="font-semibold">
               Captured {capturedStreams.length} live stream{capturedStreams.length > 1 ? 's' : ''} for{' '}
-              <span className="text-white">{title}</span>
+              <span className="text-(--c-white)">{title}</span>
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -385,7 +385,7 @@ export function HlsPlayer({
                   className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
                     isSelected
                       ? 'bg-[#38bdf8] text-[#031320]'
-                      : 'bg-[#7dd3fc]/12 text-[#bae6fd] hover:bg-[#7dd3fc]/22'
+                      : 'bg-(--c-accent)/12 text-(--c-accent-soft) hover:bg-(--c-accent)/22'
                   }`}
                 >
                   {st.isMaster ? 'ABR ' : ''}
@@ -400,22 +400,22 @@ export function HlsPlayer({
       {/* Flat Frosted Controls Toolbar */}
       <div className="hig-frosted flex flex-wrap items-center justify-between gap-3 rounded-[16px] px-4 py-2.5 text-[12px]">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 font-medium text-[#30d158]">
+          <span className="inline-flex items-center gap-1.5 font-medium text-(--c-green)">
             <ShieldCheck className="h-4 w-4" />
             Native HLS.js · Ad-Free
           </span>
           {streamUrl && (
             <>
-              <span className="text-white/20">·</span>
-              <span className="text-[#ebebf5]/65">
-                Quality <strong className="font-semibold text-white">{currentResolution}</strong>
+              <span className="text-(--c-white)/20">·</span>
+              <span className="text-(--c-label)/65">
+                Quality <strong className="font-semibold text-(--c-white)">{currentResolution}</strong>
               </span>
             </>
           )}
           {useProxyRelay && streamUrl && (
             <>
-              <span className="text-white/20">·</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#38bdf8]/15 px-2 py-0.5 text-[11px] font-medium text-[#7dd3fc]">
+              <span className="text-(--c-white)/20">·</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#38bdf8]/15 px-2 py-0.5 text-[11px] font-medium text-(--c-accent)">
                 <Wifi className="h-3 w-3" />
                 CORS Relay
               </span>
@@ -425,16 +425,16 @@ export function HlsPlayer({
 
         <div className="flex flex-wrap items-center gap-2">
           {levels.length > 0 && (
-            <label className="inline-flex items-center gap-1.5 text-[#ebebf5]/65">
+            <label className="inline-flex items-center gap-1.5 text-(--c-label)/65">
               <Sliders className="h-3.5 w-3.5" />
               <select
                 value={activeLevel}
                 onChange={(e) => handleQualityChange(Number(e.target.value))}
                 className="hig-input rounded-[10px] px-2.5 py-1 text-[12px]"
               >
-                <option value={-1} className="bg-[#0c1b30]">Auto (ABR)</option>
+                <option value={-1} className="bg-(--c-surface)">Auto (ABR)</option>
                 {levels.map((lvl) => (
-                  <option key={lvl.index} value={lvl.index} className="bg-[#0c1b30]">
+                  <option key={lvl.index} value={lvl.index} className="bg-(--c-surface)">
                     {lvl.label}
                   </option>
                 ))}
@@ -458,8 +458,8 @@ export function HlsPlayer({
                 title="Toggle PlayPool server CORS relay if a direct stream blocks browser origin"
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition ${
                   useProxyRelay
-                    ? 'bg-[#38bdf8]/22 text-[#7dd3fc] ring-1 ring-[#7dd3fc]/30'
-                    : 'hig-pill text-[#f5f5f7]'
+                    ? 'bg-[#38bdf8]/22 text-(--c-accent) ring-1 ring-(--c-accent)/30'
+                    : 'hig-pill text-(--c-text)'
                 }`}
               >
                 <Wifi className="h-3 w-3" />
@@ -468,7 +468,7 @@ export function HlsPlayer({
               <button
                 type="button"
                 onClick={() => setReloadNonce((n) => n + 1)}
-                className="hig-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium text-[#f5f5f7]"
+                className="hig-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium text-(--c-text)"
               >
                 <RefreshCw className="h-3 w-3" />
                 Reload
@@ -501,11 +501,11 @@ export function HlsPlayer({
             <button
               type="button"
               onClick={handleSaveLocal}
-              className="hig-pill inline-flex flex-1 items-center justify-center gap-1.5 rounded-[12px] px-3.5 py-2 text-[13px] font-medium text-[#f5f5f7] sm:flex-none"
+              className="hig-pill inline-flex flex-1 items-center justify-center gap-1.5 rounded-[12px] px-3.5 py-2 text-[13px] font-medium text-(--c-text) sm:flex-none"
             >
               {savedNotice ? (
                 <>
-                  <Check className="h-3.5 w-3.5 text-[#30d158]" />
+                  <Check className="h-3.5 w-3.5 text-(--c-green)" />
                   Saved
                 </>
               ) : (

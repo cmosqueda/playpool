@@ -99,7 +99,7 @@ export function PlaylistPickerButton({ media }: PlaylistPickerButtonProps) {
         onClick={toggle}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="hig-pill hig-press inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold text-white"
+        className="hig-pill hig-press inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold text-(--c-white)"
       >
         <ListPlus className="h-4 w-4" />
         <span>Playlist{savedCount > 0 ? ` (${savedCount})` : ''}</span>
@@ -115,7 +115,7 @@ export function PlaylistPickerButton({ media }: PlaylistPickerButtonProps) {
           style={{ left: anchor.left, top: anchor.top, bottom: anchor.bottom }}
           className="hig-frosted-popover hig-popover-enter fixed z-[100] w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-[16px] p-3"
         >
-          <p className="px-1.5 pb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/50">
+          <p className="px-1.5 pb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-(--c-label)/50">
             Save to Playlist
           </p>
 
@@ -129,21 +129,21 @@ export function PlaylistPickerButton({ media }: PlaylistPickerButtonProps) {
                   onClick={() => void handleToggle(pl.id)}
                   className={`flex w-full items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-left text-[13px] transition ${
                     hasItem
-                      ? 'bg-white/[0.14] text-white'
-                      : 'text-[#ebebf5]/80 hover:bg-white/[0.08]'
+                      ? 'bg-(--c-white)/[0.14] text-(--c-white)'
+                      : 'text-(--c-label)/80 hover:bg-(--c-white)/[0.08]'
                   }`}
                 >
                   <div className="min-w-0">
                     <p className="truncate font-medium">{pl.name}</p>
-                    <p className="text-[11px] text-[#ebebf5]/45">
+                    <p className="text-[11px] text-(--c-label)/45">
                       {pl.items.length} {pl.items.length === 1 ? 'title' : 'titles'}
                     </p>
                   </div>
                   <span
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
                       hasItem
-                        ? 'bg-[#30d158] text-black'
-                        : 'border border-white/25 text-transparent'
+                        ? 'bg-(--c-green) text-black'
+                        : 'border border-(--c-white)/25 text-transparent'
                     }`}
                   >
                     <Check className="h-3 w-3 stroke-[3]" />
@@ -155,7 +155,7 @@ export function PlaylistPickerButton({ media }: PlaylistPickerButtonProps) {
 
           <form
             onSubmit={handleCreateAndAdd}
-            className="mt-2.5 flex items-center gap-1.5 border-t border-white/[0.1] pt-2.5"
+            className="mt-2.5 flex items-center gap-1.5 border-t border-(--c-white)/[0.1] pt-2.5"
           >
             <input
               type="text"

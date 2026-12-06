@@ -174,12 +174,12 @@ export function LibraryPage() {
        * ===================================================================== */}
       <div className="space-y-5 md:hidden">
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-[30px] font-bold tracking-[-0.03em] text-white">Library</h1>
+          <h1 className="text-[30px] font-bold tracking-[-0.03em] text-(--c-white)">Library</h1>
           <button
             type="button"
             onClick={() => setMobileActionSheetOpen(true)}
             aria-label="New playlist or backup options"
-            className="hig-pill hig-press flex h-10 w-10 items-center justify-center rounded-full text-white"
+            className="hig-pill hig-press flex h-10 w-10 items-center justify-center rounded-full text-(--c-white)"
           >
             <Plus className="h-5 w-5" />
           </button>
@@ -197,8 +197,8 @@ export function LibraryPage() {
                 onClick={() => setMobileTab(tab.id)}
                 className={`hig-press inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold transition ${
                   active
-                    ? 'bg-white text-[#050b14] shadow-[0_6px_18px_rgba(255,255,255,0.16)]'
-                    : 'bg-[#0c1a2e]/85 text-[#cfe7fc]/75 ring-1 ring-[#94d8ff]/[0.14]'
+                    ? 'bg-white text-(--c-bg) shadow-[0_6px_18px_rgba(255,255,255,0.16)]'
+                    : 'bg-(--c-surface)/85 text-(--c-sub)/75 ring-1 ring-(--c-line)/[0.14]'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -212,14 +212,14 @@ export function LibraryPage() {
         {mobileTab === 'recent' && (
           <section key="mobile-recent" className="hig-view-fade space-y-3.5">
             <div className="flex items-center justify-between">
-              <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-white">
+              <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-(--c-white)">
                 Recently watched
               </h2>
-              <span className="text-[12px] text-[#c8e3fa]/50">{history.length} titles</span>
+              <span className="text-[12px] text-(--c-sub)/50">{history.length} titles</span>
             </div>
 
             {history.length === 0 ? (
-              <div className="hig-frosted rounded-[20px] p-8 text-center text-[13px] text-[#c8e3fa]/55">
+              <div className="hig-frosted rounded-[20px] p-8 text-center text-[13px] text-(--c-sub)/55">
                 Titles you watch appear here automatically.
               </div>
             ) : (
@@ -255,14 +255,14 @@ export function LibraryPage() {
         {mobileTab === 'favorites' && (
           <section key="mobile-favorites" className="hig-view-fade space-y-3.5">
             <div className="flex items-center justify-between">
-              <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-white">
+              <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-(--c-white)">
                 Favorites &amp; Up Next
               </h2>
-              <span className="text-[12px] text-[#c8e3fa]/50">{watchlist.length} saved</span>
+              <span className="text-[12px] text-(--c-sub)/50">{watchlist.length} saved</span>
             </div>
 
             {watchlist.length === 0 ? (
-              <div className="hig-frosted rounded-[20px] p-8 text-center text-[13px] text-[#c8e3fa]/55">
+              <div className="hig-frosted rounded-[20px] p-8 text-center text-[13px] text-(--c-sub)/55">
                 Tap the bookmark icon on any movie, series, or anime to save it here.
               </div>
             ) : (
@@ -311,8 +311,8 @@ export function LibraryPage() {
                     onClick={() => setActivePlaylistId(pl.id)}
                     className={`hig-press shrink-0 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold transition ${
                       isSelected
-                        ? 'bg-[#38bdf8]/22 text-[#e6f6ff] ring-1 ring-[#7dd3fc]/40'
-                        : 'bg-white/[0.06] text-[#c8e3fa]/70'
+                        ? 'bg-[#38bdf8]/22 text-(--c-text) ring-1 ring-(--c-accent)/40'
+                        : 'bg-(--c-white)/[0.06] text-(--c-sub)/70'
                     }`}
                   >
                     {pl.name} <span className="opacity-60">({pl.items.length})</span>
@@ -325,9 +325,9 @@ export function LibraryPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h2 className="text-[18px] font-semibold text-white">{activePlaylist.name}</h2>
+                    <h2 className="text-[18px] font-semibold text-(--c-white)">{activePlaylist.name}</h2>
                     {activePlaylist.description && (
-                      <p className="text-[12px] text-[#c8e3fa]/55">{activePlaylist.description}</p>
+                      <p className="text-[12px] text-(--c-sub)/55">{activePlaylist.description}</p>
                     )}
                   </div>
                   {playlists.length > 1 && (
@@ -335,7 +335,7 @@ export function LibraryPage() {
                       type="button"
                       onClick={() => void handleDeletePlaylist(activePlaylist)}
                       aria-label={`Delete ${activePlaylist.name}`}
-                      className="hig-press rounded-full bg-[#ff453a]/15 p-2 text-[#ff453a]"
+                      className="hig-press rounded-full bg-(--c-red)/15 p-2 text-(--c-red)"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -343,9 +343,9 @@ export function LibraryPage() {
                 </div>
 
                 {activePlaylist.items.length === 0 ? (
-                  <div className="hig-frosted rounded-[20px] p-8 text-center text-[13px] text-[#c8e3fa]/55">
+                  <div className="hig-frosted rounded-[20px] p-8 text-center text-[13px] text-(--c-sub)/55">
                     This playlist is empty. Open any title and tap{' '}
-                    <strong className="text-white">Playlist</strong> to add it here.
+                    <strong className="text-(--c-white)">Playlist</strong> to add it here.
                   </div>
                 ) : (
                   <div className="grid grid-cols-3 gap-x-2.5 gap-y-4">
@@ -373,7 +373,7 @@ export function LibraryPage() {
                           type="button"
                           onClick={() => void handleRemoveFromPlaylist(activePlaylist.id, item.id)}
                           aria-label={`Remove ${item.title}`}
-                          className="absolute left-1.5 top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-[#061222]/85 text-white ring-1 ring-white/20"
+                          className="absolute left-1.5 top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-[#061222]/85 text-(--c-white) ring-1 ring-(--c-white)/20"
                         >
                           <X className="h-3 w-3" />
                         </button>
@@ -389,17 +389,17 @@ export function LibraryPage() {
         {mobileTab === 'hls' && (
           <section key="mobile-hls" className="hig-view-fade space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-[18px] font-semibold text-white">Captured HLS Links</h2>
-              <Link to="/hls" className="text-[13px] font-medium text-[#7dd3fc]">
+              <h2 className="text-[18px] font-semibold text-(--c-white)">Captured HLS Links</h2>
+              <Link to="/hls" className="text-[13px] font-medium text-(--c-accent)">
                 Open Studio
               </Link>
             </div>
             {capturedHls.length === 0 ? (
-              <div className="hig-frosted rounded-[20px] p-8 text-center text-[13px] text-[#c8e3fa]/55">
+              <div className="hig-frosted rounded-[20px] p-8 text-center text-[13px] text-(--c-sub)/55">
                 Captured or pasted direct .m3u8 streams from your watched titles appear here.
               </div>
             ) : (
-              <div className="hig-frosted divide-y divide-white/[0.08] overflow-hidden rounded-[18px]">
+              <div className="hig-frosted divide-y divide-(--c-white)/[0.08] overflow-hidden rounded-[18px]">
                 {capturedHls.map((rec) => (
                   <Link
                     key={rec.mediaKey}
@@ -408,10 +408,10 @@ export function LibraryPage() {
                     className="hig-press flex items-center justify-between gap-3 p-3.5"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-[14px] font-semibold text-white">{rec.title}</p>
-                      <p className="truncate font-mono text-[11px] text-[#c8e3fa]/50">{rec.url}</p>
+                      <p className="truncate text-[14px] font-semibold text-(--c-white)">{rec.title}</p>
+                      <p className="truncate font-mono text-[11px] text-(--c-sub)/50">{rec.url}</p>
                     </div>
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#38bdf8]/20 text-[#7dd3fc]">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#38bdf8]/20 text-(--c-accent)">
                       <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
                     </span>
                   </Link>
@@ -433,22 +433,22 @@ export function LibraryPage() {
               onClick={(e) => e.stopPropagation()}
               className="hig-frosted-popover hig-sheet-enter w-full rounded-t-[28px] px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-3"
             >
-              <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/25" />
+              <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-(--c-white)/25" />
 
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-[18px] font-bold text-white">Library Actions</h2>
+                <h2 className="text-[18px] font-bold text-(--c-white)">Library Actions</h2>
                 <button
                   type="button"
                   onClick={() => setMobileActionSheetOpen(false)}
                   aria-label="Close sheet"
-                  className="hig-pill flex h-8 w-8 items-center justify-center rounded-full text-[#d4ecff]"
+                  className="hig-pill flex h-8 w-8 items-center justify-center rounded-full text-(--c-sub)"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
               <form onSubmit={handleCreatePlaylist} className="space-y-2.5">
-                <p className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.07em] text-[#94d8ff]/65">
+                <p className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.07em] text-(--c-line)/65">
                   <FolderPlus className="h-3.5 w-3.5" />
                   Create New Playlist
                 </p>
@@ -476,27 +476,27 @@ export function LibraryPage() {
                 </button>
               </form>
 
-              <div className="mt-5 grid grid-cols-3 gap-2 border-t border-white/[0.09] pt-4">
+              <div className="mt-5 grid grid-cols-3 gap-2 border-t border-(--c-white)/[0.09] pt-4">
                 <button
                   type="button"
                   onClick={() => void handleExport()}
-                  className="hig-pill hig-press flex flex-col items-center gap-1.5 rounded-[14px] py-3 text-[12px] font-medium text-white"
+                  className="hig-pill hig-press flex flex-col items-center gap-1.5 rounded-[14px] py-3 text-[12px] font-medium text-(--c-white)"
                 >
-                  <Download className="h-4 w-4 text-[#7dd3fc]" />
+                  <Download className="h-4 w-4 text-(--c-accent)" />
                   Export
                 </button>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="hig-pill hig-press flex flex-col items-center gap-1.5 rounded-[14px] py-3 text-[12px] font-medium text-white"
+                  className="hig-pill hig-press flex flex-col items-center gap-1.5 rounded-[14px] py-3 text-[12px] font-medium text-(--c-white)"
                 >
-                  <Upload className="h-4 w-4 text-[#7dd3fc]" />
+                  <Upload className="h-4 w-4 text-(--c-accent)" />
                   Import
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleClearAll()}
-                  className="hig-press flex flex-col items-center gap-1.5 rounded-[14px] bg-[#ff453a]/15 py-3 text-[12px] font-medium text-[#ff453a]"
+                  className="hig-press flex flex-col items-center gap-1.5 rounded-[14px] bg-(--c-red)/15 py-3 text-[12px] font-medium text-(--c-red)"
                 >
                   <Trash2 className="h-4 w-4" />
                   Reset
@@ -513,11 +513,11 @@ export function LibraryPage() {
       <div className="hidden space-y-10 md:block">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#ebebf5]/45">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-(--c-label)/45">
               Saved in Your Browser
             </p>
-            <h1 className="mt-1 text-[32px] font-bold tracking-[-0.03em] text-white">Library</h1>
-            <p className="mt-0.5 text-[14px] text-[#ebebf5]/55">
+            <h1 className="mt-1 text-[32px] font-bold tracking-[-0.03em] text-(--c-white)">Library</h1>
+            <p className="mt-0.5 text-[14px] text-(--c-label)/55">
               Organize movies, series, and anime into playlists and back them up anytime as JSON.
             </p>
           </div>
@@ -534,7 +534,7 @@ export function LibraryPage() {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="hig-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-medium text-white"
+              className="hig-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-medium text-(--c-white)"
             >
               <Upload className="h-3.5 w-3.5" />
               Import JSON
@@ -542,7 +542,7 @@ export function LibraryPage() {
             <button
               type="button"
               onClick={() => void handleClearAll()}
-              className="hig-press inline-flex items-center gap-1.5 rounded-full bg-[#ff453a]/15 px-4 py-2 text-[13px] font-medium text-[#ff453a] transition hover:bg-[#ff453a]/25"
+              className="hig-press inline-flex items-center gap-1.5 rounded-full bg-(--c-red)/15 px-4 py-2 text-[13px] font-medium text-(--c-red) transition hover:bg-(--c-red)/25"
             >
               <Trash2 className="h-3.5 w-3.5" />
               Reset
@@ -553,8 +553,8 @@ export function LibraryPage() {
         {/* Custom Playlists Section */}
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 text-[22px] font-semibold tracking-[-0.02em] text-[#f0f7ff]">
-              <ListVideo className="h-5 w-5 text-[#7dd3fc]" />
+            <h2 className="flex items-center gap-2 text-[22px] font-semibold tracking-[-0.02em] text-(--c-text)">
+              <ListVideo className="h-5 w-5 text-(--c-accent)" />
               Playlists ({playlists.length})
             </h2>
           </div>
@@ -565,7 +565,7 @@ export function LibraryPage() {
                 onSubmit={handleCreatePlaylist}
                 className="hig-frosted space-y-2.5 rounded-[18px] p-4"
               >
-                <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/50">
+                <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-(--c-label)/50">
                   <FolderPlus className="h-3.5 w-3.5" />
                   New Playlist
                 </p>
@@ -593,14 +593,14 @@ export function LibraryPage() {
                 </button>
               </form>
 
-              <div className="hig-frosted divide-y divide-white/[0.08] overflow-hidden rounded-[18px]">
+              <div className="hig-frosted divide-y divide-(--c-white)/[0.08] overflow-hidden rounded-[18px]">
                 {playlists.map((pl) => {
                   const isSelected = activePlaylist?.id === pl.id;
                   return (
                     <div
                       key={pl.id}
                       className={`flex items-center justify-between gap-2 px-4 py-3 transition ${
-                        isSelected ? 'bg-white/[0.12]' : 'hover:bg-white/[0.05]'
+                        isSelected ? 'bg-(--c-white)/[0.12]' : 'hover:bg-(--c-white)/[0.05]'
                       }`}
                     >
                       <button
@@ -608,8 +608,8 @@ export function LibraryPage() {
                         onClick={() => setActivePlaylistId(pl.id)}
                         className="min-w-0 flex-1 text-left"
                       >
-                        <p className="truncate text-[14px] font-medium text-white">{pl.name}</p>
-                        <p className="text-[12px] text-[#ebebf5]/50">
+                        <p className="truncate text-[14px] font-medium text-(--c-white)">{pl.name}</p>
+                        <p className="text-[12px] text-(--c-label)/50">
                           {pl.items.length} {pl.items.length === 1 ? 'title' : 'titles'}
                         </p>
                       </button>
@@ -618,7 +618,7 @@ export function LibraryPage() {
                           type="button"
                           onClick={() => void handleDeletePlaylist(pl)}
                           aria-label={`Delete ${pl.name}`}
-                          className="rounded-full p-1.5 text-[#ebebf5]/40 transition hover:bg-white/[0.08] hover:text-[#ff453a]"
+                          className="rounded-full p-1.5 text-(--c-label)/40 transition hover:bg-(--c-white)/[0.08] hover:text-(--c-red)"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -632,23 +632,23 @@ export function LibraryPage() {
             <div className="hig-frosted rounded-[18px] p-5 lg:col-span-8">
               {activePlaylist ? (
                 <div key={activePlaylist.id} className="hig-view-fade space-y-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/[0.08] pb-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-(--c-white)/[0.08] pb-3">
                     <div>
-                      <h3 className="text-[18px] font-semibold text-white">{activePlaylist.name}</h3>
+                      <h3 className="text-[18px] font-semibold text-(--c-white)">{activePlaylist.name}</h3>
                       {activePlaylist.description && (
-                        <p className="text-[13px] text-[#ebebf5]/55">{activePlaylist.description}</p>
+                        <p className="text-[13px] text-(--c-label)/55">{activePlaylist.description}</p>
                       )}
                     </div>
-                    <span className="rounded-full bg-white/[0.08] px-3 py-1 text-[12px] font-medium text-[#ebebf5]/75">
+                    <span className="rounded-full bg-(--c-white)/[0.08] px-3 py-1 text-[12px] font-medium text-(--c-label)/75">
                       {activePlaylist.items.length}{' '}
                       {activePlaylist.items.length === 1 ? 'item' : 'items'}
                     </span>
                   </div>
 
                   {activePlaylist.items.length === 0 ? (
-                    <div className="py-10 text-center text-[13px] text-[#ebebf5]/50">
+                    <div className="py-10 text-center text-[13px] text-(--c-label)/50">
                       This playlist is empty. Open any movie, series, or anime and click{' '}
-                      <strong className="text-white">Playlist</strong> to add it here.
+                      <strong className="text-(--c-white)">Playlist</strong> to add it here.
                     </div>
                   ) : (
                     <div className="grid grid-cols-3 gap-4 md:grid-cols-4">
@@ -675,7 +675,7 @@ export function LibraryPage() {
                             type="button"
                             onClick={() => void handleRemoveFromPlaylist(activePlaylist.id, item.id)}
                             aria-label={`Remove ${item.title} from ${activePlaylist.name}`}
-                            className="absolute left-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-[#061222]/85 text-[#f0f7ff] opacity-0 ring-1 ring-[#94d8ff]/25 transition hover:bg-[#ff453a] group-hover:opacity-100"
+                            className="absolute left-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-[#061222]/85 text-(--c-text) opacity-0 ring-1 ring-(--c-line)/25 transition hover:bg-(--c-red) group-hover:opacity-100"
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
@@ -691,11 +691,11 @@ export function LibraryPage() {
 
         {/* Bookmarked / Up Next */}
         <section className="space-y-4">
-          <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-white">
+          <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-(--c-white)">
             Bookmarked / Up Next ({watchlist.length})
           </h2>
           {watchlist.length === 0 ? (
-            <div className="hig-frosted rounded-[18px] p-8 text-center text-[13px] text-[#ebebf5]/50">
+            <div className="hig-frosted rounded-[18px] p-8 text-center text-[13px] text-(--c-label)/50">
               Click the bookmark icon on any movie, series, or anime to save it here.
             </div>
           ) : (
@@ -732,11 +732,11 @@ export function LibraryPage() {
 
         {/* Recently Watched */}
         <section className="space-y-3">
-          <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-white">
+          <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-(--c-white)">
             Recently Watched ({history.length})
           </h2>
           {history.length === 0 ? (
-            <div className="hig-frosted rounded-[18px] p-8 text-center text-[13px] text-[#ebebf5]/50">
+            <div className="hig-frosted rounded-[18px] p-8 text-center text-[13px] text-(--c-label)/50">
               Titles you watch appear here automatically.
             </div>
           ) : (
@@ -751,7 +751,7 @@ export function LibraryPage() {
                     params={{ type: item.mediaType, id: item.externalId }}
                     className="flex min-w-0 flex-1 items-center gap-3"
                   >
-                    <div className="flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[8px] bg-[#1c1c1e] ring-1 ring-white/[0.08]">
+                    <div className="flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[8px] bg-(--c-surface) ring-1 ring-(--c-white)/[0.08]">
                       {item.posterUrl ? (
                         <img
                           src={item.posterUrl}
@@ -760,12 +760,12 @@ export function LibraryPage() {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <Play className="h-3.5 w-3.5 text-[#ebebf5]/35" />
+                        <Play className="h-3.5 w-3.5 text-(--c-label)/35" />
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate text-[14px] font-medium text-white">{item.title}</p>
-                      <p className="text-[12px] text-[#ebebf5]/50">
+                      <p className="truncate text-[14px] font-medium text-(--c-white)">{item.title}</p>
+                      <p className="text-[12px] text-(--c-label)/50">
                         {historySubtitle(item)}
                         {' · '}
                         {new Date(item.updatedAt).toLocaleDateString()}
@@ -779,7 +779,7 @@ export function LibraryPage() {
                       setHistory((prev) => prev.filter((x) => x.id !== item.id));
                     }}
                     aria-label="Remove item"
-                    className="rounded-full p-2 text-[#ebebf5]/40 transition hover:bg-white/[0.08] hover:text-[#ff453a]"
+                    className="rounded-full p-2 text-(--c-label)/40 transition hover:bg-(--c-white)/[0.08] hover:text-(--c-red)"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>

@@ -714,7 +714,7 @@ export function MultiSourcePlayer({
             className={`inline-flex items-center gap-1.5 rounded-[9px] px-3.5 py-1.5 text-[13px] font-medium transition ${
               playerMode === 'embed'
                 ? 'hig-segmented-active font-semibold'
-                : 'text-[#ebebf5]/60 hover:text-white'
+                : 'text-(--c-label)/60 hover:text-(--c-white)'
             }`}
           >
             <Server className="h-3.5 w-3.5" />
@@ -726,20 +726,20 @@ export function MultiSourcePlayer({
             className={`inline-flex items-center gap-1.5 rounded-[9px] px-3.5 py-1.5 text-[13px] font-medium transition ${
               playerMode === 'hls'
                 ? 'hig-segmented-active font-semibold'
-                : 'text-[#ebebf5]/60 hover:text-white'
+                : 'text-(--c-label)/60 hover:text-(--c-white)'
             }`}
           >
             <Radio className="h-3.5 w-3.5" />
             HLS.js Direct
             {activeHlsUrl && (
-              <span className="ml-0.5 inline-flex h-2 w-2 rounded-full bg-[#30d158] shadow-[0_0_8px_rgba(48,209,88,0.75)]" />
+              <span className="ml-0.5 inline-flex h-2 w-2 rounded-full bg-(--c-green) shadow-[0_0_8px_rgba(48,209,88,0.75)]" />
             )}
           </button>
         </div>
 
         {media.mediaType === 'anime' && (
           <div className="flex items-center gap-2.5">
-            <span className="text-[12px] font-medium text-[#ebebf5]/50">Audio</span>
+            <span className="text-[12px] font-medium text-(--c-label)/50">Audio</span>
             <div className="hig-segmented inline-flex rounded-[10px] p-0.5">
               <button
                 type="button"
@@ -748,7 +748,7 @@ export function MultiSourcePlayer({
                   savePreferences({ preferredAudio: 'sub' });
                 }}
                 className={`rounded-[8px] px-3 py-1 text-[12px] font-semibold transition ${
-                  audio === 'sub' ? 'hig-segmented-active' : 'text-[#ebebf5]/55 hover:text-white'
+                  audio === 'sub' ? 'hig-segmented-active' : 'text-(--c-label)/55 hover:text-(--c-white)'
                 }`}
               >
                 SUB
@@ -760,7 +760,7 @@ export function MultiSourcePlayer({
                   savePreferences({ preferredAudio: 'dub' });
                 }}
                 className={`rounded-[8px] px-3 py-1 text-[12px] font-semibold transition ${
-                  audio === 'dub' ? 'hig-segmented-active' : 'text-[#ebebf5]/55 hover:text-white'
+                  audio === 'dub' ? 'hig-segmented-active' : 'text-(--c-label)/55 hover:text-(--c-white)'
                 }`}
               >
                 DUB
@@ -777,7 +777,7 @@ export function MultiSourcePlayer({
           <div className="hig-frosted rounded-[16px] p-3.5">
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
               <div className="flex items-center gap-2 overflow-x-auto pb-0.5 hide-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0">
-                <span className="shrink-0 text-[12px] font-medium text-[#ebebf5]/50">Source</span>
+                <span className="shrink-0 text-[12px] font-medium text-(--c-label)/50">Source</span>
                 <div className="hig-segmented inline-flex shrink-0 rounded-[11px] p-0.5 sm:flex-wrap">
                   {providers.map((provider) => {
                     const isActive = activeProvider?.id === provider.id;
@@ -797,22 +797,22 @@ export function MultiSourcePlayer({
                           isActive
                             ? 'hig-segmented-active font-semibold'
                             : provider.available
-                              ? 'text-[#ebebf5]/65 hover:text-white'
-                              : 'cursor-not-allowed text-[#ebebf5]/25'
+                              ? 'text-(--c-label)/65 hover:text-(--c-white)'
+                              : 'cursor-not-allowed text-(--c-label)/25'
                         }`}
                       >
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${
                             !provider.available
-                              ? 'bg-white/20'
+                              ? 'bg-(--c-white)/20'
                               : companion.active || provider.sandboxCompatible
-                                ? 'bg-[#30d158]'
-                                : 'bg-[#ff9f0a]'
+                                ? 'bg-(--c-green)'
+                                : 'bg-(--c-orange)'
                           }`}
                         />
                         <span>{provider.name}</span>
                         {provider.supportsSubDub && (
-                          <span className="rounded bg-[#bf5af2]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#d98fff]">
+                          <span className="rounded bg-(--c-purple)/20 px-1.5 py-0.5 text-[10px] font-semibold text-(--c-purple)">
                             SUB/DUB
                           </span>
                         )}
@@ -824,7 +824,7 @@ export function MultiSourcePlayer({
 
               <div className="flex flex-wrap items-center gap-2">
                 {lastSyncedSeconds !== null && (
-                  <span className="inline-flex items-center gap-1 text-[12px] text-[#30d158]">
+                  <span className="inline-flex items-center gap-1 text-[12px] text-(--c-green)">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Saved {Math.floor(lastSyncedSeconds / 60)}m {lastSyncedSeconds % 60}s
                   </span>
@@ -833,7 +833,7 @@ export function MultiSourcePlayer({
                   <button
                     type="button"
                     onClick={handleSkipIntro}
-                    className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold text-black transition hover:bg-white/90"
+                    className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold text-black transition hover:bg-(--c-white)/90"
                   >
                     <SkipForward className="h-3.5 w-3.5" />
                     {activeIntro.label}
@@ -849,7 +849,7 @@ export function MultiSourcePlayer({
                       onClick={(e) =>
                         handleSubtitleOffsetChange(subtitleOffset - (e.shiftKey ? 1 : 0.25))
                       }
-                      className="rounded-full px-2 py-1 font-semibold text-[#cbe5fc]/80 transition hover:bg-[#7dd3fc]/15 hover:text-white"
+                      className="rounded-full px-2 py-1 font-semibold text-(--c-sub)/80 transition hover:bg-(--c-accent)/15 hover:text-(--c-white)"
                       aria-label="Delay subtitles by 0.25 seconds"
                     >
                       −
@@ -859,8 +859,8 @@ export function MultiSourcePlayer({
                       onClick={() => handleSubtitleOffsetChange(0)}
                       className={`rounded-full px-2 py-1 font-semibold tabular-nums transition ${
                         Math.abs(subtitleOffset) >= 0.01
-                          ? 'bg-[#38bdf8]/25 text-[#7dd3fc]'
-                          : 'text-[#cbe5fc]/70 hover:text-white'
+                          ? 'bg-[#38bdf8]/25 text-(--c-accent)'
+                          : 'text-(--c-sub)/70 hover:text-(--c-white)'
                       }`}
                       title="Click to reset subtitle sync to 0.00s"
                     >
@@ -872,7 +872,7 @@ export function MultiSourcePlayer({
                       onClick={(e) =>
                         handleSubtitleOffsetChange(subtitleOffset + (e.shiftKey ? 1 : 0.25))
                       }
-                      className="rounded-full px-2 py-1 font-semibold text-[#cbe5fc]/80 transition hover:bg-[#7dd3fc]/15 hover:text-white"
+                      className="rounded-full px-2 py-1 font-semibold text-(--c-sub)/80 transition hover:bg-(--c-accent)/15 hover:text-(--c-white)"
                       aria-label="Advance subtitles by 0.25 seconds"
                     >
                       +
@@ -883,7 +883,7 @@ export function MultiSourcePlayer({
                   <button
                     type="button"
                     onClick={() => setPlayerMode('hls')}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#30d158]/20 px-3 py-1.5 text-[12px] font-semibold text-[#5ee07d] ring-1 ring-[#30d158]/35 transition hover:bg-[#30d158]/30"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-(--c-green)/20 px-3 py-1.5 text-[12px] font-semibold text-(--c-green) ring-1 ring-(--c-green)/35 transition hover:bg-(--c-green)/30"
                   >
                     <Radio className="h-3.5 w-3.5" />
                     Play in HLS.js
@@ -902,8 +902,8 @@ export function MultiSourcePlayer({
                     pipOpen
                       ? 'bg-[#38bdf8] text-[#031320]'
                       : companion.active && embedMediaState
-                        ? 'bg-[#7dd3fc]/[0.18] text-[#f0f9ff] hover:bg-[#7dd3fc]/[0.26]'
-                        : 'hig-pill text-[#cfe7fc]/85 hover:text-[#f0f7ff]'
+                        ? 'bg-(--c-accent)/[0.18] text-(--c-text) hover:bg-(--c-accent)/[0.26]'
+                        : 'hig-pill text-(--c-sub)/85 hover:text-(--c-text)'
                   }`}
                 >
                   <PictureInPicture2 className="h-3.5 w-3.5" />
@@ -912,7 +912,7 @@ export function MultiSourcePlayer({
                 <button
                   type="button"
                   onClick={() => setIframeKey((k) => k + 1)}
-                  className="hig-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-[#f5f5f7]"
+                  className="hig-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-(--c-text)"
                 >
                   <RefreshCw className="h-3 w-3" />
                   Reload
@@ -921,29 +921,29 @@ export function MultiSourcePlayer({
             </div>
 
             {activeProvider && (
-              <div className="mt-2.5 space-y-2.5 text-[12px] text-[#c8e3fa]/60">
+              <div className="mt-2.5 space-y-2.5 text-[12px] text-(--c-sub)/60">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p>
-                    <span className="font-medium text-[#e6f5ff]">{activeProvider.domain}</span> —{' '}
+                    <span className="font-medium text-(--c-text)">{activeProvider.domain}</span> —{' '}
                     {activeProvider.notes}
                   </p>
                   {companion.active && companion.version && companion.version < '2.2.0' && (
-                    <span className="rounded-full bg-[#38bdf8]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#7dd3fc]">
+                    <span className="rounded-full bg-[#38bdf8]/15 px-2.5 py-0.5 text-[11px] font-medium text-(--c-accent)">
                       Update/Reload Chrome Shield to v2.2 for in-frame CC Sync
                     </span>
                   )}
                 </div>
                 {!companion.active && !activeProvider.sandboxCompatible && shieldMode === 'strict' && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#ff9f0a]/25 bg-[#ff9f0a]/10 px-3 py-2 text-[#ffd48a]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-(--c-orange)/25 bg-(--c-orange)/10 px-3 py-2 text-(--c-orange)">
                     <span>
-                      <strong className="text-white">{activeProvider.name}</strong> blocks sandboxed
+                      <strong className="text-(--c-white)">{activeProvider.name}</strong> blocks sandboxed
                       iframes and may fail to load in Strict mode.
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => handleToggleShield('balanced')}
-                        className="rounded-full bg-[#ff9f0a]/25 px-2.5 py-1 text-[11px] font-semibold text-[#ffe0a6] hover:bg-[#ff9f0a]/35"
+                        className="rounded-full bg-(--c-orange)/25 px-2.5 py-1 text-[11px] font-semibold text-(--c-orange) hover:bg-(--c-orange)/35"
                       >
                         Use Balanced Mode
                       </button>
@@ -951,7 +951,7 @@ export function MultiSourcePlayer({
                         <button
                           type="button"
                           onClick={() => handleSelectProvider(cleanStrictFallbackProvider.id)}
-                          className="rounded-full bg-[#38bdf8]/20 px-2.5 py-1 text-[11px] font-semibold text-[#7dd3fc] hover:bg-[#38bdf8]/30"
+                          className="rounded-full bg-[#38bdf8]/20 px-2.5 py-1 text-[11px] font-semibold text-(--c-accent) hover:bg-[#38bdf8]/30"
                         >
                           Try {cleanStrictFallbackProvider.name} (Strict)
                         </button>
@@ -959,7 +959,7 @@ export function MultiSourcePlayer({
                       <button
                         type="button"
                         onClick={() => setShowCompanionSetup(true)}
-                        className="rounded-full bg-white/[0.1] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/[0.18]"
+                        className="rounded-full bg-(--c-white)/[0.1] px-2.5 py-1 text-[11px] font-medium text-(--c-white) hover:bg-(--c-white)/[0.18]"
                       >
                         Chrome Shield
                       </button>
@@ -977,8 +977,8 @@ export function MultiSourcePlayer({
                 <div
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
                     companion.active || shieldMode === 'strict'
-                      ? 'bg-[#30d158]/15 text-[#30d158]'
-                      : 'bg-[#ff9f0a]/15 text-[#ff9f0a]'
+                      ? 'bg-(--c-green)/15 text-(--c-green)'
+                      : 'bg-(--c-orange)/15 text-(--c-orange)'
                   }`}
                 >
                   {companion.active || shieldMode === 'strict' ? (
@@ -989,16 +989,16 @@ export function MultiSourcePlayer({
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[13px] font-semibold text-[#f5f5f7]">
+                    <span className="text-[13px] font-semibold text-(--c-text)">
                       Ad &amp; Popup Shield
                     </span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                         companion.active
-                          ? 'bg-[#30d158]/20 text-[#30d158]'
+                          ? 'bg-(--c-green)/20 text-(--c-green)'
                           : shieldMode === 'strict'
-                            ? 'bg-[#30d158]/15 text-[#30d158]'
-                            : 'bg-[#ff9f0a]/15 text-[#ff9f0a]'
+                            ? 'bg-(--c-green)/15 text-(--c-green)'
+                            : 'bg-(--c-orange)/15 text-(--c-orange)'
                       }`}
                     >
                       {companion.active
@@ -1012,17 +1012,17 @@ export function MultiSourcePlayer({
                           : 'Balanced'}
                     </span>
                     {totalBlockedCount > 0 && (
-                      <span className="rounded-full bg-[#30d158]/15 px-2 py-0.5 text-[10px] font-semibold text-[#30d158]">
+                      <span className="rounded-full bg-(--c-green)/15 px-2 py-0.5 text-[10px] font-semibold text-(--c-green)">
                         {totalBlockedCount} blocked
                       </span>
                     )}
                     {hijacksDetected > 0 && !companion.active && shieldMode === 'balanced' && (
-                      <span className="rounded-full bg-[#ff453a]/15 px-2 py-0.5 text-[10px] font-semibold text-[#ff6961]">
+                      <span className="rounded-full bg-(--c-red)/15 px-2 py-0.5 text-[10px] font-semibold text-(--c-red)">
                         {hijacksDetected} hijack{hijacksDetected > 1 ? 's' : ''} detected
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 text-[12px] text-[#ebebf5]/55">
+                  <p className="mt-0.5 text-[12px] text-(--c-label)/55">
                     {companion.active
                       ? 'PlayPool Companion is blocking ad networks, pop-ups, VAST pre-rolls, and overlays natively across all 7 sources with full playback compatibility.'
                       : shieldMode === 'strict'
@@ -1051,10 +1051,10 @@ export function MultiSourcePlayer({
                         className={`inline-flex items-center gap-1 rounded-[8px] px-2.5 py-1 font-medium transition ${
                           shieldMode === 'strict'
                             ? 'hig-segmented-active font-semibold'
-                            : 'text-[#ebebf5]/55 hover:text-white'
+                            : 'text-(--c-label)/55 hover:text-(--c-white)'
                         }`}
                       >
-                        <Lock className="h-3 w-3 text-[#30d158]" />
+                        <Lock className="h-3 w-3 text-(--c-green)" />
                         Strict
                       </button>
                       <button
@@ -1063,10 +1063,10 @@ export function MultiSourcePlayer({
                         className={`inline-flex items-center gap-1 rounded-[8px] px-2.5 py-1 font-medium transition ${
                           shieldMode === 'balanced'
                             ? 'hig-segmented-active font-semibold'
-                            : 'text-[#ebebf5]/55 hover:text-white'
+                            : 'text-(--c-label)/55 hover:text-(--c-white)'
                         }`}
                       >
-                        <Shield className="h-3 w-3 text-[#ff9f0a]" />
+                        <Shield className="h-3 w-3 text-(--c-orange)" />
                         Balanced
                       </button>
                     </div>
@@ -1076,7 +1076,7 @@ export function MultiSourcePlayer({
                 <button
                   type="button"
                   onClick={() => setShowShieldDetails((s) => !s)}
-                  className="hig-pill inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-medium text-[#ebebf5]/80"
+                  className="hig-pill inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-medium text-(--c-label)/80"
                 >
                   Details
                   {showShieldDetails ? (
@@ -1089,13 +1089,13 @@ export function MultiSourcePlayer({
             </div>
 
             {hijacksDetected > 0 && !companion.active && shieldMode === 'balanced' && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-[#ff453a]/10 px-3.5 py-2.5 text-[12px] text-[#ffb4af]">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-(--c-red)/10 px-3.5 py-2.5 text-[12px] text-(--c-red)">
                 <span>Pop-under tab hijack detected in Balanced mode.</span>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setShowCompanionSetup(true)}
-                    className="rounded-full bg-[#0a84ff]/20 px-2.5 py-1 text-[11px] font-semibold text-[#64b0ff] hover:bg-[#0a84ff]/30"
+                    className="rounded-full bg-(--c-blue2)/20 px-2.5 py-1 text-[11px] font-semibold text-(--c-blue2) hover:bg-(--c-blue2)/30"
                   >
                     Install Chrome Shield
                   </button>
@@ -1106,7 +1106,7 @@ export function MultiSourcePlayer({
                         handleSelectProvider(cleanStrictFallbackProvider.id);
                         handleToggleShield('strict');
                       }}
-                      className="rounded-full bg-[#30d158]/20 px-2.5 py-1 text-[11px] font-semibold text-[#5ee07d] hover:bg-[#30d158]/30"
+                      className="rounded-full bg-(--c-green)/20 px-2.5 py-1 text-[11px] font-semibold text-(--c-green) hover:bg-(--c-green)/30"
                     >
                       Switch to {cleanStrictFallbackProvider.name} (Strict)
                     </button>
@@ -1117,58 +1117,58 @@ export function MultiSourcePlayer({
 
             {/* Bundled Chrome Extension & Tampermonkey Userscript Quick Install Card */}
             {showCompanionSetup && !companion.active && (
-              <div id="pp-shield-setup" className="mt-3.5 grid gap-3 border-t border-white/[0.08] pt-3.5 text-[12px] md:grid-cols-2">
-                <div className="rounded-[12px] bg-white/[0.045] p-3.5">
+              <div id="pp-shield-setup" className="mt-3.5 grid gap-3 border-t border-(--c-white)/[0.08] pt-3.5 text-[12px] md:grid-cols-2">
+                <div className="rounded-[12px] bg-(--c-white)/[0.045] p-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-semibold text-white">1. Chrome MV3 Extension v2 (Recommended)</p>
-                    <span className="rounded-full bg-[#30d158]/15 px-2 py-0.5 text-[10px] font-semibold text-[#30d158]">
+                    <p className="font-semibold text-(--c-white)">1. Chrome MV3 Extension v2 (Recommended)</p>
+                    <span className="rounded-full bg-(--c-green)/15 px-2 py-0.5 text-[10px] font-semibold text-(--c-green)">
                       Tab Killer + Subtitle PiP
                     </span>
                   </div>
-                  <p className="mt-1 text-[#ebebf5]/60">
+                  <p className="mt-1 text-(--c-label)/60">
                     Auto-closes spawned ad/redirect tabs from any nested iframe, blocks 100+ ad
                     networks, boosts embed volume up to 200%, extracts subtitles, and powers PlayPool&apos;s interactive{' '}
-                    <strong className="text-white">PiP + CC</strong> (Skip Intro, Scrubbing,
+                    <strong className="text-(--c-white)">PiP + CC</strong> (Skip Intro, Scrubbing,
                     -10s/+10s/+85s &amp; Speed).
                   </p>
-                  <ol className="mt-2 list-inside list-decimal space-y-0.5 text-[11px] text-[#ebebf5]/55">
+                  <ol className="mt-2 list-inside list-decimal space-y-0.5 text-[11px] text-(--c-label)/55">
                     <li>Download and unzip the extension folder below.</li>
                     <li>
-                      Open <code className="text-white">chrome://extensions</code> and enable{' '}
-                      <strong className="text-white">Developer mode</strong>.
+                      Open <code className="text-(--c-white)">chrome://extensions</code> and enable{' '}
+                      <strong className="text-(--c-white)">Developer mode</strong>.
                     </li>
                     <li>
-                      Click <strong className="text-white">Load unpacked</strong>, select the
+                      Click <strong className="text-(--c-white)">Load unpacked</strong>, select the
                       unzipped folder, then refresh PlayPool.
                     </li>
                   </ol>
                   <a
                     href="/playpool-shield-extension.zip"
                     download="playpool-shield-extension.zip"
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-semibold text-black transition hover:bg-white/90"
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-semibold text-black transition hover:bg-(--c-white)/90"
                   >
                     <Download className="h-3.5 w-3.5" />
                     Download Chrome Extension (.zip)
                   </a>
                 </div>
 
-                <div className="rounded-[12px] bg-white/[0.045] p-3.5">
+                <div className="rounded-[12px] bg-(--c-white)/[0.045] p-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-semibold text-white">2. Tampermonkey Userscript</p>
-                    <span className="rounded-full bg-[#0a84ff]/15 px-2 py-0.5 text-[10px] font-semibold text-[#409cff]">
+                    <p className="font-semibold text-(--c-white)">2. Tampermonkey Userscript</p>
+                    <span className="rounded-full bg-(--c-blue2)/15 px-2 py-0.5 text-[10px] font-semibold text-(--c-blue2)">
                       1-Click Install
                     </span>
                   </div>
-                  <p className="mt-1 text-[#ebebf5]/60">
+                  <p className="mt-1 text-(--c-label)/60">
                     Works in Chrome, Edge, Safari, and Firefox with Tampermonkey or Violentmonkey.
-                    Injects <code className="text-white">document-start</code> popup, network, and
+                    Injects <code className="text-(--c-white)">document-start</code> popup, network, and
                     overlay blocking directly into embed frames.
                   </p>
                   <a
                     href="/playpool-shield.user.js"
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/[0.12] px-3.5 py-1.5 text-[12px] font-semibold text-white transition hover:bg-white/[0.18]"
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-(--c-white)/[0.12] px-3.5 py-1.5 text-[12px] font-semibold text-(--c-white) transition hover:bg-(--c-white)/[0.18]"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     Install Userscript (.user.js)
@@ -1178,30 +1178,30 @@ export function MultiSourcePlayer({
             )}
 
             {showShieldDetails && (
-              <div className="mt-3.5 space-y-3 border-t border-white/[0.08] pt-3.5 text-[12px]">
+              <div className="mt-3.5 space-y-3 border-t border-(--c-white)/[0.08] pt-3.5 text-[12px]">
                 {companion.active && (
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    <div className="rounded-[10px] bg-white/[0.04] px-3 py-2">
-                      <p className="text-[11px] text-[#ebebf5]/45">Ad Scripts Blocked</p>
-                      <p className="mt-0.5 text-[16px] font-semibold text-white">
+                    <div className="rounded-[10px] bg-(--c-white)/[0.04] px-3 py-2">
+                      <p className="text-[11px] text-(--c-label)/45">Ad Scripts Blocked</p>
+                      <p className="mt-0.5 text-[16px] font-semibold text-(--c-white)">
                         {companionStats.scripts}
                       </p>
                     </div>
-                    <div className="rounded-[10px] bg-white/[0.04] px-3 py-2">
-                      <p className="text-[11px] text-[#ebebf5]/45">Ad Requests Blocked</p>
-                      <p className="mt-0.5 text-[16px] font-semibold text-white">
+                    <div className="rounded-[10px] bg-(--c-white)/[0.04] px-3 py-2">
+                      <p className="text-[11px] text-(--c-label)/45">Ad Requests Blocked</p>
+                      <p className="mt-0.5 text-[16px] font-semibold text-(--c-white)">
                         {companionStats.requests}
                       </p>
                     </div>
-                    <div className="rounded-[10px] bg-white/[0.04] px-3 py-2">
-                      <p className="text-[11px] text-[#ebebf5]/45">Popups Neutered</p>
-                      <p className="mt-0.5 text-[16px] font-semibold text-white">
+                    <div className="rounded-[10px] bg-(--c-white)/[0.04] px-3 py-2">
+                      <p className="text-[11px] text-(--c-label)/45">Popups Neutered</p>
+                      <p className="mt-0.5 text-[16px] font-semibold text-(--c-white)">
                         {companionStats.popups + blockedPopups}
                       </p>
                     </div>
-                    <div className="rounded-[10px] bg-white/[0.04] px-3 py-2">
-                      <p className="text-[11px] text-[#ebebf5]/45">Overlays Killed</p>
-                      <p className="mt-0.5 text-[16px] font-semibold text-white">
+                    <div className="rounded-[10px] bg-(--c-white)/[0.04] px-3 py-2">
+                      <p className="text-[11px] text-(--c-label)/45">Overlays Killed</p>
+                      <p className="mt-0.5 text-[16px] font-semibold text-(--c-white)">
                         {companionStats.overlays}
                       </p>
                     </div>
@@ -1209,38 +1209,38 @@ export function MultiSourcePlayer({
                 )}
 
                 <div className="grid gap-3 md:grid-cols-3">
-                  <div className="rounded-[12px] bg-white/[0.04] p-3">
-                    <p className="font-semibold text-[#f5f5f7]">Iframe Sandbox Lock</p>
-                    <p className="mt-1 text-[#ebebf5]/55">
-                      Strict mode omits <code className="text-[#f5f5f7]">allow-popups</code> &amp;{' '}
-                      <code className="text-[#f5f5f7]">allow-top-navigation</code>. Auto-relaxes
+                  <div className="rounded-[12px] bg-(--c-white)/[0.04] p-3">
+                    <p className="font-semibold text-(--c-text)">Iframe Sandbox Lock</p>
+                    <p className="mt-1 text-(--c-label)/55">
+                      Strict mode omits <code className="text-(--c-text)">allow-popups</code> &amp;{' '}
+                      <code className="text-(--c-text)">allow-top-navigation</code>. Auto-relaxes
                       when PlayPool Chrome Shield is detected so all mirrors play smoothly.
                     </p>
                   </div>
-                  <div className="rounded-[12px] bg-white/[0.04] p-3">
+                  <div className="rounded-[12px] bg-(--c-white)/[0.04] p-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold text-[#f5f5f7]">Cookie Isolation</p>
+                      <p className="font-semibold text-(--c-text)">Cookie Isolation</p>
                       <HigSwitch
                         checked={credentialless}
                         onChange={handleToggleCredentialless}
                         ariaLabel="Toggle credentialless cookie isolation"
                       />
                     </div>
-                    <p className="mt-1 text-[#ebebf5]/55">
-                      Optional Chrome <code className="text-[#f5f5f7]">credentialless</code> frame
+                    <p className="mt-1 text-(--c-label)/55">
+                      Optional Chrome <code className="text-(--c-text)">credentialless</code> frame
                       isolation to block ad tracker cookies. Off by default for stream compatibility.
                     </p>
                   </div>
-                  <div className="rounded-[12px] bg-white/[0.04] p-3">
+                  <div className="rounded-[12px] bg-(--c-white)/[0.04] p-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold text-[#f5f5f7]">Unload &amp; Hijack Guard</p>
+                      <p className="font-semibold text-(--c-text)">Unload &amp; Hijack Guard</p>
                       <HigSwitch
                         checked={redirectGuard}
                         onChange={handleToggleRedirectGuard}
                         ariaLabel="Toggle unload redirect guard"
                       />
                     </div>
-                    <p className="mt-1 text-[#ebebf5]/55">
+                    <p className="mt-1 text-(--c-label)/55">
                       In Balanced mode, confirms unexpected tab redirects and detects pop-under tab
                       hijacks automatically.
                     </p>
@@ -1276,7 +1276,7 @@ export function MultiSourcePlayer({
       {/* Main Player Surface */}
       {playerMode === 'hls' ? (
         <Suspense
-          fallback={<div className="aspect-video w-full animate-pulse bg-white/[0.04]" />}
+          fallback={<div className="aspect-video w-full animate-pulse bg-(--c-white)/[0.04]" />}
         >
         <HlsPlayer
           initialUrl={activeHlsUrl}
@@ -1331,7 +1331,7 @@ export function MultiSourcePlayer({
             className={
               immersive
                 ? 'relative h-dvh w-full overflow-hidden bg-black'
-                : 'relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden bg-[#040a12] ring-1 ring-[#94d8ff]/[0.18] sm:mx-0 sm:w-full sm:rounded-[22px]'
+                : 'hig-media relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden bg-[#040a12] ring-1 ring-(--c-line)/[0.18] sm:mx-0 sm:w-full sm:rounded-[22px]'
             }
           >
             {activeProvider?.available && activeProvider.embedUrl ? (
@@ -1348,12 +1348,12 @@ export function MultiSourcePlayer({
               />
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-                <AlertCircle className="h-9 w-9 text-[#ff9f0a]" />
+                <AlertCircle className="h-9 w-9 text-(--c-orange)" />
                 <div className="space-y-1">
-                  <p className="text-[15px] font-semibold text-white">
+                  <p className="text-[15px] font-semibold text-(--c-white)">
                     {activeProvider?.name ?? 'Server'} unavailable for this title
                   </p>
-                  <p className="max-w-md text-[13px] text-[#ebebf5]/60">
+                  <p className="max-w-md text-[13px] text-(--c-label)/60">
                     {activeProvider?.reason ??
                       'Switch to another server below or open the HLS.js Direct tab.'}
                   </p>
@@ -1377,12 +1377,12 @@ export function MultiSourcePlayer({
             className="hig-frosted-popover hig-sheet-enter max-h-[82dvh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-t-[28px] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-[28px] sm:p-5"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-[16px] font-semibold text-white">Playback settings</h2>
+              <h2 className="text-[16px] font-semibold text-(--c-white)">Playback settings</h2>
               <button
                 type="button"
                 onClick={() => setSettingsOpen(false)}
                 aria-label="Close settings"
-                className="hig-pill hig-press flex h-8 w-8 items-center justify-center rounded-full text-[#d4ecff]"
+                className="hig-pill hig-press flex h-8 w-8 items-center justify-center rounded-full text-(--c-sub)"
               >
                 <X className="h-4 w-4" />
               </button>

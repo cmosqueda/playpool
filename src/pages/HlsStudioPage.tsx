@@ -87,15 +87,15 @@ export function HlsStudioPage() {
   return (
     <div className="space-y-8 pb-12">
       <div className="space-y-1">
-        <p className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-[#30d158]">
+        <p className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-(--c-green)">
           <Radio className="h-3.5 w-3.5" />
           HLS.js Studio · Ad-Free Native Playback
         </p>
-        <h1 className="text-[28px] font-bold tracking-[-0.03em] text-white sm:text-[32px]">
+        <h1 className="text-[28px] font-bold tracking-[-0.03em] text-(--c-white) sm:text-[32px]">
           {activeTitle}
         </h1>
-        <p className="text-[14px] text-[#ebebf5]/55">
-          Play any direct <code className="text-white">.m3u8</code> stream with adaptive bitrate
+        <p className="text-[14px] text-(--c-label)/55">
+          Play any direct <code className="text-(--c-white)">.m3u8</code> stream with adaptive bitrate
           quality switching and local browser bookmarks.
         </p>
       </div>
@@ -109,17 +109,17 @@ export function HlsStudioPage() {
 
       {capturedStreams.length > 0 && (
         <section className="space-y-3">
-          <h2 className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-[#30d158]/80">
+          <h2 className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--c-green)/80">
             Recently Captured From Watched Titles ({capturedStreams.length})
           </h2>
-          <div className="hig-frosted divide-y divide-white/[0.08] overflow-hidden rounded-[18px]">
+          <div className="hig-frosted divide-y divide-(--c-white)/[0.08] overflow-hidden rounded-[18px]">
             {capturedStreams.map((entry) => {
               const isSelected = activeUrl === entry.url;
               return (
                 <div
                   key={entry.mediaKey}
                   className={`flex items-center justify-between gap-3 p-4 transition ${
-                    isSelected ? 'bg-[#38bdf8]/[0.12]' : 'hover:bg-white/[0.05]'
+                    isSelected ? 'bg-[#38bdf8]/[0.12]' : 'hover:bg-(--c-white)/[0.05]'
                   }`}
                 >
                   <button
@@ -131,8 +131,8 @@ export function HlsStudioPage() {
                     }}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <p className="truncate text-[14px] font-semibold text-white">{entry.title}</p>
-                    <p className="truncate font-mono text-[11px] text-[#c8e3fa]/50">{entry.url}</p>
+                    <p className="truncate text-[14px] font-semibold text-(--c-white)">{entry.title}</p>
+                    <p className="truncate font-mono text-[11px] text-(--c-sub)/50">{entry.url}</p>
                   </button>
                   <div className="flex shrink-0 items-center gap-1.5">
                     <button
@@ -143,7 +143,7 @@ export function HlsStudioPage() {
                         setActiveReferer(entry.referer ?? null);
                       }}
                       className={`flex h-9 w-9 items-center justify-center rounded-full ${
-                        isSelected ? 'bg-[#38bdf8] text-[#031320]' : 'bg-[#7dd3fc]/[0.14] text-[#f0f7ff]'
+                        isSelected ? 'bg-[#38bdf8] text-[#031320]' : 'bg-(--c-accent)/[0.14] text-(--c-text)'
                       }`}
                       aria-label={`Play ${entry.title}`}
                     >
@@ -156,7 +156,7 @@ export function HlsStudioPage() {
                         setCapturedStreams(listBoundMediaHlsStreams());
                       }}
                       aria-label="Remove captured stream"
-                      className="rounded-full p-2 text-[#ebebf5]/40 transition hover:bg-white/[0.08] hover:text-[#ff453a]"
+                      className="rounded-full p-2 text-(--c-label)/40 transition hover:bg-(--c-white)/[0.08] hover:text-(--c-red)"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -171,10 +171,10 @@ export function HlsStudioPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Built-in Sample Test Streams */}
         <section className="min-w-0 space-y-3 lg:col-span-7">
-          <h2 className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/45">
+          <h2 className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--c-label)/45">
             Sample Adaptive Test Streams
           </h2>
-          <div className="hig-frosted divide-y divide-white/[0.08] overflow-hidden rounded-[18px]">
+          <div className="hig-frosted divide-y divide-(--c-white)/[0.08] overflow-hidden rounded-[18px]">
             {demoStreams.map((stream) => {
               const isSelected = activeUrl === stream.streamUrl;
               return (
@@ -186,19 +186,19 @@ export function HlsStudioPage() {
                     setActiveTitle(stream.title);
                   }}
                   className={`flex w-full items-center justify-between gap-4 p-4 text-left transition ${
-                    isSelected ? 'bg-white/[0.1]' : 'hover:bg-white/[0.05]'
+                    isSelected ? 'bg-(--c-white)/[0.1]' : 'hover:bg-(--c-white)/[0.05]'
                   }`}
                 >
                   <div className="min-w-0 space-y-1">
-                    <p className="text-[15px] font-medium text-white">{stream.title}</p>
-                    <p className="text-[13px] text-[#ebebf5]/55">{stream.description}</p>
-                    <p className="truncate font-mono text-[11px] text-[#ebebf5]/35">
+                    <p className="text-[15px] font-medium text-(--c-white)">{stream.title}</p>
+                    <p className="text-[13px] text-(--c-label)/55">{stream.description}</p>
+                    <p className="truncate font-mono text-[11px] text-(--c-label)/35">
                       {stream.streamUrl}
                     </p>
                   </div>
                   <span
                     className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                      isSelected ? 'bg-[#38bdf8] text-[#031320]' : 'bg-[#7dd3fc]/[0.12] text-[#f0f7ff]'
+                      isSelected ? 'bg-[#38bdf8] text-[#031320]' : 'bg-(--c-accent)/[0.12] text-(--c-text)'
                     }`}
                   >
                     <Play className="ml-0.5 h-4 w-4 fill-current" />
@@ -211,7 +211,7 @@ export function HlsStudioPage() {
 
         {/* Local Saved Custom Streams */}
         <section className="min-w-0 space-y-3 lg:col-span-5">
-          <h2 className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/45">
+          <h2 className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--c-label)/45">
             Saved Locally (IndexedDB)
           </h2>
           <div className="hig-frosted space-y-4 rounded-[18px] p-5">
@@ -230,7 +230,7 @@ export function HlsStudioPage() {
                 placeholder="https://example.com/stream/master.m3u8"
                 className="hig-input w-full rounded-[12px] px-3.5 py-2 text-[13px]"
               />
-              {formError && <p className="text-[12px] text-[#ff453a]">{formError}</p>}
+              {formError && <p className="text-[12px] text-(--c-red)">{formError}</p>}
               <button
                 type="submit"
                 className="hig-btn-opal inline-flex w-full items-center justify-center gap-1.5 rounded-[12px] px-4 py-2 text-[13px] font-semibold"
@@ -240,9 +240,9 @@ export function HlsStudioPage() {
               </button>
             </form>
 
-            <div className="divide-y divide-white/[0.07] border-t border-white/[0.08] pt-2">
+            <div className="divide-y divide-(--c-white)/[0.07] border-t border-(--c-white)/[0.08] pt-2">
               {savedStreams.length === 0 ? (
-                <p className="py-3 text-[13px] text-[#ebebf5]/45">
+                <p className="py-3 text-[13px] text-(--c-label)/45">
                   No custom streams saved yet. Saved URLs remain strictly in your browser.
                 </p>
               ) : (
@@ -256,10 +256,10 @@ export function HlsStudioPage() {
                       }}
                       className="min-w-0 flex-1 text-left"
                     >
-                      <p className="truncate text-[13px] font-medium text-[#f0f7ff] hover:text-[#7dd3fc]">
+                      <p className="truncate text-[13px] font-medium text-(--c-text) hover:text-(--c-accent)">
                         {entry.title}
                       </p>
-                      <p className="truncate font-mono text-[11px] text-[#ebebf5]/40">
+                      <p className="truncate font-mono text-[11px] text-(--c-label)/40">
                         {entry.streamUrl}
                       </p>
                     </button>
@@ -267,7 +267,7 @@ export function HlsStudioPage() {
                       type="button"
                       onClick={() => void handleDeleteSaved(entry.id)}
                       aria-label="Delete saved stream"
-                      className="rounded-full p-1.5 text-[#ebebf5]/40 transition hover:bg-white/[0.08] hover:text-[#ff453a]"
+                      className="rounded-full p-1.5 text-(--c-label)/40 transition hover:bg-(--c-white)/[0.08] hover:text-(--c-red)"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

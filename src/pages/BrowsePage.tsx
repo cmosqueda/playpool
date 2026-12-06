@@ -277,10 +277,10 @@ export function BrowsePage() {
     <div className="space-y-6 pb-12">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div>
-          <h1 className="text-[26px] font-bold tracking-[-0.03em] text-[#f0f7ff] md:text-[32px]">
+          <h1 className="text-[26px] font-bold tracking-[-0.03em] text-(--c-text) md:text-[32px]">
             {titleMap[normalizedCat]}
           </h1>
-          <p className={`mt-0.5 text-[13px] text-[#c8e3fa]/60 md:text-[14px] ${query ? '' : 'hidden md:block'}`}>
+          <p className={`mt-0.5 text-[13px] text-(--c-sub)/60 md:text-[14px] ${query ? '' : 'hidden md:block'}`}>
             {query
               ? `Results for “${query}”${year !== 'all' ? ` · ${YEARS.find((y) => y.id === year)?.label ?? year}` : ''}`
               : 'Browse by genre, release year, studio, or semantic search.'}
@@ -297,7 +297,7 @@ export function BrowsePage() {
                 search: {},
               })
             }
-            className="hig-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium text-[#bae6fd]"
+            className="hig-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium text-(--c-accent-soft)"
           >
             <X className="h-3.5 w-3.5" />
             Reset Filters
@@ -306,7 +306,7 @@ export function BrowsePage() {
       </div>
 
       {(
-        <div className="sticky top-[calc(56px+env(safe-area-inset-top))] z-30 -mx-4 border-b border-[#94d8ff]/[0.1] bg-[#060f1c]/82 px-4 pb-2 pt-2 backdrop-blur-xl side:top-0 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <div className="sticky top-[calc(56px+env(safe-area-inset-top))] z-30 -mx-4 border-b border-(--c-line)/[0.1] bg-(--c-bg)/82 px-4 pb-2 pt-2 backdrop-blur-xl side:top-0 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
           <div className="flex items-center gap-2">
             <div className="min-w-0 flex-1 md:max-w-md">
               <SearchAutocomplete
@@ -321,7 +321,7 @@ export function BrowsePage() {
               type="button"
               onClick={() => setFilterSheetOpen(true)}
               aria-label="Open filters"
-              className="hig-pill hig-press relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#f0f7ff]"
+              className="hig-pill hig-press relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-(--c-text)"
             >
               <SlidersHorizontal className="h-4 w-4" />
               {sheetFilterCount > 0 && (
@@ -347,13 +347,13 @@ export function BrowsePage() {
                 className={`hig-press shrink-0 rounded-full px-3 py-1 text-[12px] font-medium capitalize ${
                   normalizedCat === cat
                     ? 'hig-btn-opal font-semibold'
-                    : 'bg-[#7dd3fc]/[0.1] text-[#cbe5fc]/80'
+                    : 'bg-(--c-accent)/[0.1] text-(--c-sub)/80'
                 }`}
               >
                 {cat === 'tv' ? 'Series' : cat === 'all' ? 'All' : cat}
               </Link>
             ))}
-            <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-white/15" />
+            <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-(--c-white)/15" />
             {GENRES.filter((g) => g !== 'all').map((g) => (
               <button
                 key={g}
@@ -361,8 +361,8 @@ export function BrowsePage() {
                 onClick={() => updateBrowseSearch({ genre: genre === g ? 'all' : g }, { resetPage: true })}
                 className={`hig-press shrink-0 rounded-full px-3 py-1 text-[12px] font-medium ${
                   genre === g
-                    ? 'bg-[#38bdf8]/28 text-white ring-1 ring-[#7dd3fc]/45'
-                    : 'text-[#cbe5fc]/70 ring-1 ring-white/10'
+                    ? 'bg-[#38bdf8]/28 text-(--c-white) ring-1 ring-(--c-accent)/45'
+                    : 'text-(--c-sub)/70 ring-1 ring-(--c-white)/10'
                 }`}
               >
                 {g}
@@ -385,20 +385,20 @@ export function BrowsePage() {
               onClick={(e) => e.stopPropagation()}
               className="hig-frosted-popover hig-sheet-enter max-h-[85dvh] w-full overflow-y-auto rounded-t-[28px] md:mx-auto md:mb-6 md:max-w-lg md:rounded-[28px] px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-3"
             >
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/25" />
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-(--c-white)/25" />
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-[17px] font-semibold text-white">Filters</h2>
+                <h2 className="text-[17px] font-semibold text-(--c-white)">Filters</h2>
                 <button
                   type="button"
                   onClick={() => setFilterSheetOpen(false)}
                   aria-label="Close filters"
-                  className="hig-pill flex h-8 w-8 items-center justify-center rounded-full text-[#d4ecff]"
+                  className="hig-pill flex h-8 w-8 items-center justify-center rounded-full text-(--c-sub)"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/50">
+              <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-(--c-label)/50">
                 Sort by
               </p>
               <div className="hig-segmented mb-5 grid grid-cols-4 rounded-[12px] p-1">
@@ -408,7 +408,7 @@ export function BrowsePage() {
                     type="button"
                     onClick={() => updateBrowseSearch({ sort: s.id }, { resetPage: true })}
                     className={`hig-press rounded-[9px] px-1 py-2 text-[12px] font-medium ${
-                      sort === s.id ? 'hig-segmented-active font-semibold' : 'text-[#c8e3fa]/65'
+                      sort === s.id ? 'hig-segmented-active font-semibold' : 'text-(--c-sub)/65'
                     }`}
                   >
                     {s.label}
@@ -416,7 +416,7 @@ export function BrowsePage() {
                 ))}
               </div>
 
-              <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#ebebf5]/50">
+              <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-(--c-label)/50">
                 Release year
               </p>
               <div className="mb-5 flex flex-wrap gap-1.5">
@@ -428,7 +428,7 @@ export function BrowsePage() {
                     className={`hig-press rounded-full px-3 py-1.5 text-[12.5px] font-medium ${
                       year === y.id
                         ? 'hig-btn-opal font-semibold'
-                        : 'bg-[#7dd3fc]/[0.1] text-[#cbe5fc]/80'
+                        : 'bg-(--c-accent)/[0.1] text-(--c-sub)/80'
                     }`}
                   >
                     {y.label}
@@ -442,7 +442,7 @@ export function BrowsePage() {
                   onClick={() => {
                     updateBrowseSearch({ year: 'all', sort: 'trending' }, { resetPage: true });
                   }}
-                  className="hig-pill hig-press rounded-full py-2.5 text-[14px] font-medium text-[#d4ecff]"
+                  className="hig-pill hig-press rounded-full py-2.5 text-[14px] font-medium text-(--c-sub)"
                 >
                   Reset
                 </button>
@@ -460,7 +460,7 @@ export function BrowsePage() {
         )}
 
       {data?.notice && (
-        <div className="hig-frosted rounded-[14px] px-4 py-2.5 text-[12px] text-[#c8e3fa]/65">
+        <div className="hig-frosted rounded-[14px] px-4 py-2.5 text-[12px] text-(--c-sub)/65">
           {data.notice}
         </div>
       )}
@@ -468,7 +468,7 @@ export function BrowsePage() {
       {loading ? (
         <div className="grid grid-cols-3 gap-2.5 sm:gap-5 md:grid-cols-4 lg:grid-cols-5">
           {Array.from({ length: 12 }).map((_, i) => (
-            <div key={i} className="aspect-[2/3] animate-pulse rounded-[14px] bg-[#7dd3fc]/[0.07]" />
+            <div key={i} className="aspect-[2/3] animate-pulse rounded-[14px] bg-(--c-accent)/[0.07]" />
           ))}
         </div>
       ) : data && data.items.length > 0 ? (
@@ -490,19 +490,19 @@ export function BrowsePage() {
               type="button"
               disabled={page <= 1}
               onClick={() => handlePageChange(page - 1)}
-              className="hig-pill inline-flex items-center gap-1 rounded-full px-4 py-2 text-[13px] font-medium text-[#f0f7ff] disabled:opacity-35"
+              className="hig-pill inline-flex items-center gap-1 rounded-full px-4 py-2 text-[13px] font-medium text-(--c-text) disabled:opacity-35"
             >
               <ChevronLeft className="h-4 w-4" />
               Previous
             </button>
-            <span className="rounded-full bg-[#38bdf8]/12 px-3.5 py-1.5 text-[13px] font-medium text-[#bae6fd] ring-1 ring-[#7dd3fc]/20">
+            <span className="rounded-full bg-[#38bdf8]/12 px-3.5 py-1.5 text-[13px] font-medium text-(--c-accent-soft) ring-1 ring-(--c-accent)/20">
               Page {page}
             </span>
             <button
               type="button"
               disabled={!data.hasNextPage}
               onClick={() => handlePageChange(page + 1)}
-              className="hig-pill inline-flex items-center gap-1 rounded-full px-4 py-2 text-[13px] font-medium text-[#f0f7ff] disabled:opacity-35"
+              className="hig-pill inline-flex items-center gap-1 rounded-full px-4 py-2 text-[13px] font-medium text-(--c-text) disabled:opacity-35"
             >
               Next
               <ChevronRight className="h-4 w-4" />
@@ -511,8 +511,8 @@ export function BrowsePage() {
         </>
       ) : (
         <div className="hig-frosted rounded-[20px] p-12 text-center">
-          <p className="text-[15px] font-semibold text-[#f0f7ff]">No titles found</p>
-          <p className="mt-1 text-[13px] text-[#c8e3fa]/60">
+          <p className="text-[15px] font-semibold text-(--c-text)">No titles found</p>
+          <p className="mt-1 text-[13px] text-(--c-sub)/60">
             Try clearing your year or genre filter, or searching another title, studio, or theme.
           </p>
         </div>

@@ -128,8 +128,8 @@ export function PlayPoolLogo({
         aria-hidden="true"
         className={`inline-flex items-baseline leading-none ${preset.text}`}
       >
-        <span className="font-bold tracking-[-0.035em] text-[#f0f7ff]">Play</span>
-        <span className="ml-[0.5px] font-medium tracking-[-0.025em] text-[#bae6fd]/90">P</span>
+        <span className="font-bold tracking-[-0.035em] text-(--c-text)">Play</span>
+        <span className="ml-[0.5px] font-medium tracking-[-0.025em] text-(--c-accent-soft)/90">P</span>
         <svg
           width={preset.ringW}
           height={preset.ringH}
@@ -137,11 +137,11 @@ export function PlayPoolLogo({
           fill="none"
           className={`mx-[0.5px] inline-block self-center ${preset.ringOffset}`}
         >
-          <circle cx="13.5" cy="12" r="8.2" stroke="#D8F1FF" strokeWidth="3.2" />
+          <circle cx="13.5" cy="12" r="8.2" style={{ stroke: 'var(--c-logo-ring)' }} strokeWidth="3.2" />
           <circle cx="31.5" cy="12" r="8.2" stroke="#38BDF8" strokeWidth="3.2" />
           <circle cx="31.5" cy="12" r="2.4" fill="#99F6E4" fillOpacity="0.85" />
         </svg>
-        <span className="font-medium tracking-[-0.02em] text-[#bae6fd]/90">l</span>
+        <span className="font-medium tracking-[-0.02em] text-(--c-accent-soft)/90">l</span>
       </span>
     </span>
   );

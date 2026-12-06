@@ -59,6 +59,8 @@ export interface PlaylistEntry {
   updatedAt: number;
 }
 
+import { applyTheme, isThemeId, type ThemeId } from './theme';
+
 export type RenderQuality = 'high' | 'balanced' | 'performance';
 
 export interface UserPreferences {
@@ -70,6 +72,7 @@ export interface UserPreferences {
   showSecurityTips: boolean;
   fluidAnimations: boolean;
   renderQuality: RenderQuality;
+  theme: ThemeId;
 }
 
 const PREFS_STORAGE_KEY = 'playpool:preferences:v1';
@@ -216,6 +219,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   showSecurityTips: true,
   fluidAnimations: true,
   renderQuality: 'balanced',
+  theme: 'opal',
 };
 
 class PlayPoolDb extends Dexie {
@@ -372,6 +376,7 @@ export function getPreferences(): UserPreferences {
       showSecurityTips: parsed.showSecurityTips ?? true,
       fluidAnimations,
       renderQuality,
+      theme: isThemeId(parsed.theme) ? parsed.theme : 'opal',
     };
   } catch {
     return {
@@ -401,6 +406,7 @@ export function savePreferences(patch: Partial<UserPreferences>): UserPreference
     // ignore
   }
   applyMotionPreference(next.fluidAnimations, next.renderQuality);
+  applyTheme(next.theme);
   return next;
 }
 

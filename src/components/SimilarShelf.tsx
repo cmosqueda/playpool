@@ -74,7 +74,7 @@ export function SimilarShelf({ media }: { media: MediaItem }) {
 
   return (
     <section ref={sentinelRef} aria-label="You may also like" className="mt-10">
-      <h2 className="mb-3.5 text-[19px] font-semibold tracking-[-0.02em] text-[#f0f7ff] md:text-[22px]">
+      <h2 className="mb-3.5 text-[19px] font-semibold tracking-[-0.02em] text-(--c-text) md:text-[22px]">
         You may also like
       </h2>
       <div className="-mx-4 flex scroll-px-4 sm:scroll-px-6 snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 hide-scrollbar [mask-image:linear-gradient(to_right,transparent,black_20px,black_calc(100%-20px),transparent)] sm:-mx-6 sm:px-6 md:mx-0 md:gap-4 md:px-0 md:[mask-image:none]">
@@ -87,7 +87,7 @@ export function SimilarShelf({ media }: { media: MediaItem }) {
           : Array.from({ length: 6 }).map((_, idx) => (
               <div
                 key={idx}
-                className="aspect-[2/3] w-[38vw] max-w-[154px] shrink-0 animate-pulse rounded-[14px] bg-white/[0.06] md:w-[168px] md:max-w-none"
+                className="aspect-[2/3] w-[38vw] max-w-[154px] shrink-0 animate-pulse rounded-[14px] bg-(--c-white)/[0.06] md:w-[168px] md:max-w-none"
               />
             ))}
       </div>

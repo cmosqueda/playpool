@@ -91,15 +91,15 @@ export function HomePage() {
       <Link
         to="/browse/$category"
         params={{ category: 'movie' }}
-        className="hig-pill hig-press inline-flex shrink-0 backdrop-blur-md items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold text-[#f0f7ff]"
+        className="hig-pill hig-press inline-flex shrink-0 backdrop-blur-md items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold text-(--c-text)"
       >
-        <Film className="h-3.5 w-3.5 text-[#7dd3fc]" />
+        <Film className="h-3.5 w-3.5 text-(--c-accent)" />
         Movies
       </Link>
       <Link
         to="/browse/$category"
         params={{ category: 'tv' }}
-        className="hig-pill hig-press inline-flex shrink-0 backdrop-blur-md items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold text-[#f0f7ff]"
+        className="hig-pill hig-press inline-flex shrink-0 backdrop-blur-md items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold text-(--c-text)"
       >
         <Tv className="h-3.5 w-3.5 text-[#99f6e4]" />
         Series
@@ -107,16 +107,16 @@ export function HomePage() {
       <Link
         to="/browse/$category"
         params={{ category: 'anime' }}
-        className="hig-pill hig-press inline-flex shrink-0 backdrop-blur-md items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold text-[#f0f7ff]"
+        className="hig-pill hig-press inline-flex shrink-0 backdrop-blur-md items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold text-(--c-text)"
       >
-        <Sparkles className="h-3.5 w-3.5 text-[#d98fff]" />
+        <Sparkles className="h-3.5 w-3.5 text-(--c-purple)" />
         Anime
       </Link>
       <Link
         to="/hls"
-        className="hig-pill hig-press inline-flex shrink-0 backdrop-blur-md items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold text-[#f0f7ff]"
+        className="hig-pill hig-press inline-flex shrink-0 backdrop-blur-md items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold text-(--c-text)"
       >
-        <Radio className="h-3.5 w-3.5 text-[#30d158]" />
+        <Radio className="h-3.5 w-3.5 text-(--c-green)" />
         HLS Studio
       </Link>
     </div>
@@ -164,14 +164,14 @@ export function HomePage() {
           <div className="flex items-center justify-between">
             <Link
               to="/library"
-              className="group inline-flex items-center gap-1 text-[19px] font-semibold tracking-[-0.02em] text-[#f0f7ff] md:text-[22px]"
+              className="group inline-flex items-center gap-1 text-[19px] font-semibold tracking-[-0.02em] text-(--c-text) md:text-[22px]"
             >
               <span>Continue watching</span>
-              <ChevronRight className="h-5 w-5 text-[#7dd3fc]/70 transition-transform group-hover:translate-x-0.5 md:hidden" />
+              <ChevronRight className="h-5 w-5 text-(--c-accent)/70 transition-transform group-hover:translate-x-0.5 md:hidden" />
             </Link>
             <Link
               to="/library"
-              className="hidden items-center gap-0.5 text-[14px] font-medium text-[#7dd3fc] hover:text-[#bae6fd] hover:underline md:inline-flex"
+              className="hidden items-center gap-0.5 text-[14px] font-medium text-(--c-accent) hover:text-(--c-accent-soft) hover:underline md:inline-flex"
             >
               See All
               <ChevronRight className="h-4 w-4" />
@@ -197,7 +197,7 @@ export function HomePage() {
                     params={{ type: item.mediaType, id: item.externalId }}
                     className="hig-press block"
                   >
-                    <div className="relative aspect-[16/9] w-full overflow-hidden rounded-[20px] bg-[#0b1829] ring-1 ring-[#94d8ff]/[0.16]">
+                    <div className="hig-media relative aspect-[16/9] w-full overflow-hidden rounded-[20px] bg-(--c-surface) ring-1 ring-(--c-line)/[0.16]">
                       {imgSrc ? (
                         <img
                           src={imgSrc}
@@ -208,7 +208,7 @@ export function HomePage() {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-[#0d1d32] text-[#7dd3fc]/40">
+                        <div className="flex h-full w-full items-center justify-center bg-(--c-surface) text-(--c-accent)/40">
                           <Play className="h-8 w-8" />
                         </div>
                       )}
@@ -216,21 +216,21 @@ export function HomePage() {
 
                       <div className="absolute inset-x-3.5 bottom-3 flex items-end justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-[11.5px] font-medium text-[#d4ecff]/80">
+                          <p className="text-[11.5px] font-medium text-(--c-sub)/80">
                             {formatRemainingLabel(item)}
                           </p>
-                          <p className="truncate text-[16px] font-bold tracking-[-0.015em] text-white">
+                          <p className="truncate text-[16px] font-bold tracking-[-0.015em] text-(--c-white)">
                             {item.title}
                           </p>
                         </div>
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/95 text-[#041320] shadow-md">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-(--c-white)/95 text-[#041320] shadow-md">
                           <Play className="ml-0.5 h-4 w-4 fill-current" />
                         </span>
                       </div>
                     </div>
 
                     {/* Sleek Reference Screen 2 Progress Track Below Card */}
-                    <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-white/15">
+                    <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-(--c-white)/15">
                       <div
                         className="h-full rounded-full bg-white shadow-[0_0_8px_rgba(125,211,252,0.7)]"
                         style={{ width: `${pct}%` }}
@@ -242,7 +242,7 @@ export function HomePage() {
                     type="button"
                     onClick={() => void handleRemoveHistory(item)}
                     aria-label={`Remove ${item.title}`}
-                    className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#050b14]/75 text-[#d4ecff]/80 ring-1 ring-white/15 backdrop-blur-md"
+                    className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-(--c-bg)/75 text-(--c-sub)/80 ring-1 ring-(--c-white)/15 backdrop-blur-md"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -262,14 +262,14 @@ export function HomePage() {
                 <div
                   key={item.id}
                   style={{ '--hig-idx': idx } as React.CSSProperties}
-                  className="hig-frosted hig-card-contain hig-stagger-item group relative flex items-center gap-3.5 rounded-[16px] p-3 hover:border-[#7dd3fc]/28"
+                  className="hig-frosted hig-card-contain hig-stagger-item group relative flex items-center gap-3.5 rounded-[16px] p-3 hover:border-(--c-accent)/28"
                 >
                   <Link
                     to="/watch/$type/$id"
                     params={{ type: item.mediaType, id: item.externalId }}
                     className="flex min-w-0 flex-1 items-center gap-3.5"
                   >
-                    <div className="h-16 w-12 shrink-0 overflow-hidden rounded-[10px] bg-[#0b1829] ring-1 ring-[#94d8ff]/[0.14]">
+                    <div className="h-16 w-12 shrink-0 overflow-hidden rounded-[10px] bg-(--c-surface) ring-1 ring-(--c-line)/[0.14]">
                       {item.posterUrl ? (
                         <img
                           src={item.posterUrl}
@@ -280,14 +280,14 @@ export function HomePage() {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center text-[#7dd3fc]/35">
+                        <div className="flex h-full w-full items-center justify-center text-(--c-accent)/35">
                           <Play className="h-4 w-4" />
                         </div>
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14px] font-medium text-[#f0f7ff]">{item.title}</p>
-                      <p className="mt-0.5 text-[12px] text-[#c8e3fa]/60">
+                      <p className="truncate text-[14px] font-medium text-(--c-text)">{item.title}</p>
+                      <p className="mt-0.5 text-[12px] text-(--c-sub)/60">
                         {item.mediaType === 'tv'
                           ? `S${item.season}, E${item.episode}`
                           : item.mediaType === 'anime'
@@ -295,7 +295,7 @@ export function HomePage() {
                             : 'Movie'}
                       </p>
                       {pct > 0 && (
-                        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[#7dd3fc]/[0.16]">
+                        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-(--c-accent)/[0.16]">
                           <div className="h-full rounded-full bg-[#38bdf8]" style={{ width: `${pct}%` }} />
                         </div>
                       )}
@@ -305,7 +305,7 @@ export function HomePage() {
                     type="button"
                     onClick={() => void handleRemoveHistory(item)}
                     aria-label="Remove from Up Next"
-                    className="rounded-full p-1.5 text-[#ebebf5]/40 opacity-0 transition hover:bg-white/[0.08] hover:text-[#ff453a] group-hover:opacity-100"
+                    className="rounded-full p-1.5 text-(--c-label)/40 opacity-0 transition hover:bg-(--c-white)/[0.08] hover:text-(--c-red) group-hover:opacity-100"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -347,18 +347,18 @@ export function HomePage() {
             <div>
               <Link
                 to="/hls"
-                className="group inline-flex items-center gap-1 text-[19px] font-semibold tracking-[-0.02em] text-[#f0f7ff] md:text-[22px]"
+                className="group inline-flex items-center gap-1 text-[19px] font-semibold tracking-[-0.02em] text-(--c-text) md:text-[22px]"
               >
                 <span>{capturedHls.length > 0 ? 'Your Direct HLS Streams' : 'HLS.js Direct Studio'}</span>
-                <ChevronRight className="h-5 w-5 text-[#7dd3fc]/70 transition-transform group-hover:translate-x-0.5 md:hidden" />
+                <ChevronRight className="h-5 w-5 text-(--c-accent)/70 transition-transform group-hover:translate-x-0.5 md:hidden" />
               </Link>
-              <p className="hidden text-[13px] text-[#c8e3fa]/55 md:block">
+              <p className="hidden text-[13px] text-(--c-sub)/55 md:block">
                 Native adaptive playback in hls.js with zero ad iframes
               </p>
             </div>
             <Link
               to="/hls"
-              className="hidden items-center gap-0.5 text-[14px] font-medium text-[#7dd3fc] hover:text-[#bae6fd] hover:underline md:inline-flex"
+              className="hidden items-center gap-0.5 text-[14px] font-medium text-(--c-accent) hover:text-(--c-accent-soft) hover:underline md:inline-flex"
             >
               HLS Studio
               <ChevronRight className="h-4 w-4" />
@@ -372,15 +372,15 @@ export function HomePage() {
                     key={rec.mediaKey}
                     to="/hls"
                     search={{ stream: rec.url, title: rec.title }}
-                    className="hig-frosted hig-card-contain hig-press flex w-[76vw] max-w-[300px] shrink-0 snap-start flex-col justify-between rounded-[18px] p-4 hover:border-[#7dd3fc]/30 md:w-auto md:max-w-none md:p-5"
+                    className="hig-frosted hig-card-contain hig-press flex w-[76vw] max-w-[300px] shrink-0 snap-start flex-col justify-between rounded-[18px] p-4 hover:border-(--c-accent)/30 md:w-auto md:max-w-none md:p-5"
                   >
                     <div className="space-y-1.5">
-                      <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#30d158]">
+                      <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-(--c-green)">
                         <Radio className="h-3.5 w-3.5" />
                         Captured Stream
                       </span>
-                      <h3 className="line-clamp-1 text-[15px] font-semibold text-white">{rec.title}</h3>
-                      <p className="truncate font-mono text-[11px] text-[#c8e3fa]/50">{rec.url}</p>
+                      <h3 className="line-clamp-1 text-[15px] font-semibold text-(--c-white)">{rec.title}</h3>
+                      <p className="truncate font-mono text-[11px] text-(--c-sub)/50">{rec.url}</p>
                     </div>
                   </Link>
                 ))
@@ -389,20 +389,20 @@ export function HomePage() {
                     key={stream.id}
                     to="/hls"
                     search={{ stream: stream.streamUrl, title: stream.title }}
-                    className="hig-frosted hig-card-contain hig-press flex w-[76vw] max-w-[300px] shrink-0 snap-start flex-col justify-between rounded-[18px] p-4 hover:border-[#7dd3fc]/30 md:w-auto md:max-w-none md:p-5"
+                    className="hig-frosted hig-card-contain hig-press flex w-[76vw] max-w-[300px] shrink-0 snap-start flex-col justify-between rounded-[18px] p-4 hover:border-(--c-accent)/30 md:w-auto md:max-w-none md:p-5"
                   >
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between text-[12px] text-[#ebebf5]/55">
-                        <span className="inline-flex items-center gap-1.5 font-medium text-[#30d158]">
+                      <div className="flex items-center justify-between text-[12px] text-(--c-label)/55">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-(--c-green)">
                           <Radio className="h-3.5 w-3.5" />
                           HLS.js Test
                         </span>
                         {stream.durationLabel && <span>{stream.durationLabel}</span>}
                       </div>
-                      <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-white md:text-[16px]">
+                      <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-(--c-white) md:text-[16px]">
                         {stream.title}
                       </h3>
-                      <p className="line-clamp-2 text-[12.5px] leading-relaxed text-[#ebebf5]/60 md:text-[13px]">
+                      <p className="line-clamp-2 text-[12.5px] leading-relaxed text-(--c-label)/60 md:text-[13px]">
                         {stream.description}
                       </p>
                     </div>
@@ -433,14 +433,14 @@ function MediaShelf({
     if (!loading) return null;
     return (
       <section aria-busy="true" className="hig-shelf space-y-3.5 md:space-y-4">
-        <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f0f7ff] md:text-[22px]">
+        <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-(--c-text) md:text-[22px]">
           {title}
         </h2>
         <div className="-mx-4 flex gap-3 overflow-hidden px-4 md:hidden">
           {Array.from({ length: 3 }).map((_, idx) => (
             <div
               key={idx}
-              className="aspect-[2/3] w-[38vw] max-w-[154px] shrink-0 animate-pulse rounded-[14px] bg-white/[0.06]"
+              className="aspect-[2/3] w-[38vw] max-w-[154px] shrink-0 animate-pulse rounded-[14px] bg-(--c-white)/[0.06]"
             />
           ))}
         </div>
@@ -448,7 +448,7 @@ function MediaShelf({
           {Array.from({ length: 4 }).map((_, idx) => (
             <div
               key={idx}
-              className="aspect-[2/3] animate-pulse rounded-[16px] bg-white/[0.06]"
+              className="aspect-[2/3] animate-pulse rounded-[16px] bg-(--c-white)/[0.06]"
             />
           ))}
         </div>
@@ -461,15 +461,15 @@ function MediaShelf({
         <Link
           to="/browse/$category"
           params={{ category }}
-          className="group inline-flex items-center gap-1 text-[19px] font-semibold tracking-[-0.02em] text-[#f0f7ff] md:text-[22px]"
+          className="group inline-flex items-center gap-1 text-[19px] font-semibold tracking-[-0.02em] text-(--c-text) md:text-[22px]"
         >
           <span>{title}</span>
-          <ChevronRight className="h-5 w-5 text-[#7dd3fc]/70 transition-transform group-hover:translate-x-0.5 md:hidden" />
+          <ChevronRight className="h-5 w-5 text-(--c-accent)/70 transition-transform group-hover:translate-x-0.5 md:hidden" />
         </Link>
         <Link
           to="/browse/$category"
           params={{ category }}
-          className="hidden items-center gap-0.5 text-[14px] font-medium text-[#7dd3fc] hover:text-[#bae6fd] hover:underline md:inline-flex"
+          className="hidden items-center gap-0.5 text-[14px] font-medium text-(--c-accent) hover:text-(--c-accent-soft) hover:underline md:inline-flex"
         >
           See All
           <ChevronRight className="h-4 w-4" />

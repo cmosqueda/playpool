@@ -106,20 +106,20 @@ export function SideNav({ collapsed, onToggle }: SideNavProps) {
       'aria-current': active ? ('page' as const) : undefined,
       'aria-label': entry.label,
       className: `group hig-press relative z-10 flex h-11 items-center gap-3.5 rounded-[14px] px-[19px] text-[14.5px] outline-none transition-colors duration-200 ${
-        active ? 'font-semibold text-white' : 'font-medium text-[#cbe5fc]/70 hover:bg-white/[0.06] hover:text-white'
+        active ? 'font-semibold text-(--c-white)' : 'font-medium text-(--c-sub)/70 hover:bg-(--c-white)/[0.06] hover:text-(--c-white)'
       }`,
     };
     const inner = (
       <>
         <Icon
           className={`h-[21px] w-[21px] shrink-0 transition-transform duration-300 ease-[var(--hig-spring)] ${
-            active ? 'scale-110 text-[#7dd3fc]' : 'group-hover:scale-105'
+            active ? 'scale-110 text-(--c-accent)' : 'group-hover:scale-105'
           }`}
           strokeWidth={active ? 2.2 : 1.8}
         />
         <span className="hig-side-label whitespace-nowrap">{entry.label}</span>
         {collapsed && (
-          <span className="hig-side-tip pointer-events-none absolute left-[calc(100%+10px)] top-1/2 z-50 -translate-y-1/2 whitespace-nowrap rounded-[10px] bg-[#0a1626]/95 px-2.5 py-1.5 text-[12.5px] font-semibold text-white shadow-lg ring-1 ring-white/10">
+          <span className="hig-media hig-side-tip pointer-events-none absolute left-[calc(100%+10px)] top-1/2 z-50 -translate-y-1/2 whitespace-nowrap rounded-[10px] bg-[#0a1626]/95 px-2.5 py-1.5 text-[12.5px] font-semibold text-(--c-white) shadow-lg ring-1 ring-(--c-white)/10">
             {entry.label}
           </span>
         )}
@@ -155,7 +155,7 @@ export function SideNav({ collapsed, onToggle }: SideNavProps) {
           type="button"
           onClick={onToggle}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className="hig-press -ml-[3px] flex h-9 w-9 items-center justify-center rounded-full text-[#cbe5fc]/60 transition-colors hover:bg-white/[0.08] hover:text-white"
+          className="hig-press -ml-[3px] flex h-9 w-9 items-center justify-center rounded-full text-(--c-sub)/60 transition-colors hover:bg-(--c-white)/[0.08] hover:text-(--c-white)"
         >
           {collapsed ? <PanelLeftOpen className="h-[19px] w-[19px]" /> : <PanelLeftClose className="h-[19px] w-[19px]" />}
         </button>
@@ -170,7 +170,7 @@ export function SideNav({ collapsed, onToggle }: SideNavProps) {
               setSearchFocusNonce((n) => n + 1);
             }}
             aria-label="Search"
-            className="hig-press flex h-10 w-full items-center rounded-[14px] px-[19px] text-[#cbe5fc]/70 transition-colors hover:bg-white/[0.06] hover:text-white"
+            className="hig-press flex h-10 w-full items-center rounded-[14px] px-[19px] text-(--c-sub)/70 transition-colors hover:bg-(--c-white)/[0.06] hover:text-(--c-white)"
           >
             <Search className="h-[21px] w-[21px]" strokeWidth={1.8} />
           </button>
@@ -204,7 +204,7 @@ export function SideNav({ collapsed, onToggle }: SideNavProps) {
           />
           {DISCOVER.map(renderItem)}
           <p
-            className={`hig-side-label px-[19px] pb-1 pt-5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#bae6fd]/40 ${
+            className={`hig-side-label px-[19px] pb-1 pt-5 text-[11px] font-semibold uppercase tracking-[0.1em] text-(--c-accent-soft)/40 ${
               collapsed ? 'h-3 !pt-0 !pb-0' : ''
             }`}
           >
@@ -215,13 +215,13 @@ export function SideNav({ collapsed, onToggle }: SideNavProps) {
       </nav>
 
       {!collapsed && (
-        <div className="mt-3 border-t border-white/[0.08] pt-3">
-          <div className="hig-side-label flex items-center gap-3 px-[19px] text-[11.5px] text-[#bae6fd]/50">
-            <button type="button" onClick={() => openPolicy('privacy')} className="hover:text-white">
+        <div className="mt-3 border-t border-(--c-white)/[0.08] pt-3">
+          <div className="hig-side-label flex items-center gap-3 px-[19px] text-[11.5px] text-(--c-accent-soft)/50">
+            <button type="button" onClick={() => openPolicy('privacy')} className="hover:text-(--c-white)">
               Privacy
             </button>
-            <span className="text-white/20">·</span>
-            <button type="button" onClick={() => openPolicy('terms')} className="hover:text-white">
+            <span className="text-(--c-white)/20">·</span>
+            <button type="button" onClick={() => openPolicy('terms')} className="hover:text-(--c-white)">
               Terms
             </button>
           </div>

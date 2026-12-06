@@ -47,7 +47,7 @@ export function SourceSelect({
   const label = hlsActive ? 'HLS.js Direct' : (active?.name ?? 'Source');
 
   const dot = (p: ResolvedProvider) =>
-    !p.available ? 'bg-white/20' : trustAllSources || p.sandboxCompatible ? 'bg-[#30d158]' : 'bg-[#ff9f0a]';
+    !p.available ? 'bg-(--c-white)/20' : trustAllSources || p.sandboxCompatible ? 'bg-(--c-green)' : 'bg-(--c-orange)';
 
   return (
     <div ref={rootRef} className="relative">
@@ -56,12 +56,12 @@ export function SourceSelect({
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="hig-pill hig-press inline-flex h-9 max-w-[11rem] items-center gap-2 rounded-full pl-3 pr-2.5 text-[13px] font-semibold text-white"
+        className="hig-pill hig-press inline-flex h-9 max-w-[11rem] items-center gap-2 rounded-full pl-3 pr-2.5 text-[13px] font-semibold text-(--c-white)"
       >
-        {hlsActive ? <Radio className="h-3.5 w-3.5 shrink-0 text-[#30d158]" /> : <Server className="h-3.5 w-3.5 shrink-0 text-[#7dd3fc]" />}
+        {hlsActive ? <Radio className="h-3.5 w-3.5 shrink-0 text-(--c-green)" /> : <Server className="h-3.5 w-3.5 shrink-0 text-(--c-accent)" />}
         <span className="truncate">{label}</span>
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-white/60 transition-transform duration-300 ease-[var(--hig-spring)] ${
+          className={`h-4 w-4 shrink-0 text-(--c-white)/60 transition-transform duration-300 ease-[var(--hig-spring)] ${
             open ? 'rotate-180' : ''
           }`}
         />
@@ -73,7 +73,7 @@ export function SourceSelect({
           aria-label="Choose a source"
           className="hig-frosted-popover hig-popover-enter absolute right-0 top-[calc(100%+10px)] z-40 w-[18.5rem] max-w-[calc(100vw-1.5rem)] rounded-[20px] p-1.5"
         >
-          <p className="px-3 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#bae6fd]/45">
+          <p className="px-3 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-(--c-accent-soft)/45">
             Source
           </p>
           <div className="max-h-[min(22rem,60dvh)] overflow-y-auto hide-scrollbar">
@@ -92,30 +92,30 @@ export function SourceSelect({
                     setOpen(false);
                   }}
                   className={`hig-press flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                    selected ? 'bg-[#38bdf8]/[0.18]' : 'enabled:hover:bg-white/[0.07]'
+                    selected ? 'bg-[#38bdf8]/[0.18]' : 'enabled:hover:bg-(--c-white)/[0.07]'
                   }`}
                 >
                   <span className={`h-2 w-2 shrink-0 rounded-full ${dot(p)}`} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
-                      <span className="truncate text-[13.5px] font-semibold text-white">{p.name}</span>
+                      <span className="truncate text-[13.5px] font-semibold text-(--c-white)">{p.name}</span>
                       {p.supportsSubDub && (
-                        <span className="rounded bg-[#bf5af2]/20 px-1.5 py-px text-[9.5px] font-semibold text-[#d98fff]">
+                        <span className="rounded bg-(--c-purple)/20 px-1.5 py-px text-[9.5px] font-semibold text-(--c-purple)">
                           SUB/DUB
                         </span>
                       )}
                     </span>
-                    <span className="block truncate text-[11.5px] text-[#c8e3fa]/50">
+                    <span className="block truncate text-[11.5px] text-(--c-sub)/50">
                       {p.available ? p.domain : (p.reason ?? 'Unavailable')}
                     </span>
                   </span>
-                  {selected && <Check className="h-4 w-4 shrink-0 text-[#7dd3fc]" />}
+                  {selected && <Check className="h-4 w-4 shrink-0 text-(--c-accent)" />}
                 </button>
               );
             })}
           </div>
 
-          <div className="mx-2 my-1.5 h-px bg-white/[0.08]" />
+          <div className="mx-2 my-1.5 h-px bg-(--c-white)/[0.08]" />
           <button
             type="button"
             role="option"
@@ -125,17 +125,17 @@ export function SourceSelect({
               setOpen(false);
             }}
             className={`hig-press flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-left transition-colors ${
-              hlsActive ? 'bg-[#38bdf8]/[0.18]' : 'hover:bg-white/[0.07]'
+              hlsActive ? 'bg-[#38bdf8]/[0.18]' : 'hover:bg-(--c-white)/[0.07]'
             }`}
           >
-            <Radio className="h-3.5 w-3.5 shrink-0 text-[#30d158]" />
+            <Radio className="h-3.5 w-3.5 shrink-0 text-(--c-green)" />
             <span className="min-w-0 flex-1">
-              <span className="block text-[13.5px] font-semibold text-white">HLS.js Direct</span>
-              <span className="block text-[11.5px] text-[#c8e3fa]/50">
+              <span className="block text-[13.5px] font-semibold text-(--c-white)">HLS.js Direct</span>
+              <span className="block text-[11.5px] text-(--c-sub)/50">
                 {hlsReady ? 'Stream captured · no ad frames' : 'Paste or capture an .m3u8 stream'}
               </span>
             </span>
-            {hlsActive && <Check className="h-4 w-4 shrink-0 text-[#7dd3fc]" />}
+            {hlsActive && <Check className="h-4 w-4 shrink-0 text-(--c-accent)" />}
           </button>
         </div>
       )}
