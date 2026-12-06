@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Maximize2, Minimize2, SlidersHorizontal } from 'lucide-react';
 
 export interface PlayerChromeProps {
   title: string;
@@ -8,6 +8,8 @@ export interface PlayerChromeProps {
   onNext?: () => void;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
+  /** Opens the servers / shield settings sheet. */
+  onOpenSettings?: () => void;
   /** Source dropdown and extra controls, placed before Next / fullscreen. */
   children?: React.ReactNode;
 }
@@ -25,6 +27,7 @@ export function PlayerChrome({
   onNext,
   isFullscreen,
   onToggleFullscreen,
+  onOpenSettings,
   children,
 }: PlayerChromeProps) {
   const [visible, setVisible] = useState(true);
@@ -85,6 +88,16 @@ export function PlayerChrome({
               >
                 Next
                 <ChevronRight className="h-4 w-4" />
+              </button>
+            )}
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                aria-label="Playback settings"
+                className="hig-pill hig-press flex h-9 w-9 items-center justify-center rounded-full text-white"
+              >
+                <SlidersHorizontal className="h-4 w-4" />
               </button>
             )}
             <button

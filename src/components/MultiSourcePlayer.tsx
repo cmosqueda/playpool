@@ -16,6 +16,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   SkipForward,
+  X,
 } from 'lucide-react';
 import type {
   AdShieldMode,
@@ -129,6 +130,7 @@ export function MultiSourcePlayer({
   const [aniSkipIntervals, setAniSkipIntervals] = useState<SkipInterval[]>([]);
   const [pipOpen, setPipOpen] = useState<boolean>(false);
   const [subtitleOffset, setSubtitleOffset] = useState<number>(0);
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [boost, setBoost] = useState<number>(getSavedBoost);
   const [boostStatus, setBoostStatus] = useState<BoostStatus>('idle');
   const [hijacksDetected, setHijacksDetected] = useState<number>(0);
@@ -703,31 +705,8 @@ export function MultiSourcePlayer({
     (p) => p.available && p.sandboxCompatible && p.id !== activeProvider?.id
   );
 
-  return (
-    <div className="flex flex-col gap-3.5">
-      {immersive && chrome && (
-        <PlayerChrome {...chrome}>
-          <SourceSelect
-            providers={providers}
-            activeId={activeProvider?.id ?? null}
-            hlsActive={playerMode === 'hls'}
-            hlsReady={Boolean(activeHlsUrl)}
-            trustAllSources={companion.active}
-            onSelectProvider={(id) => {
-              setPlayerMode('embed');
-              handleSelectProvider(id);
-            }}
-            onSelectHls={() => setPlayerMode('hls')}
-          />
-          {playerMode === 'embed' && boostNotice}
-        </PlayerChrome>
-      )}
-      {/* Top HIG Segmented Mode & Audio Controls */}
-      <div
-        className={`flex flex-wrap items-center justify-between gap-3 ${
-          immersive ? 'order-last px-4 pb-2 sm:px-6' : ''
-        }`}
-      >
+  const modeBar = (
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="hig-segmented inline-flex rounded-[12px] p-1">
           <button
             type="button"
@@ -790,97 +769,10 @@ export function MultiSourcePlayer({
           </div>
         )}
       </div>
+  );
 
-      {/* Main Player Surface */}
-      {playerMode === 'hls' ? (
-        <Suspense
-          fallback={<div className="aspect-video w-full animate-pulse bg-white/[0.04]" />}
-        >
-        <HlsPlayer
-          initialUrl={activeHlsUrl}
-          title={mediaDisplayTitle}
-          mediaKey={mediaKey}
-          posterUrl={media.backdropUrl ?? media.posterUrl}
-          refererHint={activeHlsReferer}
-          initialTimeSeconds={
-            embedMediaState?.currentTime && embedMediaState.currentTime > 3
-              ? Math.floor(embedMediaState.currentTime)
-              : initialTimeSeconds
-          }
-          capturedStreams={capturedHlsStreams}
-          companionActive={companion.active}
-          onSwitchToEmbed={() => setPlayerMode('embed')}
-          onSelectCapturedStream={(st) => {
-            setActiveHlsUrl(st.url);
-            setActiveHlsReferer(st.referer || st.providerOrigin || null);
-            saveMediaHlsStream(mediaKey, mediaDisplayTitle, st.url, st.referer);
-          }}
-          onStreamBound={(url) => {
-            setActiveHlsUrl(url);
-          }}
-          onProgress={(currentTime, duration) => {
-            void saveWatchProgress({
-              id: media.id,
-              mediaType: media.mediaType,
-              externalId: media.externalId,
-              title: media.title,
-              posterUrl: media.posterUrl,
-              backdropUrl: media.backdropUrl,
-              season,
-              episode,
-              audio,
-              progressSeconds: Math.floor(currentTime),
-              durationSeconds: Math.floor(duration),
-              provider: 'hls',
-            });
-          }}
-        />
-        </Suspense>
-      ) : (
-        <div className="hig-view-fade space-y-3">
-          {/* Clean Cinema Frame (Edge-to-edge on mobile like native Apple TV / Netflix apps) */}
-          <div
-            onMouseEnter={() => {
-              pointerOverPlayerRef.current = true;
-            }}
-            onMouseLeave={() => {
-              pointerOverPlayerRef.current = false;
-            }}
-            className={
-              immersive
-                ? 'relative h-dvh w-full overflow-hidden bg-black'
-                : 'relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden bg-[#040a12] ring-1 ring-[#94d8ff]/[0.18] sm:mx-0 sm:w-full sm:rounded-[22px]'
-            }
-          >
-            {activeProvider?.available && activeProvider.embedUrl ? (
-              <iframe
-                ref={setIframeElement}
-                key={`${activeProvider.id}-${activeProvider.embedUrl}-${applySandbox}-${credentialless}-${iframeKey}`}
-                src={activeProvider.embedUrl}
-                title={`${media.title} — ${activeProvider.name}`}
-                className="h-full w-full border-0"
-                allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-                allowFullScreen
-                referrerPolicy="no-referrer"
-                sandbox={applySandbox ? sandboxTokens : undefined}
-              />
-            ) : (
-              <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-                <AlertCircle className="h-9 w-9 text-[#ff9f0a]" />
-                <div className="space-y-1">
-                  <p className="text-[15px] font-semibold text-white">
-                    {activeProvider?.name ?? 'Server'} unavailable for this title
-                  </p>
-                  <p className="max-w-md text-[13px] text-[#ebebf5]/60">
-                    {activeProvider?.reason ??
-                      'Switch to another server below or open the HLS.js Direct tab.'}
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className={immersive ? 'space-y-3 px-4 sm:px-6' : 'space-y-3'}>
+  const panels = (
+          <div className="space-y-3">
           {/* Flat Frosted Server Switcher */}
           <div className="hig-frosted rounded-[16px] p-3.5">
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
@@ -1357,6 +1249,146 @@ export function MultiSourcePlayer({
               </div>
             )}
           </div>
+          </div>
+  );
+
+  return (
+    <div className="flex flex-col gap-3.5">
+      {immersive && chrome && (
+        <PlayerChrome {...chrome} onOpenSettings={() => setSettingsOpen(true)}>
+          <SourceSelect
+            providers={providers}
+            activeId={activeProvider?.id ?? null}
+            hlsActive={playerMode === 'hls'}
+            hlsReady={Boolean(activeHlsUrl)}
+            trustAllSources={companion.active}
+            onSelectProvider={(id) => {
+              setPlayerMode('embed');
+              handleSelectProvider(id);
+            }}
+            onSelectHls={() => setPlayerMode('hls')}
+          />
+          {playerMode === 'embed' && boostNotice}
+        </PlayerChrome>
+      )}
+      {!immersive && modeBar}
+
+      {/* Main Player Surface */}
+      {playerMode === 'hls' ? (
+        <Suspense
+          fallback={<div className="aspect-video w-full animate-pulse bg-white/[0.04]" />}
+        >
+        <HlsPlayer
+          initialUrl={activeHlsUrl}
+          title={mediaDisplayTitle}
+          mediaKey={mediaKey}
+          posterUrl={media.backdropUrl ?? media.posterUrl}
+          refererHint={activeHlsReferer}
+          initialTimeSeconds={
+            embedMediaState?.currentTime && embedMediaState.currentTime > 3
+              ? Math.floor(embedMediaState.currentTime)
+              : initialTimeSeconds
+          }
+          capturedStreams={capturedHlsStreams}
+          companionActive={companion.active}
+          onSwitchToEmbed={() => setPlayerMode('embed')}
+          onSelectCapturedStream={(st) => {
+            setActiveHlsUrl(st.url);
+            setActiveHlsReferer(st.referer || st.providerOrigin || null);
+            saveMediaHlsStream(mediaKey, mediaDisplayTitle, st.url, st.referer);
+          }}
+          onStreamBound={(url) => {
+            setActiveHlsUrl(url);
+          }}
+          onProgress={(currentTime, duration) => {
+            void saveWatchProgress({
+              id: media.id,
+              mediaType: media.mediaType,
+              externalId: media.externalId,
+              title: media.title,
+              posterUrl: media.posterUrl,
+              backdropUrl: media.backdropUrl,
+              season,
+              episode,
+              audio,
+              progressSeconds: Math.floor(currentTime),
+              durationSeconds: Math.floor(duration),
+              provider: 'hls',
+            });
+          }}
+        />
+        </Suspense>
+      ) : (
+        <div className="hig-view-fade space-y-3">
+          {/* Clean Cinema Frame (Edge-to-edge on mobile like native Apple TV / Netflix apps) */}
+          <div
+            onMouseEnter={() => {
+              pointerOverPlayerRef.current = true;
+            }}
+            onMouseLeave={() => {
+              pointerOverPlayerRef.current = false;
+            }}
+            className={
+              immersive
+                ? 'relative h-dvh w-full overflow-hidden bg-black'
+                : 'relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden bg-[#040a12] ring-1 ring-[#94d8ff]/[0.18] sm:mx-0 sm:w-full sm:rounded-[22px]'
+            }
+          >
+            {activeProvider?.available && activeProvider.embedUrl ? (
+              <iframe
+                ref={setIframeElement}
+                key={`${activeProvider.id}-${activeProvider.embedUrl}-${applySandbox}-${credentialless}-${iframeKey}`}
+                src={activeProvider.embedUrl}
+                title={`${media.title} — ${activeProvider.name}`}
+                className="h-full w-full border-0"
+                allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                allowFullScreen
+                referrerPolicy="no-referrer"
+                sandbox={applySandbox ? sandboxTokens : undefined}
+              />
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+                <AlertCircle className="h-9 w-9 text-[#ff9f0a]" />
+                <div className="space-y-1">
+                  <p className="text-[15px] font-semibold text-white">
+                    {activeProvider?.name ?? 'Server'} unavailable for this title
+                  </p>
+                  <p className="max-w-md text-[13px] text-[#ebebf5]/60">
+                    {activeProvider?.reason ??
+                      'Switch to another server below or open the HLS.js Direct tab.'}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {!immersive && panels}
+        </div>
+      )}
+      {immersive && settingsOpen && (
+        <div
+          className="hig-backdrop-enter fixed inset-0 z-40 flex items-end justify-center bg-black/55 sm:items-center sm:p-6"
+          onClick={() => setSettingsOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-label="Playback settings"
+            onClick={(e) => e.stopPropagation()}
+            className="hig-frosted-popover hig-sheet-enter max-h-[82dvh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-t-[28px] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-[28px] sm:p-5"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-[16px] font-semibold text-white">Playback settings</h2>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(false)}
+                aria-label="Close settings"
+                className="hig-pill hig-press flex h-8 w-8 items-center justify-center rounded-full text-[#d4ecff]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {modeBar}
+            {playerMode === 'embed' && panels}
           </div>
         </div>
       )}

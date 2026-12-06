@@ -550,7 +550,7 @@
 }
 
 .hig-player-enter {
-  animation: higPlayerEnter 460ms var(--hig-sheet) both;
+  animation: higPlayerEnter 460ms var(--hig-sheet) backwards;
   transform-origin: 50% 40%;
 }
 

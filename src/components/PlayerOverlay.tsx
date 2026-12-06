@@ -39,8 +39,12 @@ export function PlayerOverlay({ title, onClose, children }: PlayerOverlayProps) 
     const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', onChange);
 
-    const previousOverflow = document.body.style.overflow;
+    // html carries its own overflow-x rule, so body alone would leave a second page scrollbar.
+    const root = document.documentElement;
+    const previousBody = document.body.style.overflow;
+    const previousRoot = root.style.overflow;
     document.body.style.overflow = 'hidden';
+    root.style.overflow = 'hidden';
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !document.fullscreenElement) onCloseRef.current();
@@ -50,7 +54,8 @@ export function PlayerOverlay({ title, onClose, children }: PlayerOverlayProps) 
     return () => {
       document.removeEventListener('fullscreenchange', onChange);
       window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
+      document.body.style.overflow = previousBody;
+      root.style.overflow = previousRoot;
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     };
   }, [enterFullscreen]);
