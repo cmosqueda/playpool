@@ -364,6 +364,7 @@ export function getPreferences(): UserPreferences {
         parsed.preferredProvider === 'vidfast' ||
         parsed.preferredProvider === 'cinesrc' ||
         parsed.preferredProvider === 'vidcore' ||
+        parsed.preferredProvider === 'megaplay' ||
         parsed.preferredProvider === 'twoembed' ||
         parsed.preferredProvider === 'vidsrcme' ||
         parsed.preferredProvider === 'vidsrcto' ||

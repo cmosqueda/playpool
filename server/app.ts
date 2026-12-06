@@ -8,6 +8,7 @@ import { isTmdbConfigured } from './services/tmdb.js';
 import { getCatalog, getHlsStreams, getMediaDetail } from './services/catalogRepo.js';
 import { getSearchSuggestions } from './services/search.js';
 import { checkProvidersStatus, resolveEmbedProviders } from './services/providers.js';
+import { checkMegaplayStream } from './services/providerCheck.js';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import { readTextLimited, safeRequest, SafeFetchError } from './security/safeFetch.js';
@@ -226,6 +227,18 @@ export function createApp() {
         format,
         customHlsUrl,
       });
+
+      // Ask MegaPlay whether it really has this episode, so an empty player is never the default.
+      const megaplay = resolved.providers.find((p) => p.id === 'megaplay');
+      if (megaplay?.embedUrl) {
+        const check = await checkMegaplayStream(megaplay.embedUrl);
+        if (check === 'missing') {
+          megaplay.available = false;
+          megaplay.reason = 'MegaPlay has no stream for this episode.';
+        } else if (check === 'ok') {
+          resolved.recommendedProviderId = 'megaplay';
+        }
+      }
 
       res.json(resolved);
     } catch (err) {

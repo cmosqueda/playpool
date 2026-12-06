@@ -16,7 +16,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://image.tmdb.org https://s4.anilist.co https://cdn.myanimelist.net https://*.anilist.co https://images.unsplash.com; media-src 'self' blob: https:; connect-src 'self' https: blob:; frame-src 'self' https://vidlink.pro https://vidfast.vc https://vidfast.pro https://cinesrc.st https://www.2embed.cc https://vidsrc.me https://vidsrc.to https://vidsrc.sh https://vidcore.io https://www.youtube-nocookie.com; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://image.tmdb.org https://s4.anilist.co https://cdn.myanimelist.net https://*.anilist.co https://images.unsplash.com; media-src 'self' blob: https:; connect-src 'self' https: blob:; frame-src 'self' https://vidlink.pro https://vidfast.vc https://vidfast.pro https://cinesrc.st https://www.2embed.cc https://vidsrc.me https://vidsrc.to https://vidsrc.sh https://vidcore.io https://megaplay.buzz https://www.youtube-nocookie.com; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
         }
       ]
     }

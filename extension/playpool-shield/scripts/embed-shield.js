@@ -18,6 +18,7 @@
     'vidsrc.to',
     'vidsrc.sh',
     'vidcore.io',
+    'megaplay.buzz',
     'vidsrc.xyz',
     'vidsrc.net',
     'vidsrc.in',

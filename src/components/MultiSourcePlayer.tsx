@@ -160,6 +160,8 @@ export function MultiSourcePlayer({
   );
 
   const providers = resolved?.providers ?? [];
+  const userPickedProviderRef = useRef(false);
+  const recommendedProviderId = resolved?.recommendedProviderId ?? null;
 
   // Hydrate any real HLS stream bound to this specific title/episode (never Big Buck Bunny!)
   useEffect(() => {
@@ -266,6 +268,18 @@ export function MultiSourcePlayer({
   // sources remain 100% playable while the companion blocks ads, popups, and overlays natively.
   const companionAdShieldActive = companion.active && companion.adBlockerEnabled;
   const applySandbox = !companionAdShieldActive && shieldMode === 'strict';
+
+  // Anime: start on a source that was verified to have this episode, unless the viewer already chose
+  // one, and only when that source can actually run under the current sandbox setting.
+  const recommendedProvider = providers.find((p) => p.id === recommendedProviderId) ?? null;
+  const recommendedUsable = Boolean(recommendedProvider && (!applySandbox || recommendedProvider.sandboxCompatible));
+  useEffect(() => {
+    if (!recommendedProviderId || !recommendedUsable || userPickedProviderRef.current) return;
+    setSelectedProvider(recommendedProviderId);
+  }, [recommendedProviderId, recommendedUsable, mediaKey]);
+
+  const [sandboxNoticeDismissed, setSandboxNoticeDismissed] = useState(false);
+  useEffect(() => setSandboxNoticeDismissed(false), [mediaKey, selectedProvider]);
 
   // Unload redirect guard (active when iframe sandbox is relaxed)
   useEffect(() => {
@@ -486,6 +500,7 @@ export function MultiSourcePlayer({
   ]);
 
   const handleSelectProvider = (id: EmbedProviderId) => {
+    userPickedProviderRef.current = true;
     setSelectedProvider(id);
     savePreferences({ preferredProvider: id });
     setIframeKey((k) => k + 1);
@@ -700,6 +715,53 @@ export function MultiSourcePlayer({
       }
     />
   );
+
+  // A provider that refuses sandboxed frames shows an unhelpful error page, so say what to do instead.
+  const activeBlockedBySandbox = Boolean(
+    applySandbox && activeProvider?.available && !activeProvider.sandboxCompatible
+  );
+  const suggestedProvider =
+    !activeBlockedBySandbox &&
+    applySandbox &&
+    recommendedProvider &&
+    !recommendedUsable &&
+    recommendedProvider.id !== activeProvider?.id
+      ? recommendedProvider
+      : null;
+  const sandboxNotice =
+    !sandboxNoticeDismissed && (activeBlockedBySandbox || suggestedProvider) ? (
+      <div className="absolute inset-x-3 top-3 z-20 mx-auto flex max-w-xl items-center gap-3 rounded-[16px] bg-[#0a1626]/92 px-3.5 py-2.5 text-[12.5px] leading-snug text-white shadow-lg ring-1 ring-white/15 backdrop-blur-md">
+        <span className="min-w-0 flex-1">
+          {activeBlockedBySandbox ? (
+            <>
+              <strong>{activeProvider?.name}</strong> blocks sandboxed frames and won’t play in Strict mode.
+            </>
+          ) : (
+            <>
+              <strong>{suggestedProvider?.name}</strong> has this episode but needs Balanced mode.
+            </>
+          )}
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            handleToggleShield('balanced');
+            if (suggestedProvider) handleSelectProvider(suggestedProvider.id);
+          }}
+          className="hig-btn-opal hig-press shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold"
+        >
+          {suggestedProvider ? `Use ${suggestedProvider.name}` : 'Use Balanced mode'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setSandboxNoticeDismissed(true)}
+          aria-label="Dismiss"
+          className="shrink-0 rounded-full p-1 text-white/60 hover:text-white"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    ) : null;
 
   const cleanStrictFallbackProvider = providers.find(
     (p) => p.available && p.sandboxCompatible && p.id !== activeProvider?.id
@@ -1343,7 +1405,7 @@ export function MultiSourcePlayer({
                 className="h-full w-full border-0"
                 allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
                 allowFullScreen
-                referrerPolicy="no-referrer"
+                referrerPolicy={activeProvider.id === 'megaplay' ? 'origin' : 'no-referrer'}
                 sandbox={applySandbox ? sandboxTokens : undefined}
               />
             ) : (
@@ -1360,6 +1422,7 @@ export function MultiSourcePlayer({
                 </div>
               </div>
             )}
+            {sandboxNotice}
           </div>
 
           {!immersive && panels}

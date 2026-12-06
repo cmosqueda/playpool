@@ -197,6 +197,17 @@ export function resolveEmbedProviders(input: ResolveInput): ProviderResolveRespo
     }
   }
 
+  // 9) MegaPlay (megaplay.buzz) — anime only, keyed by MAL / AniList ids with real SUB and DUB.
+  //    Its catalogue reaches much older series than the TMDB-based mirrors.
+  let megaplayUrl: string | null = null;
+  let megaplayReason: string | undefined;
+  if (mediaType === 'anime') {
+    const lang = audio === 'dub' ? 'dub' : 'sub';
+    if (malId) megaplayUrl = `https://megaplay.buzz/stream/mal/${malId}/${isAnimeMovie ? 1 : episode}/${lang}`;
+    else if (input.anilistId) megaplayUrl = `https://megaplay.buzz/stream/ani/${input.anilistId}/${isAnimeMovie ? 1 : episode}/${lang}`;
+    else megaplayReason = 'MegaPlay needs a MAL or AniList id for this title.';
+  }
+
   const safeVidlink = validateUrl(vidlinkUrl);
   const safeVidlinkAnime =
     isAnimeMovie && malId && tmdbId
@@ -209,6 +220,7 @@ export function resolveEmbedProviders(input: ResolveInput): ProviderResolveRespo
   const safeVidsrcto = validateUrl(vidsrctoUrl);
   const safeVidsrcsh = validateUrl(vidsrcshUrl);
   const safeVidcore = validateUrl(vidcoreUrl);
+  const safeMegaplay = validateUrl(megaplayUrl);
 
   const providers: ResolvedProvider[] = [
     {
@@ -244,6 +256,24 @@ export function resolveEmbedProviders(input: ResolveInput): ProviderResolveRespo
             adPressure: 'low' as const,
             recommendedShieldMode: 'strict' as const,
             notes: `Native MAL anime host (${audio.toUpperCase()}) with hard-synced anime subtitles.`,
+          },
+        ]
+      : []),
+    ...(mediaType === 'anime'
+      ? [
+          {
+            id: 'megaplay' as const,
+            name: 'MegaPlay',
+            domain: 'megaplay.buzz',
+            embedUrl: safeMegaplay,
+            available: Boolean(safeMegaplay),
+            reason: megaplayReason,
+            supportsSubDub: true,
+            supportsProgressPostMessage: false,
+            sandboxCompatible: false,
+            adPressure: 'medium' as const,
+            recommendedShieldMode: 'balanced' as const,
+            notes: 'Anime specialist with a deep back catalogue and real SUB/DUB. Needs Balanced mode or the Chrome Shield.',
           },
         ]
       : []),
@@ -370,6 +400,7 @@ const PROVIDER_TARGETS: Array<{ id: EmbedProviderId; name: string; domain: strin
   { id: 'vidlink', name: 'VidLink', domain: 'vidlink.pro', url: 'https://vidlink.pro/' },
   { id: 'vidfast', name: 'VidFast', domain: 'vidfast.vc', url: 'https://vidfast.vc/' },
   { id: 'vidcore', name: 'VidCore', domain: 'vidcore.io', url: 'https://vidcore.io/' },
+  { id: 'megaplay', name: 'MegaPlay', domain: 'megaplay.buzz', url: 'https://megaplay.buzz/' },
   { id: 'cinesrc', name: 'CineSrc', domain: 'cinesrc.st', url: 'https://cinesrc.st/' },
   { id: 'twoembed', name: '2Embed', domain: 'www.2embed.cc', url: 'https://www.2embed.cc/' },
   { id: 'vidsrcme', name: 'VidSrc.me', domain: 'vidsrc.me', url: 'https://vidsrc.me/' },

@@ -8,6 +8,7 @@ export const ALLOWED_EMBED_ORIGINS = [
   'https://vidsrc.to',
   'https://vidsrc.sh',
   'https://vidcore.io',
+  'https://megaplay.buzz',
 ] as const;
 
 /**

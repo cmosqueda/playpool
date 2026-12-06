@@ -359,6 +359,7 @@ export function SettingsPage() {
               <option value="vidsrcto" className="bg-(--c-surface)">VidSrc.to</option>
               <option value="vidsrcsh" className="bg-(--c-surface)">VidSrc.sh</option>
               <option value="vidcore" className="bg-(--c-surface)">VidCore</option>
+              <option value="megaplay" className="bg-(--c-surface)">MegaPlay (anime)</option>
             </select>
           </div>
 

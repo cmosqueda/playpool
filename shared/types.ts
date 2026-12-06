@@ -6,6 +6,7 @@ export type EmbedProviderId =
   | 'vidlink_anime'
   | 'vidfast'
   | 'vidcore'
+  | 'megaplay'
   | 'cinesrc'
   | 'twoembed'
   | 'vidsrcme'
@@ -105,6 +106,8 @@ export interface ProviderResolveResponse {
   episode: number;
   audio: AudioTrack;
   providers: ResolvedProvider[];
+  /** Anime only: a source verified to have this episode, so the player can start there. */
+  recommendedProviderId?: EmbedProviderId | null;
   hlsStreamUrl: string | null;
   securityPolicy: {
     allowedEmbedOrigins: string[];

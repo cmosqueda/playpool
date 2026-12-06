@@ -61,7 +61,7 @@
   // Inside iframes: strictly activate ONLY when hosted by PlayPool or a known PlayPool embed domain
   var KNOWN_EMBED_HOSTS = [
     'vidlink.pro', 'vidfast.vc', 'vidfast.pro', 'cinesrc.st', '2embed.cc', '2embed.skin',
-    'vidsrc.me', 'vidsrc.to', 'vidsrc.sh', 'vidcore.io', 'vidsrc.xyz', 'vidsrc.net',
+    'vidsrc.me', 'vidsrc.to', 'vidsrc.sh', 'vidcore.io', 'megaplay.buzz', 'vidsrc.xyz', 'vidsrc.net',
     'vidsrc.in', 'vidsrc.pm', 'cloudnestra.com', 'megacloud.tv', 'rabbitstream.net'
   ];
 
