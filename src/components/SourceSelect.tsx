@@ -68,15 +68,17 @@ export function SourceSelect({
       </button>
 
       {open && (
-        <div
-          role="listbox"
-          aria-label="Choose a source"
-          className="hig-frosted-popover hig-popover-enter absolute right-0 top-[calc(100%+10px)] z-40 w-[18.5rem] max-w-[calc(100vw-1.5rem)] rounded-[20px] p-1.5"
-        >
+        <>
+          <div aria-hidden="true" className="hig-backdrop-enter fixed inset-0 z-30 bg-black/45 sm:hidden" />
+          <div
+            role="listbox"
+            aria-label="Choose a source"
+            className="hig-frosted-popover hig-popover-enter fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 rounded-[22px] p-1.5 sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-[calc(100%+10px)] sm:w-[18.5rem] sm:rounded-[20px]"
+          >
           <p className="px-3 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-(--c-accent-soft)/45">
             Source
           </p>
-          <div className="max-h-[min(22rem,60dvh)] overflow-y-auto hide-scrollbar">
+          <div className="max-h-[min(22rem,58dvh)] overflow-y-auto hide-scrollbar">
             {providers.map((p) => {
               const selected = !hlsActive && p.id === activeId;
               return (
@@ -137,7 +139,8 @@ export function SourceSelect({
             </span>
             {hlsActive && <Check className="h-4 w-4 shrink-0 text-(--c-accent)" />}
           </button>
-        </div>
+          </div>
+        </>
       )}
     </div>
   );

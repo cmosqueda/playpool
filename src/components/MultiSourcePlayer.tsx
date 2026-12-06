@@ -1330,7 +1330,7 @@ export function MultiSourcePlayer({
             }}
             className={
               immersive
-                ? 'relative h-[var(--pp-vh,100dvh)] w-full overflow-hidden bg-black'
+                ? 'relative h-[calc(var(--pp-vh,100dvh)-3.5rem-env(safe-area-inset-top))] w-full overflow-hidden bg-black'
                 : 'hig-media relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden bg-[#040a12] ring-1 ring-(--c-line)/[0.18] sm:mx-0 sm:w-full sm:rounded-[22px]'
             }
           >
