@@ -776,9 +776,9 @@ export function MultiSourcePlayer({
           {/* Flat Frosted Server Switcher */}
           <div className="hig-frosted rounded-[16px] p-3.5">
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-              <div className="flex items-center gap-2 overflow-x-auto pb-0.5 hide-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0">
+              <div className="flex min-w-0 max-w-full items-center gap-2 overflow-x-auto pb-0.5 hide-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0">
                 <span className="shrink-0 text-[12px] font-medium text-(--c-label)/50">Source</span>
-                <div className="hig-segmented inline-flex shrink-0 rounded-[11px] p-0.5 sm:flex-wrap">
+                <div className="hig-segmented inline-flex max-w-full shrink-0 rounded-[11px] p-0.5 sm:min-w-0 sm:shrink sm:flex-wrap">
                   {providers.map((provider) => {
                     const isActive = activeProvider?.id === provider.id;
                     return (

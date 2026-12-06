@@ -36,7 +36,7 @@ export function PlayerChrome({
   onToggleOrientation,
   children,
 }: PlayerChromeProps) {
-  const canRotate = useMediaQuery('(pointer: coarse)') && Boolean(onToggleOrientation);
+  const canRotate = useMediaQuery('(pointer: coarse), (max-width: 1023px)') && Boolean(onToggleOrientation);
   const [visible, setVisible] = useState(true);
   const timerRef = useRef<number | null>(null);
 
