@@ -287,8 +287,37 @@
       .replace(/\r/g, '').trim();
   }
 
+  // Advanced SubStation Alpha (.ass/.ssa): the format most anime fansubs ship in.
+  function parseAssText(body) {
+    var lines = String(body).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
+    var inEvents = false, fields = [], cues = [];
+    for (var i = 0; i < lines.length; i++) {
+      var t = lines[i].trim();
+      if (/^\[events\]/i.test(t)) { inEvents = true; continue; }
+      if (/^\[.+\]$/.test(t)) { inEvents = false; continue; }
+      if (!inEvents) continue;
+      if (/^format:/i.test(t)) {
+        fields = t.slice(7).split(',').map(function (f) { return f.trim().toLowerCase(); });
+        continue;
+      }
+      if (!/^dialogue:/i.test(t)) continue;
+      var si = fields.indexOf('start'), ei = fields.indexOf('end'), ti = fields.indexOf('text');
+      if (si < 0 || ei < 0 || ti < 0) continue;
+      var parts = t.slice(9).split(',');
+      var start = parseTimestampToSeconds(parts[si]);
+      var end = parseTimestampToSeconds(parts[ei]);
+      var raw = parts.slice(ti).join(',');
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+      if (/\{[^}]*\\p[1-9]/.test(raw)) continue;
+      var text = cleanCueText(raw.replace(/\\N/g, '\n').replace(/\\n/g, '\n').replace(/\\h/g, ' '));
+      if (text) cues.push({ start: start, end: end, text: text });
+    }
+    return cues;
+  }
+
   function parseSubtitlesText(body) {
     if (!body || typeof body !== 'string') return [];
+    if (/\[events\]/i.test(body.slice(0, 6000)) || /^\s*Dialogue:/m.test(body.slice(0, 30000))) return parseAssText(body);
     var cues = [];
     var blocks = body.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split(/\n{2,}/);
     for (var i = 0; i < blocks.length; i++) {
@@ -323,13 +352,13 @@
   function shouldSniffSub(url, ct) {
     var c = String(ct || '').toLowerCase(), u = String(url || '').toLowerCase();
     if (/video\/|audio\/|image\/|font\/|javascript|text\/css|text\/html|mpegurl/.test(c) || /\.(ts|m4s|mp4|webm|m3u8|js|css|png|jpg|jpeg|webp|woff2?|svg)(\?|#|$)/i.test(u)) return false;
-    return /text\/vtt|subrip|text\/srt|text\/plain/.test(c) || /\.(vtt|srt)(\?|#|$)|subtitle|caption|wyzie|opensub|\/sub\b/i.test(u);
+    return /text\/vtt|subrip|text\/srt|x-ssa|x-ass|text\/plain/.test(c) || /\.(vtt|srt|ass|ssa)(\?|#|$)|subtitle|caption|wyzie|opensub|\/sub\b/i.test(u);
   }
 
   function ingestSubtitlePayload(url, text) {
     if (!text || typeof text !== 'string' || text.length < 18 || text.length > 1500000) return;
     var head = text.slice(0, 600).trimStart();
-    if (head.indexOf('WEBVTT') !== 0 && !/\d{1,2}:\d{2}(?::\d{2})?[,.]\d{3}\s*-->\s*\d{1,2}:\d{2}(?::\d{2})?[,.]\d{3}/.test(head)) return;
+    if (head.indexOf('WEBVTT') !== 0 && !/\[Script Info\]|\[Events\]|^\s*Dialogue:/im.test(head) && !/\d{1,2}:\d{2}(?::\d{2})?[,.]\d{3}\s*-->\s*\d{1,2}:\d{2}(?::\d{2})?[,.]\d{3}/.test(head)) return;
     var cues = parseSubtitlesText(text);
     if (!cues.length) return;
     var trackObj = null;

@@ -116,6 +116,21 @@ export interface ProviderResolveResponse {
   };
 }
 
+export interface SubtitleOption {
+  id: string;
+  label: string;
+  url: string;
+  format: string;
+  language: string;
+  hearingImpaired: boolean;
+}
+
+export interface SubtitleSearchResponse {
+  /** False until the server has a subtitle-search API key. */
+  configured: boolean;
+  items: SubtitleOption[];
+}
+
 export interface HlsStreamItem {
   id: string;
   title: string;

@@ -140,6 +140,7 @@ export function MultiSourcePlayer({
   const [companionStats, setCompanionStats] = useState<ShieldTelemetryCounts>(EMPTY_TELEMETRY);
   const [embedMediaState, setEmbedMediaState] = useState<EmbedMediaState | null>(null);
   const capturedTracksRef = useRef<CapturedSubtitleTrack[]>([]);
+  const [capturedSubs, setCapturedSubs] = useState<CapturedSubtitleTrack[]>([]);
   const crossFrameSubRef = useRef<string>('');
   const [aniSkipIntervals, setAniSkipIntervals] = useState<SkipInterval[]>([]);
   const [pipOpen, setPipOpen] = useState<boolean>(false);
@@ -285,6 +286,7 @@ export function MultiSourcePlayer({
     startSeekDoneRef.current = false;
     setBoostStatus('idle');
     capturedTracksRef.current = [];
+    setCapturedSubs([]);
     crossFrameSubRef.current = '';
     activeMediaWindowRef.current = null;
     if (pipControllerRef.current?.isOpen()) {
@@ -466,6 +468,7 @@ export function MultiSourcePlayer({
         } else {
           capturedTracksRef.current = [...capturedTracksRef.current, capturedTrack];
         }
+        setCapturedSubs([...capturedTracksRef.current]);
         return;
       }
 
@@ -1436,6 +1439,17 @@ export function MultiSourcePlayer({
               : initialTimeSeconds
           }
           capturedStreams={capturedHlsStreams}
+          capturedSubtitles={capturedSubs}
+          subtitleLookup={
+            media.tmdbId
+              ? {
+                  tmdbId: media.tmdbId,
+                  mediaType: media.mediaType === 'anime' && media.format === 'MOVIE' ? 'movie' : media.mediaType,
+                  season,
+                  episode,
+                }
+              : null
+          }
           companionActive={companion.active}
           onSwitchToEmbed={() => setPlayerMode('embed')}
           onSelectCapturedStream={(st) => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import {
   AlertTriangle,
@@ -13,11 +13,19 @@ import {
   Sparkles,
   Wifi,
 } from 'lucide-react';
-import { validateClientHlsUrl, type CapturedHlsStream } from '@/lib/adShieldClient';
+import type { MediaType, SubtitleOption } from '@shared/types';
+import { fetchSubtitleFileText, fetchSubtitleOptions } from '@/lib/api';
+import { offsetCues, parseSubtitleFile, type SubCue } from '@/lib/subtitles';
+import {
+  validateClientHlsUrl,
+  type CapturedHlsStream,
+  type CapturedSubtitleTrack,
+} from '@/lib/adShieldClient';
 import { saveCustomHlsStream, saveMediaHlsStream } from '@/lib/storage';
 import { toast } from '@/lib/toast';
 import { useVideoBoost } from '@/lib/volumeBoost';
 import { BrandLoader } from './BrandLoader';
+import { SubtitleMenu, type SubtitleChoice } from './SubtitleMenu';
 import { VolumeBoostControl } from './VolumeBoostControl';
 
 interface QualityLevel {
@@ -39,7 +47,19 @@ interface HlsPlayerProps {
   onSwitchToEmbed?: () => void;
   companionActive?: boolean;
   onStreamBound?: (url: string) => void;
+  /** Subtitle tracks the Shield extension captured from the embed this stream came from. */
+  capturedSubtitles?: CapturedSubtitleTrack[];
+  /** Lets the server look up subtitles online for streams that carry none (needs a server key). */
+  subtitleLookup?: { tmdbId: number; mediaType: MediaType; season: number; episode: number } | null;
 }
+
+interface HlsSubtitle {
+  index: number;
+  label: string;
+}
+
+const NO_SUBTITLES: CapturedSubtitleTrack[] = [];
+const ENGLISH = /\b(english|eng|en)\b|^en[-_]/i;
 
 function buildHlsProxyUrl(rawUrl: string, referer?: string | null): string {
   const params = new URLSearchParams({ url: rawUrl });
@@ -61,6 +81,8 @@ export function HlsPlayer({
   onSwitchToEmbed,
   companionActive = false,
   onStreamBound,
+  capturedSubtitles = NO_SUBTITLES,
+  subtitleLookup = null,
 }: HlsPlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hlsRef = useRef<Hls | null>(null);
@@ -79,6 +101,159 @@ export function HlsPlayer({
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
   const boost = useVideoBoost(videoRef, streamUrl);
+
+  // ---- Subtitles: tracks inside the stream, captured from the embed, or found online ----
+  const [hlsSubs, setHlsSubs] = useState<HlsSubtitle[]>([]);
+  const [ccTracks, setCcTracks] = useState<HlsSubtitle[]>([]);
+  const [onlineSubs, setOnlineSubs] = useState<SubtitleOption[]>([]);
+  const [activeSub, setActiveSub] = useState<string>('off');
+  const [subOffset, setSubOffset] = useState<number>(0);
+  const [subTick, setSubTick] = useState(0);
+  const extTracksRef = useRef(new Map<string, TextTrack>());
+  const onlineCuesRef = useRef(new Map<string, SubCue[]>());
+  const userChoseSubRef = useRef(false);
+
+  const subtitleChoices = useMemo<SubtitleChoice[]>(
+    () => [
+      ...hlsSubs.map((t) => ({ key: `hls-${t.index}`, label: t.label, origin: 'stream' as const })),
+      ...ccTracks.map((t) => ({ key: `cc-${t.index}`, label: t.label, origin: 'stream' as const })),
+      ...capturedSubtitles.map((t) => ({ key: `cap-${t.id}`, label: t.label, origin: 'player' as const })),
+      ...onlineSubs.map((t) => ({ key: `net-${t.id}`, label: t.label, origin: 'online' as const })),
+    ],
+    [hlsSubs, ccTracks, capturedSubtitles, onlineSubs]
+  );
+
+  // In-band captions (CEA-608/708) are added to the video by hls.js and are shown by default, so they
+  // are listed like any other track and can be switched off.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const scan = () => {
+      const caps = Array.from(video.textTracks).filter((t) => t.kind === 'captions');
+      setCcTracks(caps.map((t, index) => ({ index, label: t.label ? `${t.label} (CC)` : `Captions ${index + 1}` })));
+    };
+    scan();
+    video.textTracks.addEventListener('addtrack', scan);
+    video.textTracks.addEventListener('removetrack', scan);
+    return () => {
+      video.textTracks.removeEventListener('addtrack', scan);
+      video.textTracks.removeEventListener('removetrack', scan);
+    };
+  }, [streamUrl]);
+
+  // A new stream or episode starts with a clean subtitle state.
+  useEffect(() => {
+    setHlsSubs([]);
+    setOnlineSubs([]);
+    setActiveSub('off');
+    setSubOffset(0);
+    userChoseSubRef.current = false;
+    onlineCuesRef.current.clear();
+  }, [streamUrl, mediaKey]);
+
+  useEffect(() => {
+    if (!subtitleLookup || !streamUrl) return;
+    const controller = new AbortController();
+    fetchSubtitleOptions(
+      {
+        tmdbId: subtitleLookup.tmdbId,
+        type: subtitleLookup.mediaType,
+        season: subtitleLookup.season,
+        episode: subtitleLookup.episode,
+      },
+      controller.signal
+    )
+      .then((res) => {
+        if (!controller.signal.aborted) setOnlineSubs(res.items);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [subtitleLookup?.tmdbId, subtitleLookup?.mediaType, subtitleLookup?.season, subtitleLookup?.episode, streamUrl]);
+
+  // Until the viewer chooses, keep the best default: English if present (stream tracks first), else the first.
+  useEffect(() => {
+    if (userChoseSubRef.current || subtitleChoices.length === 0) return;
+    const pick = subtitleChoices.find((c) => ENGLISH.test(c.label)) ?? subtitleChoices[0];
+    if (pick.key !== activeSub) setActiveSub(pick.key);
+  }, [subtitleChoices, activeSub]);
+
+  const selectSubtitle = useCallback((key: string) => {
+    userChoseSubRef.current = true;
+    setActiveSub(key);
+  }, []);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    const hls = hlsRef.current;
+    if (!video) return;
+
+    for (const track of extTracksRef.current.values()) track.mode = 'disabled';
+    Array.from(video.textTracks)
+      .filter((t) => t.kind === 'captions')
+      .forEach((t, i) => {
+        t.mode = activeSub === `cc-${i}` ? 'showing' : 'disabled';
+      });
+    if (activeSub.startsWith('cc-')) {
+      if (hls) hls.subtitleTrack = -1;
+      return;
+    }
+
+    if (activeSub.startsWith('hls-')) {
+      if (hls) {
+        hls.subtitleDisplay = true;
+        hls.subtitleTrack = Number(activeSub.slice(4));
+      }
+      return;
+    }
+    if (hls) hls.subtitleTrack = -1;
+    if (activeSub === 'off') return;
+
+    let cues: SubCue[] | undefined;
+    let label = 'Subtitles';
+    if (activeSub.startsWith('cap-')) {
+      const cap = capturedSubtitles.find((t) => `cap-${t.id}` === activeSub);
+      cues = cap?.cues;
+      label = cap?.label ?? label;
+    } else if (activeSub.startsWith('net-')) {
+      const option = onlineSubs.find((t) => `net-${t.id}` === activeSub);
+      label = option?.label ?? label;
+      cues = onlineCuesRef.current.get(activeSub);
+      if (!cues && option) {
+        const controller = new AbortController();
+        fetchSubtitleFileText(option.url, controller.signal)
+          .then((text) => {
+            const parsed = parseSubtitleFile(text);
+            if (parsed.length === 0) throw new Error('empty');
+            onlineCuesRef.current.set(activeSub, parsed);
+            if (!controller.signal.aborted) setSubTick((n) => n + 1);
+          })
+          .catch(() => {
+            if (!controller.signal.aborted) toast.error('Could not load that subtitle file', option.label);
+          });
+        return () => controller.abort();
+      }
+    }
+    if (!cues || cues.length === 0) return;
+
+    let track = extTracksRef.current.get(activeSub);
+    if (!track) {
+      // A distinct label keeps hls.js from mistaking this for one of the stream's own tracks.
+      track = video.addTextTrack('subtitles', `PlayPool · ${label}`, 'und');
+      extTracksRef.current.set(activeSub, track);
+    }
+    // A disabled track exposes no cue list, so make it readable before clearing old cues.
+    track.mode = 'hidden';
+    const existing = track.cues ? Array.from(track.cues) : [];
+    for (const cue of existing) track.removeCue(cue);
+    for (const c of offsetCues(cues, subOffset)) {
+      try {
+        track.addCue(new VTTCue(c.start, c.end, c.text));
+      } catch {
+        // skip cues the browser rejects
+      }
+    }
+    track.mode = 'showing';
+  }, [activeSub, subOffset, capturedSubtitles, onlineSubs, subTick, streamUrl, hlsSubs, ccTracks]);
 
   useEffect(() => {
     const next = initialUrl?.trim() || '';
@@ -112,6 +287,7 @@ export function HlsPlayer({
     setLoading(true);
     setLevels([]);
     setActiveLevel(-1);
+    setHlsSubs([]);
 
     if (hlsRef.current) {
       hlsRef.current.destroy();
@@ -143,6 +319,15 @@ export function HlsPlayer({
         }));
         setLevels(mapped);
         seekOnReady();
+      });
+
+      hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, (_evt, data) => {
+        setHlsSubs(
+          data.subtitleTracks.map((t, index) => ({
+            index,
+            label: t.name || t.lang || `Track ${index + 1}`,
+          }))
+        );
       });
 
       hls.on(Hls.Events.LEVEL_SWITCHED, (_evt, data) => {
@@ -440,6 +625,15 @@ export function HlsPlayer({
                 ))}
               </select>
             </label>
+          )}
+          {streamUrl && (
+            <SubtitleMenu
+              options={subtitleChoices}
+              active={activeSub}
+              onSelect={selectSubtitle}
+              offset={activeSub.startsWith('hls-') ? undefined : subOffset}
+              onOffsetChange={setSubOffset}
+            />
           )}
           {streamUrl && (
             <>

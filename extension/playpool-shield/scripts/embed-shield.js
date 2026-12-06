@@ -324,8 +324,37 @@
       .trim();
   }
 
+  // Advanced SubStation Alpha (.ass/.ssa): the format most anime fansubs ship in.
+  function parseAssText(body) {
+    var lines = String(body).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
+    var inEvents = false, fields = [], cues = [];
+    for (var i = 0; i < lines.length; i++) {
+      var t = lines[i].trim();
+      if (/^\[events\]/i.test(t)) { inEvents = true; continue; }
+      if (/^\[.+\]$/.test(t)) { inEvents = false; continue; }
+      if (!inEvents) continue;
+      if (/^format:/i.test(t)) {
+        fields = t.slice(7).split(',').map(function (f) { return f.trim().toLowerCase(); });
+        continue;
+      }
+      if (!/^dialogue:/i.test(t)) continue;
+      var si = fields.indexOf('start'), ei = fields.indexOf('end'), ti = fields.indexOf('text');
+      if (si < 0 || ei < 0 || ti < 0) continue;
+      var parts = t.slice(9).split(',');
+      var start = parseTimestampToSeconds(parts[si]);
+      var end = parseTimestampToSeconds(parts[ei]);
+      var raw = parts.slice(ti).join(',');
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+      if (/\{[^}]*\\p[1-9]/.test(raw)) continue;
+      var text = cleanCueText(raw.replace(/\\N/g, '\n').replace(/\\n/g, '\n').replace(/\\h/g, ' '));
+      if (text) cues.push({ start: start, end: end, text: text });
+    }
+    return cues;
+  }
+
   function parseSubtitlesText(body) {
     if (!body || typeof body !== 'string') return [];
+    if (/\[events\]/i.test(body.slice(0, 6000)) || /^\s*Dialogue:/m.test(body.slice(0, 30000))) return parseAssText(body);
     var cues = [];
     var blocks = body.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split(/\n{2,}/);
     for (var i = 0; i < blocks.length; i++) {
@@ -369,7 +398,7 @@
     }
     try {
       var u = new URL(url, window.location.href);
-      var fname = decodeURIComponent(u.pathname.split('/').pop() || '').replace(/\.(vtt|srt)$/i, '');
+      var fname = decodeURIComponent(u.pathname.split('/').pop() || '').replace(/\.(vtt|srt|ass|ssa)$/i, '');
       if (fname && fname.length >= 2 && fname.length <= 24 && !/^[a-f0-9-]{16,}$/i.test(fname)) {
         return fname;
       }
@@ -401,8 +430,10 @@
       ct.indexOf('text/vtt') !== -1 ||
       ct.indexOf('subrip') !== -1 ||
       ct.indexOf('text/srt') !== -1 ||
+      ct.indexOf('x-ssa') !== -1 ||
+      ct.indexOf('x-ass') !== -1 ||
       ct.indexOf('text/plain') !== -1 ||
-      /\.(vtt|srt)(\?|#|$)/i.test(u) ||
+      /\.(vtt|srt|ass|ssa)(\?|#|$)/i.test(u) ||
       /subtitle|caption|wyzie|opensub|\/sub\b|\/subs\b|sub=|vtt|srt/i.test(u)
     ) {
       return true;
@@ -414,6 +445,7 @@
     if (!text || typeof text !== 'string' || text.length < 18 || text.length > 1500000) return false;
     var head = text.slice(0, 600).trimStart();
     if (head.indexOf('WEBVTT') === 0) return true;
+    if (/\[Script Info\]|\[Events\]|^\s*Dialogue:/im.test(head)) return true;
     if (/\d{1,2}:\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{1,2}:\d{2}:\d{2}[,.]\d{3}/.test(head)) return true;
     if (/\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{2}:\d{2}[,.]\d{3}/.test(head)) return true;
     return false;

@@ -8,6 +8,7 @@ import type {
   ProviderResolveResponse,
   ProviderStatusResponse,
   SearchSuggestResponse,
+  SubtitleSearchResponse,
 } from '@shared/types';
 
 import { shouldBypassHttpCache } from './refresh';
@@ -37,6 +38,24 @@ async function apiGet<T>(
     throw new Error((body as { error?: string }).error || `Request failed (${res.status})`);
   }
   return (await res.json()) as T;
+}
+
+export function fetchSubtitleOptions(
+  options: { tmdbId: number; type: MediaType; season: number; episode: number },
+  signal?: AbortSignal
+): Promise<SubtitleSearchResponse> {
+  return apiGet<SubtitleSearchResponse>(
+    '/api/subtitles',
+    { tmdbId: options.tmdbId, type: options.type, season: options.season, episode: options.episode },
+    signal
+  );
+}
+
+/** Subtitle files come through the server so the browser can read them despite CORS. */
+export async function fetchSubtitleFileText(url: string, signal?: AbortSignal): Promise<string> {
+  const res = await fetch(`/api/subtitles/file?url=${encodeURIComponent(url)}`, { signal });
+  if (!res.ok) throw new Error(`Subtitle file failed (${res.status})`);
+  return res.text();
 }
 
 export function fetchHealth(): Promise<HealthResponse> {

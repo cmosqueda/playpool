@@ -9,6 +9,7 @@ import { getCatalog, getHlsStreams, getMediaDetail } from './services/catalogRep
 import { getSearchSuggestions } from './services/search.js';
 import { checkProvidersStatus, resolveEmbedProviders } from './services/providers.js';
 import { checkMegaplayStream } from './services/providerCheck.js';
+import { isSubtitleSearchConfigured, searchSubtitles } from './services/subtitles.js';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import { readTextLimited, safeRequest, SafeFetchError } from './security/safeFetch.js';
@@ -31,6 +32,7 @@ const catalogCache = createSwrCache<CatalogResponse>();
 const hlsStreamsCache = createSwrCache<HlsStreamItem[]>();
 
 const MAX_PLAYLIST_BYTES = 2 * 1024 * 1024;
+const MAX_SUBTITLE_BYTES = 1.5 * 1024 * 1024;
 const MAX_SEGMENT_BYTES = 100 * 1024 * 1024;
 
 export function createApp() {
@@ -244,6 +246,73 @@ export function createApp() {
     } catch (err) {
       console.error('[api/providers/resolve] Error:', err);
       res.status(500).json({ error: 'Failed to resolve providers.' });
+    }
+  });
+
+  // Optional external subtitles for streams that carry none of their own.
+  app.get('/api/subtitles', async (req, res) => {
+    if (!isSubtitleSearchConfigured()) {
+      res.json({ configured: false, items: [] });
+      return;
+    }
+    const tmdbId = sanitizePositiveInt(req.query.tmdbId, 0);
+    if (!tmdbId) {
+      res.status(400).json({ error: 'tmdbId is required.' });
+      return;
+    }
+    const isEpisodic = req.query.type === 'tv' || req.query.type === 'anime';
+    const season = isEpisodic ? sanitizePositiveInt(req.query.season, 1, 100) : null;
+    const episode = isEpisodic ? sanitizePositiveInt(req.query.episode, 1, 5000) : null;
+    const lang = /^[a-z]{2,3}$/i.test(String(req.query.lang ?? '')) ? String(req.query.lang).toLowerCase() : 'en';
+
+    try {
+      const items = await searchSubtitles(tmdbId, season, episode, lang);
+      res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
+      res.json({ configured: true, items });
+    } catch (err) {
+      console.error('[api/subtitles] Error:', err);
+      res.json({ configured: true, items: [] });
+    }
+  });
+
+  // Same-origin relay for subtitle files, so the browser can read them despite CORS.
+  app.get('/api/subtitles/file', async (req, res) => {
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    let hostOk = false;
+    try {
+      const host = new URL(rawUrl).hostname.toLowerCase();
+      hostOk = host === 'sub.wyzie.io' || host.endsWith('.wyzie.io') || host.endsWith('.wyzie.ru');
+    } catch {
+      hostOk = false;
+    }
+    if (!rawUrl || !hostOk || !/^https:\/\//i.test(rawUrl) || !isSafeHlsUrl(rawUrl)) {
+      res.status(400).json({ error: 'Invalid subtitle URL.' });
+      return;
+    }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    res.on('close', () => controller.abort());
+    try {
+      const upstream = await safeRequest(rawUrl, {
+        headers: { 'User-Agent': 'PlayPool/1.0', Accept: 'text/*,*/*', 'Accept-Encoding': 'identity' },
+        signal: controller.signal,
+      });
+      if (upstream.status < 200 || upstream.status >= 300) {
+        upstream.stream.resume();
+        res.status(502).json({ error: `Subtitle host returned ${upstream.status}` });
+        return;
+      }
+      const text = await readTextLimited(upstream.stream, MAX_SUBTITLE_BYTES);
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
+      res.send(text);
+    } catch (err) {
+      if (!res.headersSent) {
+        res.status(err instanceof SafeFetchError ? 400 : 502).json({ error: 'Could not load that subtitle file.' });
+      }
+    } finally {
+      clearTimeout(timeout);
     }
   });
 
