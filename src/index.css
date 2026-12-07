@@ -588,11 +588,12 @@
 }
 
 .hig-immersive-video {
-  height: max(0px, calc(var(--pp-vh, 100dvh) - 3.5rem - env(safe-area-inset-top) - var(--pp-playback-bar-height, 0px)));
+  height: max(0px, calc(var(--pp-vh, 100dvh) - 2 * var(--pp-player-bar-height, 0px)));
 }
 
 .hig-player-with-bar {
-  --pp-playback-bar-height: calc(clamp(3.5rem, var(--pp-vh, 100dvh) * 0.1, 4rem) + env(safe-area-inset-bottom));
+  --pp-player-bar-inset: max(env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px));
+  --pp-player-bar-height: calc(clamp(3.5rem, var(--pp-vh, 100dvh) * 0.1, 4rem) + var(--pp-player-bar-inset));
 }
 
 /* ============================================================================

@@ -21,7 +21,7 @@ interface PlayerPlaybackBarProps {
   onVideoLockChange: (locked: boolean) => void;
 }
 
-const barClassName = 'h-[var(--pp-playback-bar-height)] border-t border-sky-200/10 bg-linear-to-b from-[#0b1520] to-[#050a11] pr-[max(0.5rem,env(safe-area-inset-right))] pb-[env(safe-area-inset-bottom)] pl-[max(0.5rem,env(safe-area-inset-left))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] sm:pl-[max(1.25rem,env(safe-area-inset-left))]';
+const barClassName = 'h-[var(--pp-player-bar-height)] border-t border-sky-200/10 bg-linear-to-b from-[#0b1520] to-[#050a11] pr-[max(0.5rem,env(safe-area-inset-right))] pb-[var(--pp-player-bar-inset)] pl-[max(0.5rem,env(safe-area-inset-left))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] sm:pl-[max(1.25rem,env(safe-area-inset-left))]';
 
 interface EpisodeStepProps {
   direction: 'previous' | 'next';
