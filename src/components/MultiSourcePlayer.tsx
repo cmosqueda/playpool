@@ -1712,7 +1712,7 @@ export function MultiSourcePlayer({
         />
         </Suspense>
       ) : (
-        <div className={immersive ? 'hig-view-fade' : 'hig-view-fade space-y-3'}>
+        <div className={immersive ? undefined : 'hig-view-fade space-y-3'}>
           {/* Clean Cinema Frame (Edge-to-edge on mobile like native Apple TV / Netflix apps) */}
           <div
             onMouseEnter={() => {

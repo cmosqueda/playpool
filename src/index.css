@@ -568,23 +568,23 @@
   transform: scale(1);
 }
 
-/* Player sheet: zooms up from the details page like Apple TV's play transition */
+/* Fade in the player without scaling its video surface. */
 @keyframes higPlayerEnter {
   from {
     opacity: 0;
-    transform: scale(0.94);
-    border-radius: 28px;
   }
   to {
     opacity: 1;
-    transform: scale(1);
-    border-radius: 0;
   }
 }
 
 .hig-player-enter {
   animation: higPlayerEnter 460ms var(--hig-sheet) backwards;
-  transform-origin: 50% 40%;
+}
+
+.hig-player-chrome .hig-pill {
+  --hig-sheen: none;
+  background-position: 0 0;
 }
 
 .hig-immersive-video {

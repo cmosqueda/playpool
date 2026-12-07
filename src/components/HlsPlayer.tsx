@@ -447,7 +447,7 @@ export function HlsPlayer({
   };
 
   return (
-    <div className={playbackBar ? 'hig-view-fade [&>:nth-child(n+3)]:mt-3' : 'hig-view-fade space-y-3'}>
+    <div className={playbackBar ? '[&>:nth-child(n+3)]:mt-3' : 'hig-view-fade space-y-3'}>
       <div className={playbackBar ? 'hig-immersive-video relative w-full overflow-hidden bg-black' :
         'hig-media relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden rounded-none bg-[#040a12] ring-1 ring-(--c-line)/[0.16] sm:mx-0 sm:w-full sm:rounded-[22px]'}>
         {streamUrl ? (

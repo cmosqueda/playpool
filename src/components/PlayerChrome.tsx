@@ -74,7 +74,7 @@ export function PlayerChrome({
   }, []);
 
   return (
-    <div className="relative z-30 -mb-3.5 h-[var(--pp-player-bar-height)] shrink-0 border-b border-white/[0.08] bg-[#02060c]">
+    <div className="hig-player-chrome relative z-30 -mb-3.5 h-[var(--pp-player-bar-height)] shrink-0 border-b border-white/[0.08] bg-[#02060c]">
       <div
         ref={scrollerRef}
         className="hide-scrollbar flex h-full items-center justify-between gap-3 px-3 pt-[var(--pp-player-bar-inset)] max-sm:touch-pan-x max-sm:overflow-x-auto max-sm:overscroll-x-contain sm:px-5"
