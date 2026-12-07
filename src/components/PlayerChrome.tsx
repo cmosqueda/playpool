@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Ref } from 'react';
 import {
   ChevronDown,
-  ChevronRight,
+  ListVideo,
   Maximize2,
   Minimize2,
   RectangleHorizontal,
@@ -14,7 +14,13 @@ export interface PlayerChromeProps {
   title: string;
   subtitle?: string;
   onClose: () => void;
-  onNext?: () => void;
+  bookmark?: React.ReactNode;
+  episodes?: {
+    panelId: string;
+    open: boolean;
+    buttonRef: Ref<HTMLButtonElement>;
+    onOpen: () => void;
+  };
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
   /** Opens the servers / shield settings sheet. */
@@ -22,7 +28,7 @@ export interface PlayerChromeProps {
   /** Quick landscape / portrait switch, shown on small and touch screens. */
   isLandscape?: boolean;
   onToggleOrientation?: () => void;
-  /** Source dropdown and extra controls, placed before Next / fullscreen. */
+  /** Source dropdown and extra playback controls. */
   children?: React.ReactNode;
 }
 
@@ -34,7 +40,8 @@ export function PlayerChrome({
   title,
   subtitle,
   onClose,
-  onNext,
+  bookmark,
+  episodes,
   isFullscreen,
   onToggleFullscreen,
   onOpenSettings,
@@ -72,14 +79,18 @@ export function PlayerChrome({
         ref={scrollerRef}
         className="hide-scrollbar flex h-full items-center justify-between gap-3 px-3 pt-[env(safe-area-inset-top)] max-sm:touch-pan-x max-sm:overflow-x-auto max-sm:overscroll-x-contain sm:px-5"
       >
-      <button
-        type="button"
-        onClick={onClose}
-        className="hig-pill hig-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-2.5 text-[13px] font-semibold text-(--c-white) sm:pr-3.5"
-      >
-        <ChevronDown className="h-4 w-4" />
-        <span className="max-sm:hidden">Details</span>
-      </button>
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Details"
+          className="hig-pill hig-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-2.5 text-[13px] font-semibold text-(--c-white) sm:pr-3.5"
+        >
+          <ChevronDown className="h-4 w-4" />
+          <span className="max-sm:hidden">Details</span>
+        </button>
+        {bookmark}
+      </div>
 
       <div className="min-w-0 flex-1 text-center max-sm:hidden">
         <p className="truncate text-[14px] font-semibold leading-tight text-(--c-white)">{title}</p>
@@ -88,14 +99,20 @@ export function PlayerChrome({
 
       <div className="flex shrink-0 items-center gap-1.5 max-sm:ml-auto sm:gap-2">
         {children}
-        {onNext && (
+        {episodes && (
           <button
+            ref={episodes.buttonRef}
             type="button"
-            onClick={onNext}
-            className="hig-pill hig-press hidden h-9 items-center gap-1 rounded-full pl-3.5 pr-2.5 text-[13px] font-medium text-(--c-white) sm:inline-flex"
+            aria-label="Episodes"
+            aria-haspopup="dialog"
+            aria-expanded={episodes.open}
+            aria-controls={episodes.open ? episodes.panelId : undefined}
+            title="Episodes"
+            onClick={episodes.onOpen}
+            className="hig-pill hig-press inline-flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-full text-[13px] font-medium text-(--c-white) max-sm:order-first sm:h-9 sm:w-auto sm:px-3"
           >
-            Next
-            <ChevronRight className="h-4 w-4" />
+            <ListVideo aria-hidden="true" className="size-4 text-(--c-accent)" />
+            <span className="max-sm:hidden">Episodes</span>
           </button>
         )}
         {canRotate && (

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from '@tanstack/react-router';
+import { Link, useParams, useSearch } from '@tanstack/react-router';
+import { liveQuery } from 'dexie';
 import {
   Check,
   ChevronLeft,
@@ -14,10 +15,13 @@ import type { AudioTrack, MediaDetail, MediaType, ProviderResolveResponse } from
 import { fetchMediaDetail, fetchResolvedProviders } from '@/lib/api';
 import {
   getPreferences,
+  getEpisodePlayback,
   getWatchHistoryItem,
   isInWatchlist,
+  listSavedEpisodes,
   resetWatchProgress,
   toggleWatchlist,
+  type EpisodePlaybackEntry,
   type WatchHistoryEntry,
 } from '@/lib/storage';
 import { MultiSourcePlayer } from '@/components/MultiSourcePlayer';
@@ -26,14 +30,21 @@ import { PlayerOverlay } from '@/components/PlayerOverlay';
 import { SimilarShelf } from '@/components/SimilarShelf';
 import { TrailerModal } from '@/components/TrailerModal';
 import { PlaylistPickerButton } from '@/components/PlaylistPickerButton';
+import { EpisodePagination } from '@/components/EpisodePagination';
+import { EpisodeSearch } from '@/components/EpisodeSearch';
+import { EpisodeOrderSelect } from '@/components/EpisodeOrderSelect';
+import { EpisodeBookmarkButton } from '@/components/EpisodeBookmarkButton';
+import { BookmarkButton } from '@/components/BookmarkButton';
 import { getLastBrowseState } from '@/pages/BrowsePage';
 import { toast } from '@/lib/toast';
 import { sharpenPoster } from '@/lib/images';
+import { episodeKey, filterEpisodes, paginateEpisodes, sortEpisodes, type EpisodeOrder } from '@/lib/episodes';
 
 type DetailTab = 'episodes' | 'cast' | 'details';
+const NO_EPISODE_BOOKMARKS: ReadonlySet<string> = new Set();
 
 /** A title watched to within a minute of the end starts from the beginning next time. */
-function resumePoint(hist: WatchHistoryEntry | null | undefined): number {
+function resumePoint(hist: Pick<WatchHistoryEntry, 'progressSeconds' | 'durationSeconds'> | null | undefined): number {
   if (!hist || hist.progressSeconds < 30) return 0;
   if (hist.durationSeconds > 0 && hist.progressSeconds >= hist.durationSeconds - 60) return 0;
   return hist.progressSeconds;
@@ -47,22 +58,34 @@ function formatResume(seconds: number): string {
 
 export function WatchPage() {
   const { type, id } = useParams({ from: '/watch/$type/$id' });
+  const search = useSearch({ from: '/watch/$type/$id' });
   const mediaType: MediaType = type === 'tv' || type === 'anime' ? type : 'movie';
+  const linkedEpisode = mediaType === 'movie' ? undefined : search.episode;
+  const linkedSeason = linkedEpisode === undefined ? undefined : (search.season ?? 1);
   const backBrowseSearch = useMemo(() => getLastBrowseState(mediaType), [mediaType]);
 
   const [detail, setDetail] = useState<MediaDetail | null>(null);
-  const [resolved, setResolved] = useState<ProviderResolveResponse | null>(null);
-  const [season, setSeason] = useState<number>(1);
-  const [episode, setEpisode] = useState<number>(1);
+  const [providerLookup, setProviderLookup] = useState<{
+    key: string;
+    result: ProviderResolveResponse | null;
+  } | null>(null);
+  const [season, setSeason] = useState(linkedSeason ?? 1);
+  const [episode, setEpisode] = useState(linkedEpisode ?? 1);
   const [audio, setAudio] = useState<AudioTrack>(() => getPreferences().preferredAudio);
   const [bookmarked, setBookmarked] = useState<boolean>(false);
   const [resumeSeconds, setResumeSeconds] = useState<number>(0);
   const [resumeDuration, setResumeDuration] = useState<number>(0);
   const historyRef = useRef<WatchHistoryEntry | null>(null);
+  const catalogDetailRef = useRef<{ id: string; season: number; media: MediaDetail } | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState<boolean>(false);
   const [tab, setTab] = useState<DetailTab | null>(null);
+  const [episodeSearch, setEpisodeSearch] = useState('');
+  const [episodeOrder, setEpisodeOrder] = useState<EpisodeOrder>('oldest');
+  const [episodePage, setEpisodePage] = useState({ season: 1, page: 1 });
+  const [episodeBookmarks, setEpisodeBookmarks] = useState<{ mediaId: string; keys: Set<string> } | null>(null);
+  const episodeHeadingRef = useRef<HTMLHeadingElement>(null);
   const [overviewOpen, setOverviewOpen] = useState<boolean>(false);
   const [trailerOpen, setTrailerOpen] = useState<boolean>(false);
 
@@ -70,22 +93,37 @@ export function WatchPage() {
   useEffect(() => {
     setPlaying(false);
     setTab(null);
+    setEpisodeSearch('');
+    setEpisodePage({ season: 1, page: 1 });
     setOverviewOpen(false);
     setTrailerOpen(false);
-  }, [mediaType, id]);
+  }, [mediaType, id, linkedSeason, linkedEpisode]);
 
   useEffect(() => {
     let active = true;
     const itemId = `${mediaType}:${id}`;
+    if (linkedSeason !== undefined && linkedEpisode !== undefined) {
+      setSeason(linkedSeason);
+      setEpisode(linkedEpisode);
+      setResumeSeconds(0);
+      setResumeDuration(0);
+    }
 
-    Promise.all([getWatchHistoryItem(itemId), isInWatchlist(itemId)]).then(([hist, saved]) => {
+    const linkedPosition = linkedSeason !== undefined && linkedEpisode !== undefined
+      ? getEpisodePlayback(itemId, linkedSeason, linkedEpisode)
+      : undefined;
+    Promise.all([getWatchHistoryItem(itemId), isInWatchlist(itemId), linkedPosition]).then(([hist, saved, position]) => {
       if (!active) return;
       setBookmarked(saved);
-      if (hist) {
+      historyRef.current = hist ?? null;
+      if (linkedEpisode !== undefined) {
+        if (hist?.season === linkedSeason && hist?.episode === linkedEpisode && hist.audio) setAudio(hist.audio);
+        setResumeSeconds(resumePoint(position));
+        setResumeDuration(position?.durationSeconds ?? 0);
+      } else if (hist) {
         if (hist.season > 0) setSeason(hist.season);
         if (hist.episode > 0) setEpisode(hist.episode);
         if (hist.audio) setAudio(hist.audio);
-        historyRef.current = hist;
         setResumeSeconds(resumePoint(hist));
         setResumeDuration(hist.durationSeconds || 0);
       }
@@ -94,9 +132,30 @@ export function WatchPage() {
     return () => {
       active = false;
     };
-  }, [mediaType, id]);
+  }, [mediaType, id, linkedSeason, linkedEpisode]);
+
+  const detailId = detail?.id;
+  useEffect(() => {
+    if (!detailId || mediaType === 'movie') return;
+    const subscription = liveQuery(() => listSavedEpisodes(detailId)).subscribe({
+      next: (items) => setEpisodeBookmarks({
+        mediaId: detailId,
+        keys: new Set(items.map((item) => episodeKey(item.season, item.episode))),
+      }),
+      error: () => setEpisodeBookmarks(null),
+    });
+    return () => subscription.unsubscribe();
+  }, [detailId, mediaType]);
 
   useEffect(() => {
+    const catalogDetail = catalogDetailRef.current;
+    catalogDetailRef.current = null;
+    if (catalogDetail?.id === id && catalogDetail.season === season && catalogDetail.media.mediaType === mediaType) {
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
     let active = true;
     setLoading(true);
     setError(null);
@@ -119,8 +178,13 @@ export function WatchPage() {
     };
   }, [mediaType, id, season]);
 
+  const providerLookupKey = detail
+    ? JSON.stringify([mediaType, id, detail.externalId, season, episode, audio])
+    : null;
+  const currentLookup = providerLookup?.key === providerLookupKey ? providerLookup : null;
+
   useEffect(() => {
-    if (!detail) return;
+    if (!detail || !providerLookupKey) return;
     let active = true;
 
     fetchResolvedProviders({
@@ -135,14 +199,16 @@ export function WatchPage() {
       format: detail.format,
     })
       .then((res) => {
-        if (active) setResolved(res);
+        if (active) setProviderLookup({ key: providerLookupKey, result: res });
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setProviderLookup({ key: providerLookupKey, result: null });
+      });
 
     return () => {
       active = false;
     };
-  }, [detail, mediaType, season, episode, audio]);
+  }, [detail, mediaType, season, episode, audio, providerLookupKey]);
 
   const handleToggleWatchlist = async () => {
     if (!detail) return;
@@ -187,8 +253,12 @@ export function WatchPage() {
 
   const startOver = useCallback(() => {
     setResumeSeconds(0);
-    void resetWatchProgress(`${mediaType}:${id}`);
-  }, [mediaType, id]);
+    const saved = historyRef.current;
+    if (saved?.id === `${mediaType}:${id}` && saved.season === season && saved.episode === episode) {
+      historyRef.current = { ...saved, progressSeconds: 0 };
+    }
+    void resetWatchProgress(`${mediaType}:${id}`, mediaType === 'movie' ? undefined : { season, episode });
+  }, [mediaType, id, season, episode]);
   const closeTrailer = useCallback(() => setTrailerOpen(false), []);
 
   if (loading && !detail) {
@@ -218,8 +288,15 @@ export function WatchPage() {
     detail.mediaType === 'anime' && detail.format === 'MOVIE' && detail.episodes.length <= 1;
   const hasEpisodes = detail.mediaType === 'tv' || (detail.mediaType === 'anime' && !isAnimeMovie);
   const hasCast = Boolean(detail.cast && detail.cast.length > 0);
-  const currentEpisodeMeta = detail.episodes.find((ep) => ep.episodeNumber === episode);
-  const canGoNext = hasEpisodes && detail.episodes.some((ep) => ep.episodeNumber === episode + 1);
+  const currentEpisodeMeta = detail.episodes.find((ep) => ep.seasonNumber === season && ep.episodeNumber === episode);
+  const episodeResults = sortEpisodes(filterEpisodes(detail.episodes, episodeSearch), episodeOrder);
+  const searchingEpisodes = Boolean(episodeSearch.trim());
+  const episodeList = paginateEpisodes(episodeResults, episodePage.season === season ? episodePage.page : 1);
+  const savedEpisodeKeys = episodeBookmarks?.mediaId === detail.id ? episodeBookmarks.keys : NO_EPISODE_BOOKMARKS;
+  const changeEpisodeOrder = (order: EpisodeOrder) => {
+    setEpisodeOrder(order);
+    setEpisodePage({ season, page: 1 });
+  };
 
   const tabs: { key: DetailTab; label: string }[] = [
     ...(hasEpisodes ? [{ key: 'episodes' as const, label: 'Episodes' }] : []),
@@ -245,18 +322,26 @@ export function WatchPage() {
     : isAnimeMovie
       ? `Film · ${audio.toUpperCase()}`
       : '';
+  const resumeEpisodeLabel = detail.mediaType === 'tv' ? episodeLabel : `Episode ${episode}`;
   const playLabel =
     resumeSeconds > 30
-      ? `Resume${hasEpisodes ? ` ${episodeLabel.split(' · ')[0]}` : ''} · ${formatResume(resumeSeconds)}`
+      ? `Resume${hasEpisodes ? ` ${resumeEpisodeLabel}` : ''} · ${formatResume(resumeSeconds)}`
       : hasEpisodes
         ? `Play ${episodeLabel.split(' · ').slice(0, 2).join(' · ')}`
         : 'Play Film';
 
-  const playEpisode = (n: number) => {
+  const playEpisode = (n: number, nextSeason = season, nextDetail?: MediaDetail, position?: EpisodePlaybackEntry) => {
     const saved = historyRef.current;
-    const sameEpisode = saved && saved.season === season && saved.episode === n;
+    const sameEpisode = saved?.id === detail.id && saved.season === nextSeason && saved.episode === n;
+    const resume = position ?? (sameEpisode ? saved : undefined);
+    if (nextSeason !== season && nextDetail) {
+      catalogDetailRef.current = { id, season: nextSeason, media: nextDetail };
+      setDetail(nextDetail);
+    }
+    setSeason(nextSeason);
     setEpisode(n);
-    setResumeSeconds(sameEpisode ? resumePoint(saved) : 0);
+    setResumeSeconds(resumePoint(resume));
+    setResumeDuration(resume?.durationSeconds ?? 0);
     setPlaying(true);
   };
 
@@ -455,78 +540,126 @@ export function WatchPage() {
           <div key={activeTab} className="hig-view-fade pt-5">
             {activeTab === 'episodes' && (
               <section>
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <h2 className="text-[15px] font-semibold text-(--c-white)">
-                    {detail.episodes.length} Episodes
+                <div className="mb-3 grid items-center gap-2 min-[420px]:grid-cols-[minmax(0,1fr)_auto] sm:flex sm:flex-wrap">
+                  <h2
+                    ref={episodeHeadingRef}
+                    tabIndex={-1}
+                    aria-live="polite"
+                    className="flex-1 scroll-mt-20 text-[15px] font-semibold text-(--c-white)"
+                  >
+                    {loading ? 'Loading episodes…' : searchingEpisodes
+                      ? `${episodeResults.length} of ${detail.episodes.length} episodes`
+                      : `${detail.episodes.length} Episodes`}
                   </h2>
-                  {detail.mediaType === 'tv' && detail.seasons.length > 1 && (
-                    <select
-                      value={season}
-                      onChange={(e) => {
-                        setSeason(Number(e.target.value));
-                        setEpisode(1);
-                        setResumeSeconds(0);
+                  <div className="flex flex-wrap gap-2 min-[420px]:justify-end">
+                    {detail.mediaType === 'tv' && detail.seasons.length > 1 && (
+                      <select
+                        value={season}
+                        aria-label="Season"
+                        onChange={(e) => {
+                          const nextSeason = Number(e.target.value);
+                          setSeason(nextSeason);
+                          setEpisodePage({ season: nextSeason, page: 1 });
+                          setEpisode(1);
+                          setResumeSeconds(0);
+                        }}
+                        className="hig-input h-11 min-w-0 max-w-28 rounded-[10px] px-2.5 text-[13px] sm:max-w-40"
+                      >
+                        {detail.seasons.map((s) => (
+                          <option key={s.seasonNumber} value={s.seasonNumber} className="bg-(--c-surface)">
+                            {s.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <EpisodeOrderSelect value={episodeOrder} onChange={changeEpisodeOrder} />
+                  </div>
+                  <div className="col-span-full w-full sm:w-72">
+                    <EpisodeSearch
+                      value={episodeSearch}
+                      onChange={(value) => {
+                        setEpisodeSearch(value);
+                        setEpisodePage({ season, page: 1 });
                       }}
-                      className="hig-input rounded-[10px] px-2.5 py-1.5 text-[13px]"
-                    >
-                      {detail.seasons.map((s) => (
-                        <option key={s.seasonNumber} value={s.seasonNumber} className="bg-(--c-surface)">
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
+                    />
+                  </div>
                 </div>
 
+                {!loading && episodeResults.length === 0 && (
+                  <p className="py-3 text-[14px] text-(--c-label)/70">
+                    {searchingEpisodes ? 'No episodes match your search.' : 'No episodes are available.'}
+                  </p>
+                )}
                 <div className="grid gap-1 md:grid-cols-2 md:gap-x-4">
-                  {detail.episodes.map((ep) => {
+                  {!loading && episodeList.items.map((ep) => {
                     const isActive = ep.episodeNumber === episode;
                     const still = ep.stillUrl ?? detail.backdropUrl ?? detail.posterUrl;
                     return (
-                      <button
-                        key={`${ep.seasonNumber}-${ep.episodeNumber}`}
-                        type="button"
-                        onClick={() => playEpisode(ep.episodeNumber)}
-                        className={`hig-press hig-card-contain group flex w-full items-center gap-3.5 rounded-[16px] p-2.5 text-left transition-colors ${
-                          isActive ? 'bg-[#38bdf8]/[0.14] ring-1 ring-(--c-accent)/25' : 'hover:bg-(--c-white)/[0.05]'
-                        }`}
-                      >
-                        <span className="hig-media relative aspect-video w-[132px] shrink-0 overflow-hidden rounded-[12px] bg-(--c-surface)">
-                          {still && (
-                            <img
-                              src={still}
-                              alt=""
-                              loading="lazy"
-                              decoding="async"
-                              referrerPolicy="no-referrer"
-                              className="h-full w-full object-cover"
-                            />
-                          )}
-                          <span className="absolute inset-0 flex items-center justify-center bg-black/25">
-                            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-(--c-white) ring-1 ring-(--c-white)/50 transition-transform duration-200 group-hover:scale-110">
-                              <Play className="ml-0.5 h-4 w-4 fill-current" />
+                      <div key={episodeKey(ep.seasonNumber, ep.episodeNumber)} className="flex min-w-0 items-center">
+                        <button
+                          type="button"
+                          onClick={() => playEpisode(ep.episodeNumber)}
+                          className={`hig-press hig-card-contain group flex min-w-0 flex-1 items-center gap-2.5 rounded-[16px] p-2.5 text-left transition-colors sm:gap-3.5 ${
+                            isActive ? 'bg-[#38bdf8]/[0.14] ring-1 ring-(--c-accent)/25' : 'hover:bg-(--c-white)/[0.05]'
+                          }`}
+                        >
+                          <span className="hig-media relative aspect-video w-24 shrink-0 overflow-hidden rounded-[12px] bg-(--c-surface) sm:w-[132px]">
+                            {still && (
+                              <img
+                                src={still}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                referrerPolicy="no-referrer"
+                                className="h-full w-full object-cover"
+                              />
+                            )}
+                            <span className="absolute inset-0 flex items-center justify-center bg-black/25">
+                              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-(--c-white) ring-1 ring-(--c-white)/50 transition-transform duration-200 group-hover:scale-110">
+                                <Play className="ml-0.5 h-4 w-4 fill-current" />
+                              </span>
                             </span>
                           </span>
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="line-clamp-2 text-[14px] font-semibold text-(--c-white)">
-                            {ep.episodeNumber}. {ep.title}
+                          <span className="min-w-0 flex-1">
+                            <span className="line-clamp-2 text-[14px] font-semibold text-(--c-white)">
+                              {ep.episodeNumber}. {ep.title}
+                            </span>
+                            {ep.durationMinutes ? (
+                              <span className="mt-0.5 block text-[12px] text-(--c-label)/45">
+                                {ep.durationMinutes} min
+                              </span>
+                            ) : null}
+                            {ep.overview && (
+                              <span className="mt-1 line-clamp-2 hidden text-[12.5px] leading-snug text-(--c-label)/50 sm:block">
+                                {ep.overview}
+                              </span>
+                            )}
                           </span>
-                          {ep.durationMinutes ? (
-                            <span className="mt-0.5 block text-[12px] text-(--c-label)/45">
-                              {ep.durationMinutes} min
-                            </span>
-                          ) : null}
-                          {ep.overview && (
-                            <span className="mt-1 line-clamp-2 hidden text-[12.5px] leading-snug text-(--c-label)/50 sm:block">
-                              {ep.overview}
-                            </span>
-                          )}
-                        </span>
-                      </button>
+                        </button>
+                        <EpisodeBookmarkButton
+                          media={detail}
+                          routeId={id}
+                          item={ep}
+                          season={season}
+                          saved={savedEpisodeKeys.has(episodeKey(season, ep.episodeNumber))}
+                        />
+                      </div>
                     );
                   })}
                 </div>
+                {!loading && episodeList.pageCount > 1 && (
+                  <div className="pt-3">
+                    <EpisodePagination
+                      page={episodeList.page}
+                      pageCount={episodeList.pageCount}
+                      onPageChange={(page) => {
+                        setEpisodePage({ season, page });
+                        episodeHeadingRef.current?.focus({ preventScroll: true });
+                        episodeHeadingRef.current?.scrollIntoView({ block: 'start' });
+                      }}
+                    />
+                  </div>
+                )}
               </section>
             )}
 
@@ -619,19 +752,41 @@ export function WatchPage() {
                 title: detail.title,
                 subtitle: episodeLabel || undefined,
                 onClose: closePlayer,
-                onNext: canGoNext
-                  ? () => {
-                      setEpisode((e) => e + 1);
-                      setResumeSeconds(0);
-                    }
-                  : undefined,
+                bookmark: hasEpisodes ? (
+                  <EpisodeBookmarkButton
+                    key={episodeKey(season, episode)}
+                    toolbar
+                    media={detail}
+                    routeId={id}
+                    item={currentEpisodeMeta ?? { seasonNumber: season, episodeNumber: episode, title: `Episode ${episode}` }}
+                    season={season}
+                    saved={savedEpisodeKeys.has(episodeKey(season, episode))}
+                  />
+                ) : (
+                  <BookmarkButton
+                    toolbar
+                    saved={bookmarked}
+                    label={bookmarked ? 'Remove title from Up Next' : 'Save title to Up Next'}
+                    onToggle={handleToggleWatchlist}
+                  />
+                ),
                 isFullscreen,
                 onToggleFullscreen: toggleFullscreen,
                 isLandscape,
                 onToggleOrientation: toggleOrientation,
               }}
               media={detail}
-              resolved={resolved}
+              resolved={currentLookup?.result ?? null}
+              resolvingProviders={!currentLookup}
+              episodeCatalog={hasEpisodes ? {
+                routeId: id,
+                order: episodeOrder,
+                onOrderChange: changeEpisodeOrder,
+                savedEpisodeKeys,
+                onSelect: (nextSeason, nextEpisode, nextDetail, position) => {
+                  playEpisode(nextEpisode, nextSeason, nextDetail, position);
+                },
+              } : undefined}
               season={season}
               episode={episode}
               audio={audio}

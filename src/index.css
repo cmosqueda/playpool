@@ -442,6 +442,43 @@
   animation: higBackdropEnter 240ms var(--hig-fluid) both;
 }
 
+.hig-episode-catalog {
+  background-color: rgb(0 0 0 / 55%);
+  transition: background-color 220ms var(--hig-fluid);
+}
+
+.hig-episode-catalog-panel {
+  transform: translate(0);
+  transition: transform var(--hig-t-med) var(--hig-sheet);
+}
+
+.hig-episode-catalog[data-open="false"] {
+  background-color: transparent;
+}
+
+.hig-episode-catalog[data-open="false"] .hig-episode-catalog-panel {
+  transform: var(--episode-slide, translateY(100%));
+  transition-duration: 240ms;
+  transition-timing-function: var(--hig-fluid);
+}
+
+@starting-style {
+  .hig-episode-catalog[data-open="true"] {
+    background-color: transparent;
+  }
+
+  .hig-episode-catalog[data-open="true"] .hig-episode-catalog-panel {
+    transform: var(--episode-slide, translateY(100%));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hig-episode-catalog,
+  .hig-episode-catalog-panel {
+    transition: none;
+  }
+}
+
 .hig-toast-enter {
   animation: higToastEnter 280ms var(--hig-spring) both;
 }
@@ -548,6 +585,14 @@
 .hig-player-enter {
   animation: higPlayerEnter 460ms var(--hig-sheet) backwards;
   transform-origin: 50% 40%;
+}
+
+.hig-immersive-video {
+  height: max(0px, calc(var(--pp-vh, 100dvh) - 3.5rem - env(safe-area-inset-top) - var(--pp-playback-bar-height, 0px)));
+}
+
+.hig-player-with-bar {
+  --pp-playback-bar-height: calc(clamp(3.5rem, var(--pp-vh, 100dvh) * 0.1, 4rem) + env(safe-area-inset-bottom));
 }
 
 /* ============================================================================

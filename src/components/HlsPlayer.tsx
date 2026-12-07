@@ -41,6 +41,9 @@ interface HlsPlayerProps {
   refererHint?: string | null;
   initialTimeSeconds?: number;
   onProgress?: (currentTime: number, duration: number) => void;
+  onEnded?: (currentTime: number, duration: number) => void;
+  videoLocked?: boolean;
+  playbackBar?: React.ReactNode;
   showUrlBar?: boolean;
   capturedStreams?: CapturedHlsStream[];
   onSelectCapturedStream?: (stream: CapturedHlsStream) => void;
@@ -75,6 +78,9 @@ export function HlsPlayer({
   refererHint,
   initialTimeSeconds = 0,
   onProgress,
+  onEnded,
+  videoLocked = false,
+  playbackBar,
   showUrlBar = true,
   capturedStreams = [],
   onSelectCapturedStream,
@@ -436,17 +442,24 @@ export function HlsPlayer({
   };
 
   return (
-    <div className="hig-view-fade space-y-3">
-      <div className="hig-media relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden rounded-none bg-[#040a12] ring-1 ring-(--c-line)/[0.16] sm:mx-0 sm:w-full sm:rounded-[22px]">
+    <div className={playbackBar ? 'hig-view-fade [&>:nth-child(n+3)]:mt-3' : 'hig-view-fade space-y-3'}>
+      <div className={playbackBar ? 'hig-immersive-video relative w-full overflow-hidden bg-black' :
+        'hig-media relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden rounded-none bg-[#040a12] ring-1 ring-(--c-line)/[0.16] sm:mx-0 sm:w-full sm:rounded-[22px]'}>
         {streamUrl ? (
           <>
             <video
               ref={videoRef}
-              controls
+              controls={!videoLocked}
+              inert={videoLocked}
+              tabIndex={videoLocked ? -1 : undefined}
               playsInline
               poster={posterUrl ?? undefined}
               onTimeUpdate={handleTimeUpdate}
-              className="h-full w-full bg-black object-contain"
+              onEnded={(event) => {
+                const video = event.currentTarget;
+                onEnded?.(video.currentTime, video.duration || 0);
+              }}
+              className={`h-full w-full bg-black object-contain ${videoLocked ? 'pointer-events-none' : ''}`}
             />
 
             {loading && !error && (
@@ -542,6 +555,7 @@ export function HlsPlayer({
           </div>
         )}
       </div>
+      {playbackBar}
 
       {/* Captured Live Streams Strip (when one or more .m3u8 playlists were sniffed from the active embed) */}
       {capturedStreams.length > 0 && (

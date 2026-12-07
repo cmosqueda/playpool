@@ -22,17 +22,21 @@ import {
   importLocalData,
   listBoundMediaHlsStreams,
   listPlaylists,
+  listSavedEpisodes,
   listWatchHistory,
   listWatchlist,
   removeHistoryItem,
   removeItemFromPlaylist,
+  removeSavedEpisode,
   type BoundMediaHlsRecord,
   type LocalBackupBundle,
   type PlaylistEntry,
+  type SavedEpisodeEntry,
   type WatchHistoryEntry,
   type WatchlistEntry,
 } from '@/lib/storage';
 import { MediaCard } from '@/components/MediaCard';
+import { SavedEpisodeList } from '@/components/SavedEpisodeList';
 import { toast } from '@/lib/toast';
 
 type MobileLibraryTab = 'recent' | 'favorites' | 'playlists' | 'hls';
@@ -46,6 +50,7 @@ function historySubtitle(item: WatchHistoryEntry): string {
 export function LibraryPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [watchlist, setWatchlist] = useState<WatchlistEntry[]>([]);
+  const [savedEpisodes, setSavedEpisodes] = useState<SavedEpisodeEntry[]>([]);
   const [playlists, setPlaylists] = useState<PlaylistEntry[]>([]);
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
   const [newPlaylistName, setNewPlaylistName] = useState('');
@@ -60,12 +65,14 @@ export function LibraryPage() {
   const [mobileActionSheetOpen, setMobileActionSheetOpen] = useState(false);
 
   const loadAll = async () => {
-    const [wl, pls, hist] = await Promise.all([
+    const [wl, pls, hist, episodes] = await Promise.all([
       listWatchlist(),
       listPlaylists(),
-      listWatchHistory(40),
+      listWatchHistory(),
+      listSavedEpisodes(),
     ]);
     setWatchlist(wl);
+    setSavedEpisodes(episodes);
     setPlaylists(pls);
     setHistory(hist);
     setCapturedHls(listBoundMediaHlsStreams());
@@ -104,6 +111,16 @@ export function LibraryPage() {
     toast.info('Removed from Playlist');
   };
 
+  const handleRemoveSavedEpisode = async (item: SavedEpisodeEntry) => {
+    try {
+      await removeSavedEpisode(item);
+      setSavedEpisodes(await listSavedEpisodes());
+      toast.info('Episode removed from Library');
+    } catch {
+      toast.error('Could not remove the saved episode');
+    }
+  };
+
   const handleExport = async () => {
     const bundle = await exportLocalData();
     const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
@@ -127,7 +144,7 @@ export function LibraryPage() {
       setMobileActionSheetOpen(false);
       toast.success(
         'Backup Restored',
-        `${summary.playlistsCount} playlist(s), ${summary.watchlistCount} bookmark(s), ${summary.historyCount} history item(s).`
+        `${summary.playlistsCount} playlist(s), ${summary.watchlistCount} bookmark(s), ${summary.savedEpisodesCount} saved episode(s), ${summary.historyCount} history item(s).`
       );
     } catch {
       toast.error('Import Failed', 'Please choose a valid PlayPool JSON backup file.');
@@ -254,6 +271,7 @@ export function LibraryPage() {
 
         {mobileTab === 'favorites' && (
           <section key="mobile-favorites" className="hig-view-fade space-y-3.5">
+            <SavedEpisodeList items={savedEpisodes} onRemove={(item) => void handleRemoveSavedEpisode(item)} />
             <div className="flex items-center justify-between">
               <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-(--c-white)">
                 Favorites &amp; Up Next
@@ -688,6 +706,8 @@ export function LibraryPage() {
             </div>
           </div>
         </section>
+
+        <SavedEpisodeList items={savedEpisodes} onRemove={(item) => void handleRemoveSavedEpisode(item)} />
 
         {/* Bookmarked / Up Next */}
         <section className="space-y-4">

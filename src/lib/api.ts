@@ -77,11 +77,12 @@ export function fetchCatalog(options: {
 export function fetchMediaDetail(
   type: MediaType,
   id: string,
-  season = 1
+  season = 1,
+  signal?: AbortSignal
 ): Promise<MediaDetail> {
   return apiGet<MediaDetail>(`/api/media/${encodeURIComponent(type)}/${encodeURIComponent(id)}`, {
     season,
-  });
+  }, signal);
 }
 
 export function fetchResolvedProviders(options: {

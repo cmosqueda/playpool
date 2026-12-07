@@ -1840,6 +1840,17 @@
     }
   }
 
+  document.addEventListener('ended', function (event) {
+    var video = event.target;
+    if (!(video instanceof HTMLVideoElement) || !video.ended || video !== findPrimaryVideo(false)) return;
+    if (!Number.isFinite(video.duration) || video.duration < 60) return;
+    postToTop({
+      type: 'PLAYPOOL_MEDIA_ENDED',
+      currentTime: video.currentTime,
+      duration: video.duration
+    });
+  }, true);
+
   // Lightweight heartbeat: discovers videos + relays parent-frame DOM captions only when PiP needs them
   setInterval(function () {
     if (!flags.pipEnabled) return;

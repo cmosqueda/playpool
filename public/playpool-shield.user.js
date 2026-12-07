@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PlayPool Ad Shield & Subtitle PiP
 // @namespace    https://github.com/cmosqueda/playpool
-// @version      2.4.0
+// @version      2.4.1
 // @description  Blocks nested embed ads/redirects/pop-unders, extracts subtitles, detects intros, and powers PlayPool's interactive Subtitle Picture-in-Picture.
 // @author       PlayPool
 // @run-at       document-start
@@ -36,7 +36,7 @@
         {
           type: 'PLAYPOOL_COMPANION_HELLO',
           source: 'userscript',
-          version: '2.4.0',
+          version: '2.4.1',
           adBlockerEnabled: true,
           pipEnabled: true,
           capabilities: ['nested-frame-shield', 'subtitle-extractor', 'pip-bridge', 'inframe-sub-sync', 'volume-boost']
@@ -982,6 +982,17 @@
       }
     }
   });
+
+  document.addEventListener('ended', function (event) {
+    var video = event.target;
+    if (!(video instanceof HTMLVideoElement) || !video.ended || video !== findPrimaryVideo()) return;
+    if (!Number.isFinite(video.duration) || video.duration < 60) return;
+    postToTop({
+      type: 'PLAYPOOL_MEDIA_ENDED',
+      currentTime: video.currentTime,
+      duration: video.duration
+    });
+  }, true);
 
   function emitUserscriptState(video) {
     if (!video) return;

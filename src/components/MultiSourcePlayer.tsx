@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -28,6 +28,7 @@ import type {
 import {
   attachPopunderDetector,
   companionSupportsVolumeBoost,
+  isFromPlaybackFrame,
   parseCapturedHlsStream,
   parseCapturedSubtitleTrack,
   parseCompanionTelemetry,
@@ -52,30 +53,45 @@ import {
   type SkipInterval,
 } from '@/lib/documentPip';
 import {
+  getEpisodePlayback,
   getMediaHlsStream,
   getPreferences,
   saveMediaHlsStream,
   savePreferences,
   saveWatchProgress,
+  type EpisodePlaybackEntry,
 } from '@/lib/storage';
 import { toast } from '@/lib/toast';
+import { fetchMediaDetail } from '@/lib/api';
+import {
+  adjacentEpisode,
+  reachedEpisodeEnd,
+  sortEpisodes,
+  type EpisodeDirection,
+  type EpisodeOrder,
+  type PlaybackPosition,
+} from '@/lib/episodes';
 
 // hls.js is ~190 kB gzipped, so it only loads when HLS mode is actually opened.
 const HlsPlayer = lazy(() => import('./HlsPlayer').then((m) => ({ default: m.HlsPlayer })));
 import { VolumeBoostControl } from './VolumeBoostControl';
 import { clampBoost, getSavedBoost, saveBoost, type BoostStatus } from '@/lib/volumeBoost';
 import { HigSwitch } from './HigSwitch';
+import { BrandLoader } from './BrandLoader';
 import { PlayerChrome, type PlayerChromeProps } from './PlayerChrome';
+import { PlayerEpisodeCatalog } from './PlayerEpisodeCatalog';
+import { PlayerPlaybackBar } from './PlayerPlaybackBar';
 import { SourceSelect } from './SourceSelect';
 
 /** Providers whose embed URL accepts ?startAt=<seconds>. */
 const START_AT_PROVIDERS = new Set<EmbedProviderId>(['vidlink', 'vidlink_anime', 'vidfast', 'vidcore']);
 
-function withStartAt(id: EmbedProviderId, url: string, seconds: number): string {
-  if (seconds <= 0 || !START_AT_PROVIDERS.has(id)) return url;
+function withPlaybackOptions(id: EmbedProviderId, url: string, seconds: number, autoplay: boolean): string {
+  if (!START_AT_PROVIDERS.has(id) || (seconds <= 0 && !autoplay)) return url;
   try {
     const u = new URL(url);
-    u.searchParams.set('startAt', String(seconds));
+    if (seconds > 0) u.searchParams.set('startAt', String(seconds));
+    if (autoplay) u.searchParams.set(id === 'vidlink' || id === 'vidlink_anime' ? 'autoplay' : 'autoPlay', 'true');
     return u.toString();
   } catch {
     return url;
@@ -85,6 +101,7 @@ function withStartAt(id: EmbedProviderId, url: string, seconds: number): string 
 interface MultiSourcePlayerProps {
   media: MediaDetail;
   resolved: ProviderResolveResponse | null;
+  resolvingProviders?: boolean;
   season: number;
   episode: number;
   audio: AudioTrack;
@@ -92,8 +109,15 @@ interface MultiSourcePlayerProps {
   initialTimeSeconds?: number;
   /** Fills the viewport under the host top bar; server and shield controls sit below the fold. */
   immersive?: boolean;
-  /** Title, close/next and fullscreen wiring for the overlay bar (immersive mode only). */
-  chrome?: Omit<PlayerChromeProps, 'children'>;
+  /** Title, close and fullscreen wiring for the overlay bar (immersive mode only). */
+  chrome?: Omit<PlayerChromeProps, 'children' | 'episodes'>;
+  episodeCatalog?: {
+    routeId: string;
+    order: EpisodeOrder;
+    onOrderChange: (order: EpisodeOrder) => void;
+    savedEpisodeKeys: ReadonlySet<string>;
+    onSelect: (season: number, episode: number, detail: MediaDetail, position?: EpisodePlaybackEntry) => void;
+  };
 }
 
 const EMPTY_TELEMETRY: ShieldTelemetryCounts = {
@@ -106,6 +130,7 @@ const EMPTY_TELEMETRY: ShieldTelemetryCounts = {
 export function MultiSourcePlayer({
   media,
   resolved,
+  resolvingProviders = false,
   season,
   episode,
   audio,
@@ -113,6 +138,7 @@ export function MultiSourcePlayer({
   initialTimeSeconds = 0,
   immersive = false,
   chrome,
+  episodeCatalog,
 }: MultiSourcePlayerProps) {
   const initialPrefs = useMemo(() => getPreferences(), []);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -120,6 +146,29 @@ export function MultiSourcePlayer({
   const pipControllerRef = useRef<DocumentPipController | null>(null);
   const lastCompanionSaveRef = useRef<number>(0);
   const pointerOverPlayerRef = useRef<boolean>(false);
+  const episodesButtonRef = useRef<HTMLButtonElement>(null);
+  const episodePanelId = useId();
+  const [videoLocked, setVideoLocked] = useState(false);
+  const [episodeCatalogState, setEpisodeCatalogState] = useState<'closed' | 'open' | 'closing'>('closed');
+  const [autoNext, setAutoNext] = useState(initialPrefs.autoNextEpisode);
+  const autoNextRef = useRef(initialPrefs.autoNextEpisode);
+  const [episodeNavigationPending, setEpisodeNavigationPending] = useState(false);
+  const [autoplayTarget, setAutoplayTarget] = useState<{ season: number; episode: number } | null>(null);
+  const episodeRequestRef = useRef<AbortController | null>(null);
+  const completedEpisodeRef = useRef<string | null>(null);
+  const lastEmbedPositionRef = useRef<{ source: MessageEventSource | null; position: PlaybackPosition } | null>(null);
+  const attemptedAutoplayFrameRef = useRef<Window | null>(null);
+  const showPlaybackBar = immersive && !!chrome;
+  const showEpisodeCatalog = showPlaybackBar && !!episodeCatalog;
+  const episodesOpen = showEpisodeCatalog && episodeCatalogState === 'open';
+
+  const closeEpisodeCatalog = () => {
+    setEpisodeCatalogState('closing');
+    requestAnimationFrame(() => episodesButtonRef.current?.focus({ preventScroll: true }));
+  };
+  const finishEpisodeCatalogClose = useCallback(() => {
+    setEpisodeCatalogState((state) => state === 'closing' ? 'closed' : state);
+  }, []);
 
   const [playerMode, setPlayerMode] = useState<'embed' | 'hls'>('embed');
   const [selectedProvider, setSelectedProvider] = useState<EmbedProviderId>(
@@ -208,8 +257,9 @@ export function MultiSourcePlayer({
   if (startRef.current.key !== mediaKey) startRef.current = { key: mediaKey, value: initialTimeSeconds };
   const startAt = startRef.current.value >= 20 ? Math.floor(startRef.current.value) : 0;
   const providerHandlesStartAt = Boolean(activeProvider && START_AT_PROVIDERS.has(activeProvider.id));
+  const shouldAutoplayEmbed = autoplayTarget?.season === season && autoplayTarget.episode === episode;
   const embedSrc = activeProvider?.embedUrl
-    ? withStartAt(activeProvider.id, activeProvider.embedUrl, startAt)
+    ? withPlaybackOptions(activeProvider.id, activeProvider.embedUrl, startAt, shouldAutoplayEmbed)
     : null;
 
   const latestRef = useRef({
@@ -242,11 +292,11 @@ export function MultiSourcePlayer({
   const persistProgress = useCallback((seconds: number, duration: number, force = false) => {
     const sec = Math.floor(seconds);
     lastProgressRef.current = { seconds: sec, duration: Math.floor(duration) };
-    if (sec < 5) return;
+    const cur = latestRef.current;
+    if (sec < (cur.playerMode === 'hls' ? 1 : 5)) return;
     const now = Date.now();
     if (!force && now - lastSaveAtRef.current < 5000) return;
     lastSaveAtRef.current = now;
-    const cur = latestRef.current;
     void saveWatchProgress({
       id: cur.media.id,
       mediaType: cur.media.mediaType,
@@ -266,7 +316,80 @@ export function MultiSourcePlayer({
   useEffect(() => {
     lastProgressRef.current = { seconds: 0, duration: 0 };
     lastSaveAtRef.current = 0;
+    setEpisodeNavigationPending(false);
+    completedEpisodeRef.current = null;
+    lastEmbedPositionRef.current = null;
+    attemptedAutoplayFrameRef.current = null;
+    return () => {
+      episodeRequestRef.current?.abort();
+      episodeRequestRef.current = null;
+    };
   }, [mediaKey]);
+
+  const previousEpisode = useMemo(
+    () => showEpisodeCatalog ? adjacentEpisode(media, season, episode, 'previous') : null,
+    [showEpisodeCatalog, media, season, episode]
+  );
+  const nextEpisode = useMemo(
+    () => showEpisodeCatalog ? adjacentEpisode(media, season, episode, 'next') : null,
+    [showEpisodeCatalog, media, season, episode]
+  );
+  const onSelectEpisode = episodeCatalog?.onSelect;
+  const catalogRouteId = episodeCatalog?.routeId;
+
+  const switchEpisode = useCallback((
+    targetSeason: number,
+    targetEpisode: number,
+    targetMedia: MediaDetail,
+    position: EpisodePlaybackEntry | undefined,
+    autoplay: boolean,
+  ) => {
+    if (!onSelectEpisode || (targetSeason === season && targetEpisode === episode)) return;
+    const { seconds, duration } = lastProgressRef.current;
+    if (seconds >= 5) persistProgress(seconds, duration, true);
+    // Captured direct streams belong to a specific episode. Resolve the new episode's server.
+    setPlayerMode('embed');
+    setAutoplayTarget(autoplay ? { season: targetSeason, episode: targetEpisode } : null);
+    onSelectEpisode(targetSeason, targetEpisode, targetMedia, position);
+  }, [onSelectEpisode, season, episode, persistProgress]);
+
+  const goToAdjacent = useCallback(async (direction: EpisodeDirection, automatic = false) => {
+    const target = direction === 'next' ? nextEpisode : previousEpisode;
+    if (!target || !catalogRouteId || episodeRequestRef.current) return;
+
+    const request = new AbortController();
+    episodeRequestRef.current = request;
+    setEpisodeNavigationPending(true);
+    try {
+      const targetMedia = target.season === season
+        ? media
+        : await fetchMediaDetail(media.mediaType, catalogRouteId, target.season, request.signal);
+      const episodeNumber = target.episode ?? sortEpisodes(
+        targetMedia.episodes.filter((item) => item.seasonNumber === target.season),
+        direction === 'next' ? 'oldest' : 'newest',
+      )[0]?.episodeNumber;
+      if (episodeNumber === undefined) throw new Error('Season contains no episodes');
+      const position = await getEpisodePlayback(media.id, target.season, episodeNumber).catch(() => undefined);
+      if (!request.signal.aborted && (!automatic || autoNextRef.current)) {
+        switchEpisode(target.season, episodeNumber, targetMedia, position, true);
+      }
+    } catch {
+      if (!request.signal.aborted) toast.error(`Could not load the ${direction} episode`);
+    } finally {
+      if (episodeRequestRef.current === request) {
+        episodeRequestRef.current = null;
+        setEpisodeNavigationPending(false);
+      }
+    }
+  }, [nextEpisode, previousEpisode, catalogRouteId, season, media, switchEpisode]);
+
+  const handlePlaybackEnd = useCallback((currentTime: number, duration: number) => {
+    if (completedEpisodeRef.current === mediaKey || episodeRequestRef.current) return;
+    if (currentTime > 0) persistProgress(currentTime, duration, true);
+    if (!autoNext || !nextEpisode) return;
+    completedEpisodeRef.current = mediaKey;
+    void goToAdjacent('next', true);
+  }, [mediaKey, persistProgress, autoNext, nextEpisode, goToAdjacent]);
 
   // Closing the player (back to details) saves the exact position the viewer reached.
   useEffect(
@@ -403,9 +526,28 @@ export function MultiSourcePlayer({
     if (playerMode !== 'embed') return;
     const allowedOrigins = resolved?.securityPolicy.allowedEmbedOrigins;
 
+    const observePlaybackEnd = (event: MessageEvent, position: PlaybackPosition, ended: boolean, infer: boolean) => {
+      if (!isFromPlaybackFrame(event.source, iframeRef.current?.contentWindow ?? null)) return;
+      const last = lastEmbedPositionRef.current;
+      lastEmbedPositionRef.current = { source: event.source, position };
+      if (ended || (infer && last?.source === event.source && reachedEpisodeEnd(last.position, position))) {
+        const known = lastProgressRef.current;
+        handlePlaybackEnd(position.currentTime || known.seconds, position.duration || known.duration);
+      }
+    };
+
     const handleMessage = (event: MessageEvent) => {
       if (event.data && typeof event.data === 'object') {
         const record = event.data as Record<string, unknown>;
+        if (
+          record.type === 'PLAYPOOL_MEDIA_ENDED' &&
+          typeof record.currentTime === 'number' && Number.isFinite(record.currentTime) &&
+          typeof record.duration === 'number' && Number.isFinite(record.duration) &&
+          record.duration >= 60 && record.currentTime >= record.duration - 1
+        ) {
+          observePlaybackEnd(event, { currentTime: record.currentTime, duration: record.duration }, true, false);
+          return;
+        }
         if (record.type === 'PLAYPOOL_VOLUME_BOOST_STATE') {
           setBoostStatus(
             record.ok === true
@@ -525,12 +667,29 @@ export function MultiSourcePlayer({
           }
         }
 
+        const playbackFrame = iframeRef.current?.contentWindow ?? null;
+        if (
+          shouldAutoplayEmbed && !providerHandlesStartAt && cur.companionActive && playbackFrame &&
+          attemptedAutoplayFrameRef.current !== playbackFrame &&
+          isFromPlaybackFrame(event.source, playbackFrame)
+        ) {
+          attemptedAutoplayFrameRef.current = playbackFrame;
+          if (mediaState.paused) {
+            try {
+              (event.source as Window).postMessage({ type: 'PLAYPOOL_PLAYER_CMD', action: 'play' }, '*');
+            } catch {
+              // The source frame can disappear while the next server is loading.
+            }
+          }
+        }
+
         // Persist watch progress (throttled) from any companion-bridged embed
         if (mediaState.currentTime > 5 && now - lastCompanionSaveRef.current > 5000) {
           lastCompanionSaveRef.current = now;
           setLastSyncedSeconds(Math.floor(mediaState.currentTime));
         }
         persistProgress(mediaState.currentTime, mediaState.duration);
+        observePlaybackEnd(event, mediaState, false, !mediaState.paused);
         return;
       }
 
@@ -538,7 +697,8 @@ export function MultiSourcePlayer({
       if (!parsed) return;
       const parsedSeconds = Math.floor(parsed.currentTime);
       setLastSyncedSeconds((prev) => (prev !== null && Math.abs(prev - parsedSeconds) < 5 ? prev : parsedSeconds));
-      persistProgress(parsed.currentTime, parsed.duration);
+      if (parsed.eventType !== 'ended') persistProgress(parsed.currentTime, parsed.duration);
+      observePlaybackEnd(event, parsed, parsed.eventType === 'ended', /^(timeupdate|progress)$/i.test(parsed.eventType));
     };
 
     window.addEventListener('message', handleMessage);
@@ -554,6 +714,10 @@ export function MultiSourcePlayer({
     audio,
     selectedProvider,
     aniSkipIntervals,
+    persistProgress,
+    handlePlaybackEnd,
+    shouldAutoplayEmbed,
+    providerHandlesStartAt,
   ]);
 
   useEffect(() => {
@@ -1401,10 +1565,45 @@ export function MultiSourcePlayer({
           </div>
   );
 
+  const playbackBar = showPlaybackBar ? (
+    <PlayerPlaybackBar
+      videoLocked={videoLocked}
+      onVideoLockChange={(locked) => {
+        if (locked) pointerOverPlayerRef.current = false;
+        setVideoLocked(locked);
+      }}
+      episodeControls={showEpisodeCatalog ? {
+        previous: previousEpisode,
+        next: nextEpisode,
+        episodes: media.episodes,
+        showSeason: media.mediaType === 'tv',
+        busy: episodeNavigationPending,
+        autoNext,
+        onAutoNextChange: (enabled) => {
+          autoNextRef.current = enabled;
+          setAutoNext(enabled);
+          savePreferences({ autoNextEpisode: enabled });
+        },
+        onPrevious: () => void goToAdjacent('previous'),
+        onNext: () => void goToAdjacent('next'),
+      } : undefined}
+    />
+  ) : undefined;
+
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className={showPlaybackBar ? 'hig-player-with-bar relative' : 'relative'}>
+    <div className="flex flex-col gap-3.5" inert={episodesOpen}>
       {immersive && chrome && (
-        <PlayerChrome {...chrome} onOpenSettings={() => setSettingsOpen(true)}>
+        <PlayerChrome
+          {...chrome}
+          onOpenSettings={() => setSettingsOpen(true)}
+          episodes={episodeCatalog ? {
+            panelId: episodePanelId,
+            open: episodesOpen,
+            buttonRef: episodesButtonRef,
+            onOpen: () => setEpisodeCatalogState('open'),
+          } : undefined}
+        >
           <SourceSelect
             providers={providers}
             activeId={activeProvider?.id ?? null}
@@ -1425,7 +1624,10 @@ export function MultiSourcePlayer({
       {/* Main Player Surface */}
       {playerMode === 'hls' ? (
         <Suspense
-          fallback={<div className="aspect-video w-full animate-pulse bg-(--c-white)/[0.04]" />}
+          fallback={<div>
+            <div className={`${playbackBar ? 'hig-immersive-video' : 'aspect-video'} w-full animate-pulse bg-(--c-white)/[0.04]`} />
+            {playbackBar}
+          </div>}
         >
         <HlsPlayer
           initialUrl={activeHlsUrl}
@@ -1460,47 +1662,41 @@ export function MultiSourcePlayer({
           onStreamBound={(url) => {
             setActiveHlsUrl(url);
           }}
-          onProgress={(currentTime, duration) => {
-            void saveWatchProgress({
-              id: media.id,
-              mediaType: media.mediaType,
-              externalId: media.externalId,
-              title: media.title,
-              posterUrl: media.posterUrl,
-              backdropUrl: media.backdropUrl,
-              season,
-              episode,
-              audio,
-              progressSeconds: Math.floor(currentTime),
-              durationSeconds: Math.floor(duration),
-              provider: 'hls',
-            });
-          }}
+          onProgress={(currentTime, duration) => persistProgress(currentTime, duration, true)}
+          onEnded={handlePlaybackEnd}
+          videoLocked={videoLocked}
+          playbackBar={playbackBar}
         />
         </Suspense>
       ) : (
-        <div className="hig-view-fade space-y-3">
+        <div className={immersive ? 'hig-view-fade' : 'hig-view-fade space-y-3'}>
           {/* Clean Cinema Frame (Edge-to-edge on mobile like native Apple TV / Netflix apps) */}
           <div
             onMouseEnter={() => {
-              pointerOverPlayerRef.current = true;
+              pointerOverPlayerRef.current = !videoLocked;
             }}
             onMouseLeave={() => {
               pointerOverPlayerRef.current = false;
             }}
             className={
               immersive
-                ? 'relative h-[calc(var(--pp-vh,100dvh)-3.5rem-env(safe-area-inset-top))] w-full overflow-hidden bg-black'
+                ? 'hig-immersive-video relative w-full overflow-hidden bg-black'
                 : 'hig-media relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden bg-[#040a12] ring-1 ring-(--c-line)/[0.18] sm:mx-0 sm:w-full sm:rounded-[22px]'
             }
           >
-            {activeProvider?.available && activeProvider.embedUrl ? (
+            {resolvingProviders ? (
+              <div className="flex h-full items-center justify-center">
+                <BrandLoader label="Loading playback…" />
+              </div>
+            ) : activeProvider?.available && activeProvider.embedUrl ? (
               <iframe
                 ref={setIframeElement}
                 key={`${activeProvider.id}-${embedSrc}-${applySandbox}-${credentialless}-${iframeKey}`}
                 src={embedSrc ?? undefined}
                 title={`${media.title} — ${activeProvider.name}`}
-                className="h-full w-full border-0"
+                className={`h-full w-full border-0 ${videoLocked ? 'pointer-events-none' : ''}`}
+                inert={videoLocked}
+                tabIndex={videoLocked ? -1 : undefined}
                 allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
                 allowFullScreen
                 referrerPolicy={activeProvider.id === 'megaplay' ? 'origin' : 'no-referrer'}
@@ -1523,6 +1719,7 @@ export function MultiSourcePlayer({
             {sandboxNotice}
           </div>
 
+          {playbackBar}
           {!immersive && panels}
         </div>
       )}
@@ -1553,6 +1750,30 @@ export function MultiSourcePlayer({
           </div>
         </div>
       )}
+    </div>
+    {showEpisodeCatalog && episodeCatalog && episodeCatalogState !== 'closed' && (
+      <PlayerEpisodeCatalog
+        id={episodePanelId}
+        media={media}
+        routeId={episodeCatalog.routeId}
+        season={season}
+        episode={episode}
+        open={episodesOpen}
+        order={episodeCatalog.order}
+        onOrderChange={episodeCatalog.onOrderChange}
+        savedEpisodeKeys={episodeCatalog.savedEpisodeKeys}
+        onClose={closeEpisodeCatalog}
+        onClosed={finishEpisodeCatalogClose}
+        onSelect={(nextSeason, nextEpisode, nextDetail, position) => {
+          closeEpisodeCatalog();
+          if (nextSeason === season && nextEpisode === episode) return;
+          episodeRequestRef.current?.abort();
+          episodeRequestRef.current = null;
+          setEpisodeNavigationPending(false);
+          switchEpisode(nextSeason, nextEpisode, nextDetail, position, false);
+        }}
+      />
+    )}
     </div>
   );
 }

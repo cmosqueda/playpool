@@ -24,6 +24,21 @@ export interface ValidatedProgressPayload {
   eventType: string;
 }
 
+export function isFromPlaybackFrame(source: MessageEventSource | null, frame: Window | null): boolean {
+  if (!source || !frame) return false;
+  let cursor = source as Window;
+  try {
+    while (cursor) {
+      if (cursor === frame) return true;
+      if (cursor.parent === cursor) return false;
+      cursor = cursor.parent;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 export interface ShieldTelemetryCounts {
   scripts: number;
   requests: number;
@@ -221,11 +236,20 @@ export function parseValidatedProgressEvent(
     const inner = record.data as Record<string, unknown>;
     const currentTime = Number(inner.currentTime);
     const duration = Number(inner.duration);
+    const eventType = typeof inner.event === 'string' ? inner.event : 'timeupdate';
+    if (eventType.toLowerCase() === 'ended') {
+      const endDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
+      return {
+        currentTime: Number.isFinite(currentTime) && currentTime > 0 ? currentTime : endDuration,
+        duration: endDuration,
+        eventType: 'ended',
+      };
+    }
     if (Number.isFinite(currentTime) && currentTime >= 0) {
       return {
         currentTime,
         duration: Number.isFinite(duration) && duration > 0 ? duration : 0,
-        eventType: typeof inner.event === 'string' ? inner.event : 'timeupdate',
+        eventType,
       };
     }
   }

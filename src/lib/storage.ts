@@ -1,4 +1,4 @@
-import Dexie, { type EntityTable } from 'dexie';
+import Dexie, { type EntityTable, type Table } from 'dexie';
 import type { AdShieldMode, AudioTrack, EmbedProviderId, MediaItem, MediaType } from '@shared/types';
 
 export interface WatchlistEntry {
@@ -28,6 +28,37 @@ export interface WatchHistoryEntry {
   durationSeconds: number;
   provider: EmbedProviderId | 'hls';
   updatedAt: number;
+}
+
+export interface EpisodePlaybackEntry {
+  mediaId: string;
+  season: number;
+  episode: number;
+  progressSeconds: number;
+  durationSeconds: number;
+}
+
+export interface SavedEpisodeEntry {
+  mediaId: string;
+  mediaType: MediaType;
+  externalId: string;
+  mediaTitle: string;
+  season: number;
+  episode: number;
+  title: string;
+  thumbnailUrl: string | null;
+  savedAt: number;
+}
+
+function episodePlaybackFromHistory(entry: WatchHistoryEntry): EpisodePlaybackEntry[] {
+  if (entry.mediaType === 'movie' || entry.progressSeconds <= 0) return [];
+  return [{
+    mediaId: entry.id,
+    season: entry.season,
+    episode: entry.episode,
+    progressSeconds: entry.progressSeconds,
+    durationSeconds: entry.durationSeconds,
+  }];
 }
 
 export interface SavedHlsEntry {
@@ -67,6 +98,7 @@ export interface UserPreferences {
   adShieldMode: AdShieldMode;
   preferredProvider: EmbedProviderId;
   preferredAudio: AudioTrack;
+  autoNextEpisode: boolean;
   blockUnloadRedirects: boolean;
   credentiallessEmbeds: boolean;
   showSecurityTips: boolean;
@@ -214,6 +246,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   adShieldMode: 'strict',
   preferredProvider: 'vidlink',
   preferredAudio: 'sub',
+  autoNextEpisode: false,
   blockUnloadRedirects: true,
   credentiallessEmbeds: false,
   showSecurityTips: true,
@@ -222,9 +255,26 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   theme: 'opal',
 };
 
+const WATCH_HISTORY_LIMIT = 30;
+
+/** Runs inside the same transaction as the history change. */
+async function pruneWatchHistory(
+  history: Pick<Table<WatchHistoryEntry, string>, 'count' | 'toArray' | 'bulkDelete'>,
+  episodePlayback: Table<EpisodePlaybackEntry, [string, number, number]>,
+): Promise<void> {
+  if (await history.count() <= WATCH_HISTORY_LIMIT) return;
+  const records = await history.toArray();
+  records.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0) || b.id.localeCompare(a.id));
+  const expiredIds = records.slice(WATCH_HISTORY_LIMIT).map((record) => record.id);
+  await episodePlayback.where('mediaId').anyOf(expiredIds).delete();
+  await history.bulkDelete(expiredIds);
+}
+
 class PlayPoolDb extends Dexie {
   watchlist!: EntityTable<WatchlistEntry, 'id'>;
   watchHistory!: EntityTable<WatchHistoryEntry, 'id'>;
+  episodePlayback!: Table<EpisodePlaybackEntry, [string, number, number]>;
+  savedEpisodes!: Table<SavedEpisodeEntry, [string, number, number]>;
   savedHlsStreams!: EntityTable<SavedHlsEntry, 'id'>;
   playlists!: EntityTable<PlaylistEntry, 'id'>;
 
@@ -241,6 +291,21 @@ class PlayPoolDb extends Dexie {
       savedHlsStreams: 'id, addedAt',
       playlists: 'id, updatedAt',
     });
+    this.version(3).stores({
+      episodePlayback: '[mediaId+season+episode], [mediaId+season], mediaId',
+    }).upgrade(async (transaction) => {
+      const history = await transaction.table<WatchHistoryEntry>('watchHistory').toArray();
+      await transaction.table<EpisodePlaybackEntry>('episodePlayback').bulkPut(
+        history.flatMap(episodePlaybackFromHistory)
+      );
+    });
+    this.version(4).stores({
+      savedEpisodes: '[mediaId+season+episode], mediaId, savedAt',
+    });
+    this.version(5).stores({}).upgrade((transaction) => pruneWatchHistory(
+      transaction.table<WatchHistoryEntry, string>('watchHistory'),
+      transaction.table<EpisodePlaybackEntry, [string, number, number]>('episodePlayback'),
+    ));
   }
 }
 
@@ -372,6 +437,7 @@ export function getPreferences(): UserPreferences {
           ? parsed.preferredProvider
           : 'vidlink',
       preferredAudio: parsed.preferredAudio === 'dub' ? 'dub' : 'sub',
+      autoNextEpisode: parsed.autoNextEpisode === true,
       blockUnloadRedirects: parsed.blockUnloadRedirects ?? true,
       credentiallessEmbeds: parsed.credentiallessEmbeds ?? false,
       showSecurityTips: parsed.showSecurityTips ?? true,
@@ -552,38 +618,85 @@ export async function saveWatchProgress(
   entry: Omit<WatchHistoryEntry, 'updatedAt'>,
   options?: { keepExisting?: boolean }
 ): Promise<void> {
-  let next = entry;
-  if (options?.keepExisting) {
-    const existing = await localDb.watchHistory.get(entry.id);
-    if (existing && existing.season === entry.season && existing.episode === entry.episode) {
-      next = {
-        ...entry,
-        progressSeconds: Math.max(existing.progressSeconds, entry.progressSeconds),
-        durationSeconds: existing.durationSeconds || entry.durationSeconds,
-      };
+  await localDb.transaction('rw', localDb.watchHistory, localDb.episodePlayback, async () => {
+    let next = { ...entry, updatedAt: Date.now() };
+    if (options?.keepExisting) {
+      const latest = await localDb.watchHistory.get(entry.id);
+      const existing = latest?.season === entry.season && latest.episode === entry.episode
+        ? latest
+        : await localDb.episodePlayback.get([entry.id, entry.season, entry.episode]);
+      if (existing) {
+        next = {
+          ...next,
+          progressSeconds: Math.max(existing.progressSeconds, entry.progressSeconds),
+          durationSeconds: existing.durationSeconds || entry.durationSeconds,
+        };
+      }
+    } else {
+      const [position] = episodePlaybackFromHistory(next);
+      if (position) await localDb.episodePlayback.put(position);
     }
-  }
-  await localDb.watchHistory.put({
-    ...next,
-    updatedAt: Date.now(),
+    await localDb.watchHistory.put(next);
+    await pruneWatchHistory(localDb.watchHistory, localDb.episodePlayback);
   });
 }
 
 /** "Start over": forgets the saved position but keeps the title in Continue watching. */
-export async function resetWatchProgress(id: string): Promise<void> {
-  await localDb.watchHistory.update(id, { progressSeconds: 0, updatedAt: Date.now() });
+export async function resetWatchProgress(id: string, target?: { season: number; episode: number }): Promise<void> {
+  await localDb.transaction('rw', localDb.watchHistory, localDb.episodePlayback, async () => {
+    const latest = await localDb.watchHistory.get(id);
+    const position = target ?? latest;
+    if (!position) return;
+    if (latest?.season === position.season && latest.episode === position.episode) {
+      await localDb.watchHistory.update(id, { progressSeconds: 0, updatedAt: Date.now() });
+    }
+    await localDb.episodePlayback.delete([id, position.season, position.episode]);
+  });
 }
 
-export async function listWatchHistory(limit = 24): Promise<WatchHistoryEntry[]> {
-  return localDb.watchHistory.orderBy('updatedAt').reverse().limit(limit).toArray();
+export async function listWatchHistory(limit = WATCH_HISTORY_LIMIT): Promise<WatchHistoryEntry[]> {
+  return localDb.watchHistory.orderBy('updatedAt').reverse().limit(Math.min(limit, WATCH_HISTORY_LIMIT)).toArray();
 }
 
 export async function getWatchHistoryItem(id: string): Promise<WatchHistoryEntry | undefined> {
   return localDb.watchHistory.get(id);
 }
 
+export function listEpisodePlayback(mediaId: string, season: number): Promise<EpisodePlaybackEntry[]> {
+  return localDb.episodePlayback.where('[mediaId+season]').equals([mediaId, season]).toArray();
+}
+
+export function getEpisodePlayback(mediaId: string, season: number, episode: number) {
+  return localDb.episodePlayback.get([mediaId, season, episode]);
+}
+
+export function listSavedEpisodes(mediaId?: string): Promise<SavedEpisodeEntry[]> {
+  return mediaId
+    ? localDb.savedEpisodes.where('mediaId').equals(mediaId).toArray()
+    : localDb.savedEpisodes.orderBy('savedAt').reverse().toArray();
+}
+
+export async function toggleSavedEpisode(entry: Omit<SavedEpisodeEntry, 'savedAt'>): Promise<boolean> {
+  const key: [string, number, number] = [entry.mediaId, entry.season, entry.episode];
+  return localDb.transaction('rw', localDb.savedEpisodes, async () => {
+    if (await localDb.savedEpisodes.get(key)) {
+      await localDb.savedEpisodes.delete(key);
+      return false;
+    }
+    await localDb.savedEpisodes.put({ ...entry, savedAt: Date.now() });
+    return true;
+  });
+}
+
+export function removeSavedEpisode(entry: SavedEpisodeEntry): Promise<void> {
+  return localDb.savedEpisodes.delete([entry.mediaId, entry.season, entry.episode]);
+}
+
 export async function removeHistoryItem(id: string): Promise<void> {
-  await localDb.watchHistory.delete(id);
+  await localDb.transaction('rw', localDb.watchHistory, localDb.episodePlayback, async () => {
+    await localDb.watchHistory.delete(id);
+    await localDb.episodePlayback.where('mediaId').equals(id).delete();
+  });
 }
 
 export async function listSavedHlsStreams(): Promise<SavedHlsEntry[]> {
@@ -615,15 +728,19 @@ export interface LocalBackupBundle {
   watchlist?: WatchlistEntry[];
   playlists?: PlaylistEntry[];
   watchHistory?: WatchHistoryEntry[];
+  episodePlayback?: EpisodePlaybackEntry[];
+  savedEpisodes?: SavedEpisodeEntry[];
   savedHlsStreams?: SavedHlsEntry[];
 }
 
 export async function exportLocalData(): Promise<LocalBackupBundle> {
-  const [watchlist, playlists, watchHistory, savedHlsStreams] = await Promise.all([
+  const [watchlist, playlists, watchHistory, savedHlsStreams, episodePlayback, savedEpisodes] = await Promise.all([
     localDb.watchlist.toArray(),
     localDb.playlists.toArray(),
     localDb.watchHistory.toArray(),
     localDb.savedHlsStreams.toArray(),
+    localDb.episodePlayback.toArray(),
+    localDb.savedEpisodes.toArray(),
   ]);
   return {
     version: 2,
@@ -633,12 +750,15 @@ export async function exportLocalData(): Promise<LocalBackupBundle> {
     watchlist,
     playlists,
     watchHistory,
+    episodePlayback,
+    savedEpisodes,
     savedHlsStreams,
   };
 }
 
 export async function importLocalData(bundle: LocalBackupBundle): Promise<{
   watchlistCount: number;
+  savedEpisodesCount: number;
   playlistsCount: number;
   historyCount: number;
 }> {
@@ -652,19 +772,27 @@ export async function importLocalData(bundle: LocalBackupBundle): Promise<{
   const watchlist = Array.isArray(bundle.watchlist) ? bundle.watchlist : [];
   const playlists = Array.isArray(bundle.playlists) ? bundle.playlists : [];
   const watchHistory = Array.isArray(bundle.watchHistory) ? bundle.watchHistory : [];
+  const episodePlayback = Array.isArray(bundle.episodePlayback)
+    ? bundle.episodePlayback
+    : watchHistory.flatMap(episodePlaybackFromHistory);
   const savedHlsStreams = Array.isArray(bundle.savedHlsStreams) ? bundle.savedHlsStreams : [];
+  const savedEpisodes = Array.isArray(bundle.savedEpisodes) ? bundle.savedEpisodes : [];
 
-  await localDb.transaction(
+  const historyCount = await localDb.transaction(
     'rw',
-    localDb.watchlist,
-    localDb.playlists,
-    localDb.watchHistory,
-    localDb.savedHlsStreams,
+    [localDb.watchlist, localDb.playlists, localDb.watchHistory, localDb.savedHlsStreams, localDb.episodePlayback, localDb.savedEpisodes],
     async () => {
       if (watchlist.length > 0) await localDb.watchlist.bulkPut(watchlist);
       if (playlists.length > 0) await localDb.playlists.bulkPut(playlists);
       if (watchHistory.length > 0) await localDb.watchHistory.bulkPut(watchHistory);
+      if (episodePlayback.length > 0) await localDb.episodePlayback.bulkPut(episodePlayback);
+      if (savedEpisodes.length > 0) await localDb.savedEpisodes.bulkPut(savedEpisodes);
       if (savedHlsStreams.length > 0) await localDb.savedHlsStreams.bulkPut(savedHlsStreams);
+      await pruneWatchHistory(localDb.watchHistory, localDb.episodePlayback);
+      if (watchHistory.length === 0) return 0;
+      const importedIds = new Set(watchHistory.map((entry) => entry.id));
+      const retainedIds = await localDb.watchHistory.toCollection().primaryKeys();
+      return retainedIds.filter((id) => importedIds.has(id)).length;
     }
   );
 
@@ -672,8 +800,9 @@ export async function importLocalData(bundle: LocalBackupBundle): Promise<{
 
   return {
     watchlistCount: watchlist.length,
+    savedEpisodesCount: savedEpisodes.length,
     playlistsCount: playlists.length,
-    historyCount: watchHistory.length,
+    historyCount,
   };
 }
 
@@ -682,6 +811,8 @@ export async function clearAllLocalData(): Promise<void> {
     localDb.watchlist.clear(),
     localDb.playlists.clear(),
     localDb.watchHistory.clear(),
+    localDb.episodePlayback.clear(),
+    localDb.savedEpisodes.clear(),
     localDb.savedHlsStreams.clear(),
   ]);
   localStorage.removeItem(PREFS_STORAGE_KEY);
