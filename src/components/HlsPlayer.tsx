@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { MediaType, SubtitleOption } from '@shared/types';
 import { fetchSubtitleFileText, fetchSubtitleOptions } from '@/lib/api';
+import type { PlaybackPosition } from '@/lib/episodes';
 import { offsetCues, parseSubtitleFile, type SubCue } from '@/lib/subtitles';
 import {
   validateClientHlsUrl,
@@ -41,6 +42,7 @@ interface HlsPlayerProps {
   refererHint?: string | null;
   initialTimeSeconds?: number;
   onProgress?: (currentTime: number, duration: number) => void;
+  onPlaybackPosition?: (position: PlaybackPosition) => void;
   onEnded?: (currentTime: number, duration: number) => void;
   videoLocked?: boolean;
   playbackBar?: React.ReactNode;
@@ -78,6 +80,7 @@ export function HlsPlayer({
   refererHint,
   initialTimeSeconds = 0,
   onProgress,
+  onPlaybackPosition,
   onEnded,
   videoLocked = false,
   playbackBar,
@@ -399,12 +402,14 @@ export function HlsPlayer({
 
   const handleTimeUpdate = () => {
     const video = videoRef.current;
-    if (!video || !onProgress) return;
+    if (!video) return;
+    const { currentTime, duration } = video;
     const now = Date.now();
-    if (now - lastSavedRef.current > 4000 && video.currentTime > 1) {
+    if (onProgress && now - lastSavedRef.current > 4000 && currentTime > 1) {
       lastSavedRef.current = now;
-      onProgress(video.currentTime, video.duration || 0);
+      onProgress(currentTime, duration || 0);
     }
+    if (!video.paused && !video.seeking) onPlaybackPosition?.({ currentTime, duration });
   };
 
   const handleLoadUrl = (e: React.FormEvent) => {

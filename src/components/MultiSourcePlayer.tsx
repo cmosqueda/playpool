@@ -65,6 +65,7 @@ import { toast } from '@/lib/toast';
 import { fetchMediaDetail } from '@/lib/api';
 import {
   adjacentEpisode,
+  isEpisodeOutro,
   reachedEpisodeEnd,
   sortEpisodes,
   type EpisodeDirection,
@@ -126,6 +127,7 @@ const EMPTY_TELEMETRY: ShieldTelemetryCounts = {
   popups: 0,
   overlays: 0,
 };
+const EMPTY_SKIP_INTERVALS: SkipInterval[] = [];
 
 export function MultiSourcePlayer({
   media,
@@ -156,6 +158,7 @@ export function MultiSourcePlayer({
   const [autoplayTarget, setAutoplayTarget] = useState<{ season: number; episode: number } | null>(null);
   const episodeRequestRef = useRef<AbortController | null>(null);
   const completedEpisodeRef = useRef<string | null>(null);
+  const attemptedOutroRef = useRef<string | null>(null);
   const lastEmbedPositionRef = useRef<{ source: MessageEventSource | null; position: PlaybackPosition } | null>(null);
   const attemptedAutoplayFrameRef = useRef<Window | null>(null);
   const showPlaybackBar = immersive && !!chrome;
@@ -191,7 +194,9 @@ export function MultiSourcePlayer({
   const capturedTracksRef = useRef<CapturedSubtitleTrack[]>([]);
   const [capturedSubs, setCapturedSubs] = useState<CapturedSubtitleTrack[]>([]);
   const crossFrameSubRef = useRef<string>('');
-  const [aniSkipIntervals, setAniSkipIntervals] = useState<SkipInterval[]>([]);
+  const [aniSkip, setAniSkip] = useState<{ key: string; intervals: SkipInterval[] } | null>(null);
+  const aniSkipKey = media.mediaType === 'anime' && media.malId ? `${media.malId}:${episode}` : null;
+  const aniSkipIntervals = aniSkip?.key === aniSkipKey ? aniSkip.intervals : EMPTY_SKIP_INTERVALS;
   const [pipOpen, setPipOpen] = useState<boolean>(false);
   const [subtitleOffset, setSubtitleOffset] = useState<number>(0);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
@@ -318,6 +323,7 @@ export function MultiSourcePlayer({
     lastSaveAtRef.current = 0;
     setEpisodeNavigationPending(false);
     completedEpisodeRef.current = null;
+    attemptedOutroRef.current = null;
     lastEmbedPositionRef.current = null;
     attemptedAutoplayFrameRef.current = null;
     return () => {
@@ -343,17 +349,19 @@ export function MultiSourcePlayer({
     targetMedia: MediaDetail,
     position: EpisodePlaybackEntry | undefined,
     autoplay: boolean,
+    completedDuration?: number,
   ) => {
     if (!onSelectEpisode || (targetSeason === season && targetEpisode === episode)) return;
     const { seconds, duration } = lastProgressRef.current;
-    if (seconds >= 5) persistProgress(seconds, duration, true);
+    if (completedDuration !== undefined) persistProgress(completedDuration, completedDuration, true);
+    else if (seconds >= 5) persistProgress(seconds, duration, true);
     // Captured direct streams belong to a specific episode. Resolve the new episode's server.
     setPlayerMode('embed');
     setAutoplayTarget(autoplay ? { season: targetSeason, episode: targetEpisode } : null);
     onSelectEpisode(targetSeason, targetEpisode, targetMedia, position);
   }, [onSelectEpisode, season, episode, persistProgress]);
 
-  const goToAdjacent = useCallback(async (direction: EpisodeDirection, automatic = false) => {
+  const goToAdjacent = useCallback(async (direction: EpisodeDirection, automatic = false, completedDuration?: number) => {
     const target = direction === 'next' ? nextEpisode : previousEpisode;
     if (!target || !catalogRouteId || episodeRequestRef.current) return;
 
@@ -371,7 +379,8 @@ export function MultiSourcePlayer({
       if (episodeNumber === undefined) throw new Error('Season contains no episodes');
       const position = await getEpisodePlayback(media.id, target.season, episodeNumber).catch(() => undefined);
       if (!request.signal.aborted && (!automatic || autoNextRef.current)) {
-        switchEpisode(target.season, episodeNumber, targetMedia, position, true);
+        if (automatic) completedEpisodeRef.current = mediaKey;
+        switchEpisode(target.season, episodeNumber, targetMedia, position, true, completedDuration);
       }
     } catch {
       if (!request.signal.aborted) toast.error(`Could not load the ${direction} episode`);
@@ -381,7 +390,7 @@ export function MultiSourcePlayer({
         setEpisodeNavigationPending(false);
       }
     }
-  }, [nextEpisode, previousEpisode, catalogRouteId, season, media, switchEpisode]);
+  }, [nextEpisode, previousEpisode, catalogRouteId, season, media, mediaKey, switchEpisode]);
 
   const handlePlaybackEnd = useCallback((currentTime: number, duration: number) => {
     if (completedEpisodeRef.current === mediaKey || episodeRequestRef.current) return;
@@ -390,6 +399,18 @@ export function MultiSourcePlayer({
     completedEpisodeRef.current = mediaKey;
     void goToAdjacent('next', true);
   }, [mediaKey, persistProgress, autoNext, nextEpisode, goToAdjacent]);
+
+  const advanceAtOutro = useCallback((position: PlaybackPosition, marker?: EmbedMediaState['domSkipIntro']) => {
+    if (!autoNextRef.current || !nextEpisode || episodeRequestRef.current ||
+      completedEpisodeRef.current === mediaKey || attemptedOutroRef.current === mediaKey ||
+      !isEpisodeOutro(position.currentTime, aniSkipIntervals, marker)
+    ) return;
+
+    attemptedOutroRef.current = mediaKey;
+    const duration = Number.isFinite(position.duration) && position.duration >= position.currentTime
+      ? position.duration : undefined;
+    void goToAdjacent('next', true, duration);
+  }, [aniSkipIntervals, goToAdjacent, mediaKey, nextEpisode]);
 
   // Closing the player (back to details) saves the exact position the viewer reached.
   useEffect(
@@ -442,18 +463,15 @@ export function MultiSourcePlayer({
 
   // Fetch AniSkip OP/ED timestamps for anime episodes (zero API key required)
   useEffect(() => {
+    if (!aniSkipKey) return;
     let active = true;
-    if (media.mediaType !== 'anime' || !media.malId) {
-      setAniSkipIntervals([]);
-      return;
-    }
     void fetchAniSkipIntervals(media.malId, episode).then((intervals) => {
-      if (active) setAniSkipIntervals(intervals);
+      if (active) setAniSkip({ key: aniSkipKey, intervals });
     });
     return () => {
       active = false;
     };
-  }, [media.mediaType, media.malId, episode]);
+  }, [aniSkipKey, media.malId, episode]);
 
   // Close PiP on component unmount
   useEffect(() => {
@@ -526,19 +544,41 @@ export function MultiSourcePlayer({
     if (playerMode !== 'embed') return;
     const allowedOrigins = resolved?.securityPolicy.allowedEmbedOrigins;
 
-    const observePlaybackEnd = (event: MessageEvent, position: PlaybackPosition, ended: boolean, infer: boolean) => {
+    const observePlaybackEnd = (
+      event: MessageEvent,
+      position: PlaybackPosition,
+      ended: boolean,
+      infer: boolean,
+      marker?: EmbedMediaState['domSkipIntro'],
+    ) => {
       if (!isFromPlaybackFrame(event.source, iframeRef.current?.contentWindow ?? null)) return;
       const last = lastEmbedPositionRef.current;
       lastEmbedPositionRef.current = { source: event.source, position };
       if (ended || (infer && last?.source === event.source && reachedEpisodeEnd(last.position, position))) {
         const known = lastProgressRef.current;
         handlePlaybackEnd(position.currentTime || known.seconds, position.duration || known.duration);
+      } else if (infer || isEpisodeOutro(position.currentTime, EMPTY_SKIP_INTERVALS, marker)) {
+        advanceAtOutro(position, marker);
       }
     };
 
     const handleMessage = (event: MessageEvent) => {
       if (event.data && typeof event.data === 'object') {
         const record = event.data as Record<string, unknown>;
+        if (
+          record.type === 'PLAYPOOL_MEDIA_OUTRO' &&
+          typeof record.currentTime === 'number' && typeof record.duration === 'number' &&
+          typeof record.label === 'string'
+        ) {
+          observePlaybackEnd(
+            event,
+            { currentTime: record.currentTime, duration: record.duration },
+            false,
+            false,
+            { active: true, label: record.label },
+          );
+          return;
+        }
         if (
           record.type === 'PLAYPOOL_MEDIA_ENDED' &&
           typeof record.currentTime === 'number' && Number.isFinite(record.currentTime) &&
@@ -689,7 +729,7 @@ export function MultiSourcePlayer({
           setLastSyncedSeconds(Math.floor(mediaState.currentTime));
         }
         persistProgress(mediaState.currentTime, mediaState.duration);
-        observePlaybackEnd(event, mediaState, false, !mediaState.paused);
+        observePlaybackEnd(event, mediaState, false, !mediaState.paused, mediaState.domSkipIntro);
         return;
       }
 
@@ -716,6 +756,7 @@ export function MultiSourcePlayer({
     aniSkipIntervals,
     persistProgress,
     handlePlaybackEnd,
+    advanceAtOutro,
     shouldAutoplayEmbed,
     providerHandlesStartAt,
   ]);
@@ -1581,6 +1622,7 @@ export function MultiSourcePlayer({
         autoNext,
         onAutoNextChange: (enabled) => {
           autoNextRef.current = enabled;
+          if (!enabled) attemptedOutroRef.current = null;
           setAutoNext(enabled);
           savePreferences({ autoNextEpisode: enabled });
         },
@@ -1663,6 +1705,7 @@ export function MultiSourcePlayer({
             setActiveHlsUrl(url);
           }}
           onProgress={(currentTime, duration) => persistProgress(currentTime, duration, true)}
+          onPlaybackPosition={autoNext && nextEpisode && aniSkipIntervals.length ? advanceAtOutro : undefined}
           onEnded={handlePlaybackEnd}
           videoLocked={videoLocked}
           playbackBar={playbackBar}

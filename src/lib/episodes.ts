@@ -1,4 +1,6 @@
 import type { EpisodeItem, MediaDetail } from '@shared/types';
+import type { EmbedMediaState } from './adShieldClient';
+import type { SkipInterval } from './documentPip';
 
 export const EPISODES_PER_PAGE = 20;
 export type EpisodeOrder = 'oldest' | 'newest';
@@ -35,6 +37,20 @@ export function adjacentEpisode(
 export interface PlaybackPosition {
   currentTime: number;
   duration: number;
+}
+
+export function isEpisodeOutro(
+  currentTime: number,
+  intervals: readonly SkipInterval[],
+  providerMarker?: EmbedMediaState['domSkipIntro'],
+): boolean {
+  if (!Number.isFinite(currentTime) || currentTime <= 0) return false;
+  if (providerMarker?.active && /^skip\s*(outro|ed|ending|(?:end(?:ing)?\s+)?credits)$/i.test(providerMarker.label.trim())) {
+    return true;
+  }
+  return intervals.some(({ type, startTime, endTime }) =>
+    type === 'ed' && currentTime >= startTime && currentTime < endTime
+  );
 }
 
 export function reachedEpisodeEnd(previous: PlaybackPosition | null, current: PlaybackPosition): boolean {

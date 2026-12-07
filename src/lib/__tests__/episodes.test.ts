@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { adjacentEpisode, filterEpisodes, paginateEpisodes, reachedEpisodeEnd, sortEpisodes } from '../episodes';
+import { adjacentEpisode, filterEpisodes, isEpisodeOutro, paginateEpisodes, reachedEpisodeEnd, sortEpisodes } from '../episodes';
+import type { SkipInterval } from '../documentPip';
 
 const episodes = [
   { seasonNumber: 1, episodeNumber: 1, title: 'Première Nuit' },
@@ -61,6 +62,31 @@ describe('reachedEpisodeEnd', () => {
     expect(reachedEpisodeEnd({ currentTime: 100, duration: 1500 }, end)).toBe(false);
     expect(reachedEpisodeEnd({ currentTime: 27, duration: 30 }, { currentTime: 30, duration: 30 })).toBe(false);
     expect(reachedEpisodeEnd(end, end)).toBe(false);
+  });
+});
+
+describe('isEpisodeOutro', () => {
+  const markers: SkipInterval[] = [
+    { type: 'op', startTime: 15, endTime: 105 },
+    { type: 'ed', startTime: 1200, endTime: 1290 },
+  ];
+
+  it('recognizes only the active ending interval', () => {
+    expect(isEpisodeOutro(45, markers)).toBe(false);
+    expect(isEpisodeOutro(1199, markers)).toBe(false);
+    expect(isEpisodeOutro(1200, markers)).toBe(true);
+    expect(isEpisodeOutro(1289, markers)).toBe(true);
+    expect(isEpisodeOutro(1290, markers)).toBe(false);
+  });
+
+  it('accepts explicit provider outro prompts and ignores intro prompts', () => {
+    expect(isEpisodeOutro(1200, [], { active: true, label: 'Skip Outro' })).toBe(true);
+    expect(isEpisodeOutro(1200, [], { active: true, label: 'skip ED' })).toBe(true);
+    expect(isEpisodeOutro(1200, [], { active: true, label: 'Skip Ending' })).toBe(true);
+    expect(isEpisodeOutro(1200, [], { active: true, label: 'Skip End Credits' })).toBe(true);
+    expect(isEpisodeOutro(1200, [], { active: true, label: 'Skip Intro' })).toBe(false);
+    expect(isEpisodeOutro(1200, [], { active: false, label: 'Skip Outro' })).toBe(false);
+    expect(isEpisodeOutro(0, [], { active: true, label: 'Skip Outro' })).toBe(false);
   });
 });
 

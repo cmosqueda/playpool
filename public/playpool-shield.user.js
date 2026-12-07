@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PlayPool Ad Shield & Subtitle PiP
 // @namespace    https://github.com/cmosqueda/playpool
-// @version      2.4.1
+// @version      2.4.2
 // @description  Blocks nested embed ads/redirects/pop-unders, extracts subtitles, detects intros, and powers PlayPool's interactive Subtitle Picture-in-Picture.
 // @author       PlayPool
 // @run-at       document-start
@@ -36,7 +36,7 @@
         {
           type: 'PLAYPOOL_COMPANION_HELLO',
           source: 'userscript',
-          version: '2.4.1',
+          version: '2.4.2',
           adBlockerEnabled: true,
           pipEnabled: true,
           capabilities: ['nested-frame-shield', 'subtitle-extractor', 'pip-bridge', 'inframe-sub-sync', 'volume-boost']
@@ -682,15 +682,20 @@
     return best;
   }
 
-  function findDomSkipIntroButton() {
+  var OUTRO_LABEL = /^skip\s*(outro|ed|ending|(?:end(?:ing)?\s+)?credits)$/i;
+
+  function findDomSkipIntroButton(outroOnly) {
     var nodes = document.querySelectorAll('button, [role="button"], a, div[class*="skip"]');
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
-      if (!el || el.offsetParent === null) continue;
-      var txt = (el.innerText || el.textContent || '').trim();
-      if (txt && txt.length <= 26 && /^skip\s*(intro|opening|op|recap|outro|ed)$/i.test(txt)) {
-        return { element: el, label: txt };
-      }
+      if (!el.getClientRects().length) continue;
+      var style = window.getComputedStyle(el);
+      if (style.visibility === 'hidden' || parseFloat(style.opacity) <= 0.05) continue;
+      var labels = [el.getAttribute('aria-label'), el.innerText || el.textContent, el.getAttribute('title')];
+      var label = labels.map(function (text) { return (text || '').trim(); }).find(function (text) {
+        return OUTRO_LABEL.test(text) || (!outroOnly && /^skip\s*(intro|opening|op|recap)$/i.test(text));
+      });
+      if (label) return { element: el, label: label };
     }
     return null;
   }
@@ -999,7 +1004,7 @@
     lastStateEmitAt = Date.now();
     var subtitleText = pipStreamActive ? resolveCurrentSubtitle(video) : readVideoTextTrackSubtitle(video);
     activeDomSubtitleText = subtitleText;
-    var domSkip = pipStreamActive ? findDomSkipIntroButton() : null;
+    var domSkip = video.seeking ? null : findDomSkipIntroButton(!pipStreamActive);
     var tList = extractedTracks.map(function (t) { return { id: t.id, label: t.label, cueCount: t.cues.length }; });
     if (video.textTracks) {
       for (var i = 0; i < video.textTracks.length; i++) {

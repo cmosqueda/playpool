@@ -1266,24 +1266,28 @@
     return best;
   }
 
-  function findDomSkipIntroButton(forceRefresh) {
+  var OUTRO_LABEL = /^skip\s*(outro|ed|ending|(?:end(?:ing)?\s+)?credits)$/i;
+
+  function findDomSkipIntroButton(forceRefresh, outroOnly) {
     var now = Date.now();
-    if (!forceRefresh && now - lastSkipLookupAt < 1200) {
+    if (!outroOnly && !forceRefresh && now - lastSkipLookupAt < 1200) {
       return cachedDomSkip;
     }
-    lastSkipLookupAt = now;
+    if (!outroOnly) lastSkipLookupAt = now;
     var candidates = document.querySelectorAll('button, [role="button"], [class*="skip"]');
     for (var i = 0; i < candidates.length; i++) {
       var el = candidates[i];
       if (!isElementVisible(el)) continue;
-      var txt = (el.innerText || el.textContent || '').trim();
-      if (!txt || txt.length > 26) continue;
-      if (/^skip\s*(intro|opening|op|recap|outro|ed)$/i.test(txt)) {
-        cachedDomSkip = { element: el, label: txt };
-        return cachedDomSkip;
-      }
+      var labels = [el.getAttribute('aria-label'), el.innerText || el.textContent, el.getAttribute('title')];
+      var label = labels.map(function (text) { return (text || '').trim(); }).find(function (text) {
+        return OUTRO_LABEL.test(text) || (!outroOnly && /^skip\s*(intro|opening|op|recap)$/i.test(text));
+      });
+      if (!label) continue;
+      var match = { element: el, label: label };
+      if (!outroOnly) cachedDomSkip = match;
+      return match;
     }
-    cachedDomSkip = null;
+    if (!outroOnly) cachedDomSkip = null;
     return null;
   }
 
@@ -1851,10 +1855,28 @@
     });
   }, true);
 
-  // Lightweight heartbeat: discovers videos + relays parent-frame DOM captions only when PiP needs them
+  // Outro prompts are useful even when the PiP bridge is disabled.
+  var lastOutroScanAt = 0;
   setInterval(function () {
-    if (!flags.pipEnabled) return;
+    var now = Date.now();
+    var scanOutro = now - lastOutroScanAt >= 750;
+    if (!flags.pipEnabled && !scanOutro) return;
     var video = findPrimaryVideo(false);
+    if (scanOutro) {
+      lastOutroScanAt = now;
+      if (video && !video.seeking && Number.isFinite(video.currentTime) && video.currentTime > 0) {
+        var outro = findDomSkipIntroButton(false, true);
+        if (outro) {
+          postToTop({
+            type: 'PLAYPOOL_MEDIA_OUTRO',
+            label: outro.label,
+            currentTime: video.currentTime,
+            duration: Number.isFinite(video.duration) ? video.duration : 0
+          });
+        }
+      }
+    }
+    if (!flags.pipEnabled) return;
 
     if (!video) {
       if (pipStreamActive && Date.now() - lastDomSubAt >= 180) {
