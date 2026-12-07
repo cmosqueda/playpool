@@ -227,6 +227,27 @@
     transform var(--hig-t-fast) var(--hig-spring);
 }
 
+/* Settings sheets: every segmented group gets the same frame and button height, so the padding above
+   and below the buttons matches from one group to the next. */
+.hig-seg-uniform .hig-segmented {
+  padding: 3px;
+  border-radius: 12px;
+}
+
+.hig-seg-uniform .hig-segmented > button,
+.hig-seg-uniform .hig-segmented > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: 9px;
+  font-size: 12.5px;
+  line-height: 1;
+}
+
 /* Inset Apple HIG Input Field */
 .hig-input {
   background: var(--hig-gloss), var(--hig-input-bg);

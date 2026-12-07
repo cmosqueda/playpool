@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, Radio, Server } from 'lucide-react';
+import { Check, ChevronDown, Radio, Server, X } from 'lucide-react';
 import type { EmbedProviderId, ResolvedProvider } from '@shared/types';
 
 interface SourceSelectProps {
@@ -69,15 +69,29 @@ export function SourceSelect({
 
       {open && (
         <>
-          <div aria-hidden="true" className="hig-backdrop-enter fixed inset-0 z-30 bg-black/45 sm:hidden" />
+          <div
+            aria-hidden="true"
+            onClick={() => setOpen(false)}
+            className="hig-backdrop-enter fixed inset-0 z-30 bg-black/45 sm:hidden"
+          />
           <div
             role="listbox"
             aria-label="Choose a source"
             className="hig-frosted-popover hig-popover-enter fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 rounded-[22px] p-1.5 sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-[calc(100%+10px)] sm:w-[18.5rem] sm:rounded-[20px]"
           >
-          <p className="px-3 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-(--c-accent-soft)/45">
+          <div className="flex items-center justify-between pr-1">
+            <p className="px-3 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-(--c-accent-soft)/45">
             Source
           </p>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Close source list"
+              className="hig-pill hig-press flex h-8 w-8 items-center justify-center rounded-full text-(--c-text) sm:hidden"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
           <div className="max-h-[min(22rem,58dvh)] overflow-y-auto hide-scrollbar">
             {providers.map((p) => {
               const selected = !hlsActive && p.id === activeId;

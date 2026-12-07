@@ -1775,7 +1775,7 @@ export function MultiSourcePlayer({
             role="dialog"
             aria-label="Playback settings"
             onClick={(e) => e.stopPropagation()}
-            className="hig-frosted-popover hig-sheet-enter max-h-[82dvh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-t-[28px] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-[28px] sm:p-5"
+            className="hig-seg-uniform hig-frosted-popover hig-sheet-enter max-h-[82dvh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-t-[28px] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-[28px] sm:p-5"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-[16px] font-semibold text-(--c-white)">Playback settings</h2>
