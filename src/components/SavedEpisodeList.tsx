@@ -60,7 +60,9 @@ export function SavedEpisodeList({ items, onRemove }: SavedEpisodeListProps) {
           ))}
         </ul>
       ) : (
-        <p className="text-[13px] text-(--c-label)/65">Bookmark an episode to save it here.</p>
+        <div className="hig-frosted rounded-[20px] p-8 text-center text-[13px] text-(--c-sub)/55 md:rounded-[18px] md:text-(--c-label)/50">
+          Bookmark an episode to save it here.
+        </div>
       )}
     </section>
   );
