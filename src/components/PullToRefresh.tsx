@@ -111,13 +111,26 @@ export function PullToRefresh({ onRefresh }: PullToRefreshProps) {
       }, MIN_SPIN_MS);
     };
 
+    // A non-passive touchmove makes every touch scroll wait on the main thread, so it is only
+    // attached while the page sits at the very top, the only place a pull can start.
+    let moveAttached = false;
+    const syncMove = () => {
+      const wantMove = window.scrollY <= 0;
+      if (wantMove === moveAttached) return;
+      moveAttached = wantMove;
+      if (wantMove) window.addEventListener('touchmove', onMove, { passive: false });
+      else window.removeEventListener('touchmove', onMove);
+    };
+
     window.addEventListener('touchstart', onStart, { passive: true });
-    window.addEventListener('touchmove', onMove, { passive: false });
+    window.addEventListener('scroll', syncMove, { passive: true });
     window.addEventListener('touchend', onEnd, { passive: true });
     window.addEventListener('touchcancel', reset, { passive: true });
+    syncMove();
     paint(0, false);
     return () => {
       window.removeEventListener('touchstart', onStart);
+      window.removeEventListener('scroll', syncMove);
       window.removeEventListener('touchmove', onMove);
       window.removeEventListener('touchend', onEnd);
       window.removeEventListener('touchcancel', reset);

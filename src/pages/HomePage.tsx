@@ -13,6 +13,7 @@ import {
   type WatchHistoryEntry,
 } from '@/lib/storage';
 import { toast } from '@/lib/toast';
+import { Reveal } from '@/lib/reveal';
 import { MediaCard } from '@/components/MediaCard';
 import { HeroSpotlightCarousel } from '@/components/HeroSpotlightCarousel';
 
@@ -91,7 +92,7 @@ export function HomePage() {
       <Link
         to="/browse/$category"
         params={{ category: 'movie' }}
-        className="hig-pill hig-press inline-flex shrink-0 backdrop-blur-md items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold text-(--c-text)"
+        className="hig-pill hig-press inline-flex shrink-0 items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold text-(--c-text)"
       >
         <Film className="h-3.5 w-3.5 text-(--c-accent)" />
         Movies
@@ -99,7 +100,7 @@ export function HomePage() {
       <Link
         to="/browse/$category"
         params={{ category: 'tv' }}
-        className="hig-pill hig-press inline-flex shrink-0 backdrop-blur-md items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold text-(--c-text)"
+        className="hig-pill hig-press inline-flex shrink-0 items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold text-(--c-text)"
       >
         <Tv className="h-3.5 w-3.5 text-[#99f6e4]" />
         Series
@@ -107,14 +108,14 @@ export function HomePage() {
       <Link
         to="/browse/$category"
         params={{ category: 'anime' }}
-        className="hig-pill hig-press inline-flex shrink-0 backdrop-blur-md items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold text-(--c-text)"
+        className="hig-pill hig-press inline-flex shrink-0 items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold text-(--c-text)"
       >
         <Sparkles className="h-3.5 w-3.5 text-(--c-purple)" />
         Anime
       </Link>
       <Link
         to="/hls"
-        className="hig-pill hig-press inline-flex shrink-0 backdrop-blur-md items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold text-(--c-text)"
+        className="hig-pill hig-press inline-flex shrink-0 items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold text-(--c-text)"
       >
         <Radio className="h-3.5 w-3.5 text-(--c-green)" />
         HLS Studio
@@ -160,7 +161,7 @@ export function HomePage() {
 
       {/* Continue Watching / Up Next (Wide 16:9 Netflix/Apple TV+ Cards on Mobile · Compact Grid on Desktop) */}
       {history.length > 0 && (
-        <section className="hig-shelf space-y-3.5 md:space-y-4">
+        <Reveal as="section" className="hig-shelf space-y-3.5 md:space-y-4">
           <div className="flex items-center justify-between">
             <Link
               to="/library"
@@ -242,7 +243,7 @@ export function HomePage() {
                     type="button"
                     onClick={() => void handleRemoveHistory(item)}
                     aria-label={`Remove ${item.title}`}
-                    className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-(--c-bg)/75 text-(--c-sub)/80 ring-1 ring-(--c-white)/15 backdrop-blur-md"
+                    className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-(--c-bg)/85 text-(--c-sub)/80 ring-1 ring-(--c-white)/15"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -313,7 +314,7 @@ export function HomePage() {
               );
             })}
           </div>
-        </section>
+        </Reveal>
       )}
 
       {/* Shelves: Horizontal Snap Rails on Mobile (Reference Screen 2) · 4-Col Grid on Desktop */}
@@ -342,7 +343,7 @@ export function HomePage() {
 
       {/* Direct HLS.js Shelf — Prioritizes User's Real Captured Streams, Then Studio Samples */}
       {(capturedHls.length > 0 || hlsStreams.length > 0) && (
-        <section className="hig-shelf space-y-3.5 md:space-y-4">
+        <Reveal as="section" className="hig-shelf space-y-3.5 md:space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <Link
@@ -409,7 +410,7 @@ export function HomePage() {
                   </Link>
                 ))}
           </div>
-        </section>
+        </Reveal>
       )}
       </div>
     </div>
@@ -456,7 +457,7 @@ function MediaShelf({
     );
   }
   return (
-    <section className="hig-shelf space-y-3.5 md:space-y-4">
+    <Reveal as="section" className="hig-shelf space-y-3.5 md:space-y-4">
       <div className="flex items-center justify-between">
         <Link
           to="/browse/$category"
@@ -501,6 +502,6 @@ function MediaShelf({
           />
         ))}
       </div>
-    </section>
+    </Reveal>
   );
 }

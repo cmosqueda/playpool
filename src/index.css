@@ -284,7 +284,56 @@
 /* Off-screen rendering containment for smooth 60fps scrolling on low-end devices */
 .hig-shelf {
   content-visibility: auto;
-  contain-intrinsic-size: 1px 420px;
+  contain-intrinsic-size: auto 420px;
+}
+
+/* Scroll reveal (Larpr-style): fades and rises in once, then settles with no transform left behind. */
+.hig-reveal {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  transition:
+    opacity 720ms var(--hig-fluid),
+    transform 820ms var(--hig-fluid),
+    filter 720ms var(--hig-fluid);
+  will-change: opacity, transform;
+}
+
+.hig-reveal[data-in] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  will-change: auto;
+}
+
+html[data-quality="high"] .hig-reveal:not([data-in]) {
+  filter: blur(6px);
+}
+
+/* Cards inside a reveal wait for it, so their stagger plays on screen instead of at page load. */
+.hig-reveal:not([data-in]) .hig-stagger-item {
+  animation: none;
+  opacity: 0;
+}
+
+html[data-quality="performance"] .hig-reveal,
+html[data-motion="reduced"] .hig-reveal,
+html[data-quality="performance"] .hig-reveal:not([data-in]) .hig-stagger-item,
+html[data-motion="reduced"] .hig-reveal:not([data-in]) .hig-stagger-item {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition: none;
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hig-reveal,
+  .hig-reveal:not([data-in]) .hig-stagger-item {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition: none;
+  }
 }
 
 .hig-card-contain {
@@ -334,6 +383,7 @@
 .hide-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+  overscroll-behavior-x: contain;
 }
 
 /* ============================================================================
@@ -437,16 +487,18 @@
   }
 }
 
+/* `backwards` (not `both`): once an entrance ends, the element drops its transform instead of staying
+   promoted to a compositor layer for the rest of the session. */
 .hig-page-enter {
-  animation: higPageEnter var(--hig-t-med) var(--hig-fluid) both;
+  animation: higPageEnter var(--hig-t-med) var(--hig-fluid) backwards;
 }
 
 .hig-view-fade {
-  animation: higViewFade var(--hig-t-med) var(--hig-fluid) both;
+  animation: higViewFade var(--hig-t-med) var(--hig-fluid) backwards;
 }
 
 .hig-stagger-item {
-  animation: higStaggerIn var(--hig-t-med) var(--hig-spring) both;
+  animation: higStaggerIn var(--hig-t-med) var(--hig-spring) backwards;
   animation-delay: calc(min(var(--hig-idx, 0), 10) * 32ms);
 }
 
@@ -838,6 +890,18 @@ html[data-motion="reduced"] .hig-pill {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   box-shadow: none !important;
+}
+
+/* Top bar is clear at the top of the page and only turns to glass once content scrolls under it. */
+.hig-frosted-bar {
+  transition: background-color 300ms var(--hig-fluid), border-color 300ms var(--hig-fluid);
+}
+
+html:not([data-scrolled]) .hig-frosted-bar {
+  background: transparent;
+  border-bottom-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* ============================================================================

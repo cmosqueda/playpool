@@ -62,6 +62,8 @@ export function HeroSpotlightCarousel({
   const [activeIndex, setActiveIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [inView, setInView] = useState(true);
+  const sectionRef = useRef<HTMLElement | null>(null);
 
   const pointerStartXRef = useRef<number | null>(null);
   const pointerStartTimeRef = useRef<number>(0);
@@ -81,8 +83,19 @@ export function HeroSpotlightCarousel({
   const goNext = useCallback(() => goTo(safeIndex + 1), [goTo, safeIndex]);
   const goPrev = useCallback(() => goTo(safeIndex - 1), [goTo, safeIndex]);
 
+  // Off-screen heroes stop cross-fading and re-rendering while the user scrolls the shelves below.
   useEffect(() => {
-    if (count <= 1 || isHovered || isDragging) return;
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), {
+      threshold: 0.2,
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [count]);
+
+  useEffect(() => {
+    if (count <= 1 || isHovered || isDragging || !inView) return;
     const prefs = getPreferences();
     if (!prefs.fluidAnimations || prefs.renderQuality === 'performance') return;
 
@@ -91,7 +104,7 @@ export function HeroSpotlightCarousel({
       setActiveIndex((prev) => (prev + 1) % count);
     }, AUTO_ADVANCE_MS);
     return () => window.clearInterval(timer);
-  }, [count, isHovered, isDragging, safeIndex]);
+  }, [count, isHovered, isDragging, inView, safeIndex]);
 
   if (count === 0) return null;
 
@@ -138,6 +151,7 @@ export function HeroSpotlightCarousel({
 
   return (
     <section
+      ref={sectionRef}
       tabIndex={0}
       aria-roledescription="carousel"
       aria-label="Featured titles"

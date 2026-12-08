@@ -251,6 +251,7 @@ export const router = createRouter({
   routeTree,
   defaultPreload: 'intent',
   defaultViewTransition: true,
+  scrollRestoration: true,
   defaultPendingComponent: PageLoader,
   defaultPendingMs: 160,
   defaultPendingMinMs: 380,
