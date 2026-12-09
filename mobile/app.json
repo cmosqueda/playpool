@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "PlayPool",
+    "slug": "playpool-mobile",
+    "scheme": "playpool",
+    "version": "1.0.0",
+    "platforms": [
+      "ios",
+      "android"
+    ],
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#050b14",
+    "ios": {
+      "bundleIdentifier": "com.cmosqueda.playpool"
+    },
+    "android": {
+      "package": "com.cmosqueda.playpool"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-sharing"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
