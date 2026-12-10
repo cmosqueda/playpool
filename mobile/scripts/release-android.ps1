@@ -57,7 +57,9 @@ try {
   # 3. native project + signing
   $env:CI = '1'
   $ErrorActionPreference = 'Continue'
+  Push-Location (Join-Path $Root 'mobile')
   npx expo prebuild --platform android --no-install --clean *> $null
+  Pop-Location
   $ErrorActionPreference = 'Stop'
   $gradle = Join-Path $Root 'mobile\android\app\build.gradle'
   if (-not (Test-Path $gradle)) { throw 'expo prebuild did not create the Android project.' }
