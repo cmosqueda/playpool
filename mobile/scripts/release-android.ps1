@@ -54,9 +54,13 @@ try {
   git fetch --quiet $source $Branch
   git checkout --quiet --force FETCH_HEAD
   Copy-Item $envFile (Join-Path $Root 'mobile\.env.local') -Force
-  if (-not (Test-Path (Join-Path $Root 'node_modules'))) {
+  # Reinstall whenever the lockfile changed since the last install (a new native module otherwise breaks the build).
+  $stamp = Join-Path $Root 'node_modules\.playpool-lock'
+  $lockHash = (Get-FileHash (Join-Path $Root 'package-lock.json')).Hash
+  if (-not (Test-Path $stamp) -or (Get-Content $stamp -Raw).Trim() -ne $lockHash) {
     npm ci --silent
     if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
+    Set-Content -Path $stamp -Value $lockHash
   }
 
   # 3. native project + signing
