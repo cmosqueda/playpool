@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "PlayPool",
+    "slug": "playpool-mobile",
+    "scheme": "playpool",
+    "version": "1.0.0",
+    "platforms": [
+      "ios",
+      "android"
+    ],
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#050b14",
+    "ios": {
+      "bundleIdentifier": "com.cmosqueda.playpool",
+      "icon": "./assets/icon.png"
+    },
+    "android": {
+      "package": "com.cmosqueda.playpool",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "backgroundImage": "./assets/adaptive-background.png",
+        "monochromeImage": "./assets/adaptive-monochrome.png",
+        "backgroundColor": "#0A84FF"
+      },
+      "allowBackup": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-sharing"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "icon": "./assets/icon.png",
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

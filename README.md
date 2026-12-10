@@ -26,6 +26,10 @@ Out of the box:
 - **Movies & Series** load from curated seed entries containing real TMDB IDs.
 - **HLS.js Studio** comes preloaded with public adaptive `.m3u8` streams and supports saving custom URLs locally.
 
+## Mobile development
+
+The iOS and Android app lives in the [`mobile/` npm workspace](mobile/README.md). It includes catalog browsing and search, cached title details, and an offline library.
+
 ---
 
 ## Connecting Neon PostgreSQL & TMDB (Optional / Production)
