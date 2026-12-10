@@ -6,10 +6,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { CatalogProvider } from '@/components/catalog-provider';
-import { SplashOverlay } from '@/components/splash';
+import { holdNativeSplash, SplashOverlay } from '@/components/splash';
 import { ToastViewport } from '@/components/toast';
 import { initializeLibrary } from '@/db/connection';
 import { opalColors, ThemeProvider, useTheme } from '@/theme';
+
+holdNativeSplash();
 
 /** Rendered outside the theme provider, so it uses the static Opal palette. */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {

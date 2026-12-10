@@ -5,6 +5,19 @@ import { BrandLoader } from './ui';
 
 const MIN_VISIBLE_MS = 1100;
 
+/** The native launch screen is just the brand background; hand over to this animated one as soon as it draws. */
+type NativeSplash = { preventAutoHideAsync: () => Promise<boolean>; hideAsync: () => Promise<void> };
+function nativeSplash(): NativeSplash | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('expo-splash-screen') as NativeSplash;
+  } catch {
+    return null; // a development build made before the module was added
+  }
+}
+export function holdNativeSplash() { void nativeSplash()?.preventAutoHideAsync().catch(() => {}); }
+
+
 /** Animated launch screen shown until fonts and the local database are ready. */
 export function SplashOverlay({ ready }: { ready: boolean }) {
   const { colors, motion } = useTheme();
@@ -13,6 +26,13 @@ export function SplashOverlay({ ready }: { ready: boolean }) {
   const exit = useRef(new Animated.Value(0)).current;
   const shownAt = useRef(Date.now());
   const [gone, setGone] = useState(false);
+
+  const handedOver = useRef(false);
+  const handOver = () => {
+    if (handedOver.current) return;
+    handedOver.current = true;
+    void nativeSplash()?.hideAsync().catch(() => {});
+  };
 
   useEffect(() => {
     if (!motion.enabled) return;
@@ -35,6 +55,7 @@ export function SplashOverlay({ ready }: { ready: boolean }) {
   if (gone) return null;
   return (
     <Animated.View
+      onLayout={handOver}
       accessibilityLabel="Opening PlayPool"
       style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg, opacity, alignItems: 'center', justifyContent: 'center', zIndex: 100 }]}
     >

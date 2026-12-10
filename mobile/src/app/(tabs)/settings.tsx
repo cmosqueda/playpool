@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackupPanel } from '@/components/backup-panel';
+import { StoragePanel } from '@/components/storage-panel';
 import { PressScale, Reveal } from '@/components/motion';
 import { toast } from '@/components/toast';
 import { Dots, Pill, useUi, type IconName } from '@/components/ui';
@@ -230,6 +231,10 @@ export default function SettingsScreen() {
           <View style={s.backupBody}>
             <BackupPanel library={library} onImported={() => setPrefs(library.getPreferences())} />
           </View>
+        </Group>
+
+        <Group icon="folder-open-outline" title="Storage" index={4}>
+          <StoragePanel library={library} />
         </Group>
       </ScrollView>
     </SafeAreaView>

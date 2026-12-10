@@ -4,6 +4,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter, type ErrorBoundaryProp
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { WipeDataAction } from '@/components/storage-panel';
 import { LibraryEditor, type Editor } from '@/components/library-editor';
 import { Action, useLibraryStyles } from '@/components/library-ui';
 import { PressScale, Reveal } from '@/components/motion';
@@ -217,7 +218,8 @@ export default function LibraryScreen() {
   ) : undefined;
 
   const common = {
-    contentContainerStyle: s.list, ListHeaderComponent: header, keyboardShouldPersistTaps: 'handled' as const,
+    contentContainerStyle: s.list, ListHeaderComponent: header,
+    ListFooterComponent: <View style={{ marginTop: 24 }}><WipeDataAction library={library} onWiped={refresh} /></View>, keyboardShouldPersistTaps: 'handled' as const,
     initialNumToRender: 8, windowSize: 7, removeClippedSubviews: true,
   };
 

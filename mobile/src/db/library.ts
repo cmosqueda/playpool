@@ -1,4 +1,5 @@
-import { and, desc, eq, getTableColumns, notExists } from 'drizzle-orm';
+import { and, count, desc, eq, getTableColumns, notExists } from 'drizzle-orm';
+import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { ExpoSQLiteDatabase } from 'drizzle-orm/expo-sqlite';
 import {
   episodePlayback,
@@ -90,6 +91,31 @@ export function createLibrary(db: ExpoSQLiteDatabase, newId: () => string) {
   }
 
   return {
+    /** Row counts per kind of saved data, for the storage meter. */
+    counts() {
+      const n = (table: SQLiteTable) =>
+        Number(db.select({ value: count() }).from(table).get()?.value ?? 0);
+      return {
+        watchlist: n(watchlist), playlists: n(playlists), playlistItems: n(playlistItems),
+        episodes: n(savedEpisodes), history: n(watchHistory), progress: n(episodePlayback), streams: n(savedStreams),
+      };
+    },
+
+    /** Deletes every saved row (library, history, progress, preferences). Cannot be undone. */
+    wipeAll() {
+      db.transaction((tx) => {
+        tx.delete(episodePlayback).run();
+        tx.delete(watchHistory).run();
+        tx.delete(savedEpisodes).run();
+        tx.delete(playlistItems).run();
+        tx.delete(playlists).run();
+        tx.delete(watchlist).run();
+        tx.delete(savedStreams).run();
+        tx.delete(titles).run();
+        tx.delete(preferences).run();
+      });
+    },
+
     snapshot() {
       return {
         watchlist: db.select({ ...getTableColumns(titles), addedAt: watchlist.addedAt })

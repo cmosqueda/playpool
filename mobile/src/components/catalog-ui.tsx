@@ -7,7 +7,8 @@ import { Dots } from './ui';
 const useStyles = themed((c) => ({
   poster: { backgroundColor: c.surface, overflow: 'hidden', aspectRatio: 2 / 3 },
   timestamp: { color: c.tertiary, fontSize: 13, lineHeight: 18 },
-  message: { paddingVertical: 22, gap: 14, alignItems: 'flex-start' },
+  message: { paddingVertical: 40, gap: 14, alignItems: 'center', alignSelf: 'stretch' },
+  messageText: { textAlign: 'center' },
 }));
 
 export function Poster({ url, style }: { url: string | null; style?: StyleProp<ViewStyle> }) {
@@ -42,7 +43,7 @@ export function CatalogMessage({ loading, message, onRetry }: {
   return (
     <View style={s.message} accessibilityLiveRegion="polite">
       {loading ? <Dots /> : null}
-      <Text style={library.body}>{message}</Text>
+      <Text style={[library.body, s.messageText]}>{message}</Text>
       {onRetry ? <Action label="Try again" onPress={onRetry} /> : null}
     </View>
   );

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Modal, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { radius, themed } from '@/theme';
 import type { MediaType } from '@shared/types';
 import type { Library, LibrarySnapshot, LibraryTitle, Playlist } from '@/db/library';
 import { mediaLabels } from '@/lib/media';
@@ -23,6 +24,16 @@ const editorLabels = {
   progress: 'Playback progress',
 };
 
+const useSheetStyles = themed((c) => ({
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end', alignItems: 'center' },
+  sheet: {
+    width: '100%', maxWidth: 560, maxHeight: '88%', backgroundColor: c.frosted, borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet, borderWidth: 1, borderColor: c.hairlineStrong, paddingTop: 10,
+  },
+  grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: c.hairlineStrong, marginBottom: 4 },
+  title: { color: c.text, fontSize: 21, fontWeight: '700', letterSpacing: -0.5 },
+}));
+
 export function LibraryEditor({ editor, library, onClose, onSaved }: {
   editor: Editor;
   library: Library;
@@ -30,6 +41,8 @@ export function LibraryEditor({ editor, library, onClose, onSaved }: {
   onSaved: () => void;
 }) {
   const styles = useLibraryStyles();
+  const sheet = useSheetStyles();
+  const insets = useSafeAreaInsets();
   const item = editor.item;
   const [title, setTitle] = useState(item && 'title' in item ? item.title : '');
   const [name, setName] = useState(editor.kind === 'playlist' ? editor.item?.name ?? '' : '');
@@ -86,10 +99,16 @@ export function LibraryEditor({ editor, library, onClose, onSaved }: {
   }
 
   return (
-    <Modal animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <SafeAreaView style={styles.screen}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Text accessibilityRole="header" style={styles.heading}>{editorLabels[editor.kind]}</Text>
+    <Modal transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <Pressable accessibilityLabel="Close" style={sheet.backdrop} onPress={onClose}>
+          <Pressable style={sheet.sheet} onPress={() => {}}>
+            <View style={sheet.grabber} />
+            <ScrollView
+              contentContainerStyle={[styles.content, { paddingBottom: Math.max(20, insets.bottom + 8) }]}
+              keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
+            >
+          <Text accessibilityRole="header" style={sheet.title}>{editorLabels[editor.kind]}</Text>
           {scope ? <Text style={styles.body}>{scope}</Text> : null}
           {editor.kind === 'title' && !editor.item ? (
             <>
@@ -134,8 +153,10 @@ export function LibraryEditor({ editor, library, onClose, onSaved }: {
             <Action label="Save" onPress={save} />
             <Action label="Cancel" onPress={onClose} />
           </View>
-        </ScrollView>
-      </SafeAreaView>
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
