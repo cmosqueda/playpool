@@ -41,6 +41,12 @@ export function useProgressStore(library: Library, target: PlaybackTarget, strea
   }, [library, target, streamId]);
 }
 
+/** The database is closed while the app reloads or shuts down; a save at that moment is expected to fail quietly. */
+function isClosedDatabase(cause: unknown): boolean {
+  const code = (cause as { code?: unknown } | null)?.code;
+  return code === 'ERR_ACCESS_CLOSED_RESOURCE' || /closed resource/i.test(String((cause as Error | null)?.message ?? ''));
+}
+
 /** Throttled progress saving: every 5 s, when backgrounded, and when the screen closes. */
 export function useProgress(store: ProgressStore) {
   const last = useRef({ time: 0, duration: 0 });
@@ -52,7 +58,7 @@ export function useProgress(store: ProgressStore) {
     try {
       store.write(time >= duration - FINISHED_MARGIN_SECONDS ? 0 : Math.floor(Math.min(time, duration)), duration);
     } catch (cause) {
-      console.warn('Could not save playback progress', cause);
+      if (!isClosedDatabase(cause)) console.warn('Could not save playback progress', cause);
     }
   }, [store]);
 
@@ -69,7 +75,7 @@ export function useProgress(store: ProgressStore) {
     try {
       if (last.current.duration > 0) store.write(0, last.current.duration);
     } catch (cause) {
-      console.warn('Could not reset playback progress', cause);
+      if (!isClosedDatabase(cause)) console.warn('Could not reset playback progress', cause);
     }
     last.current.time = 0;
   }, [store]);

@@ -83,8 +83,8 @@ Opening a movie or episode now plays through the same providers as the web app. 
    keyAlias=playpool
    keyPassword=...
    ```
-3. Build: `powershell -File mobile/scripts/release-android.ps1` (arm64-v8a only, covers nearly every phone and tablet since ~2017).
+3. Build: `powershell -File mobile/scripts/release-android.ps1` (clones `main` into `C:\pp`, arm64-v8a only, covers nearly every phone and tablet since ~2017).
    Add older 32-bit devices with `-Abis arm64-v8a,armeabi-v7a`; x86/x86_64 is only needed for emulators.
-4. The APK is written to `mobile/android/app/build/outputs/apk/release/`.
+4. The APK is written to `C:\pp\mobile\android\app\build\outputs\apk\release\`.
 
 `android/` is generated and git-ignored; after changing `app.json` (icon, version) run `npx expo prebuild --platform android` and re-apply the signing block described in the script header if prebuild reset it.
