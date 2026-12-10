@@ -15,11 +15,12 @@
     4. Prints the APK path and size.
 
   The build uses the committed `main` of this repo, so commit and merge what you want released first.
-  Toolchain: mobile/.expo/android-tools (JDK, SDK, Gradle) of the source repo, or an existing ANDROID_HOME/JAVA_HOME.
+  Toolchain: copied once from mobile/.expo/android-tools to a short path (default C:\at).
 #>
 param(
   [string[]]$Abis = @('arm64-v8a'),
   [string]$Root = 'C:\pp',
+  [string]$Tools = 'C:\at',
   [string]$Branch = 'main'
 )
 $ErrorActionPreference = 'Stop'
@@ -32,11 +33,15 @@ if (-not (Select-String -Path $envFile -Pattern '^EXPO_PUBLIC_PLAYPOOL_API_URL=h
 $props = Join-Path $env:USERPROFILE '.playpool\keystore.properties'
 if (-not (Test-Path $props)) { throw "Missing $props. See mobile/README.md (Release builds)." }
 
-$tools = Join-Path $source 'mobile\.expo\android-tools'
-if (Test-Path $tools) {
-  $env:ANDROID_HOME = "$tools\sdk"; $env:ANDROID_SDK_ROOT = "$tools\sdk"
-  $env:JAVA_HOME = "$tools\jdk"; $env:GRADLE_USER_HOME = "$tools\gradle"
-  $env:Path = "$tools\platform-tools;$tools\jdk\bin;" + $env:Path
+# The JDK/SDK/Gradle cache must also live at a short path: Gradle's cache is part of C++ include paths.
+$srcTools = Join-Path $source 'mobile\.expo\android-tools'
+if (-not (Test-Path $Tools) -and (Test-Path $srcTools)) {
+  robocopy $srcTools $Tools /E /MT:16 /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+}
+if (Test-Path $Tools) {
+  $env:ANDROID_HOME = "$Tools\sdk"; $env:ANDROID_SDK_ROOT = "$Tools\sdk"
+  $env:JAVA_HOME = "$Tools\jdk"; $env:GRADLE_USER_HOME = "$Tools\gradle"
+  $env:Path = "$Tools\platform-tools;$Tools\jdk\bin;" + $env:Path
 }
 
 # 1. short clone
@@ -81,6 +86,13 @@ try {
 '@
     $text = $text.Replace("    signingConfigs {`n", $signing + "`n")
     $text = $text -replace '(release \{[^}]*?)signingConfig signingConfigs\.debug', '$1signingConfig playpoolKeystore.getProperty(''storeFile'') ? signingConfigs.release : signingConfigs.debug'
+    [IO.File]::WriteAllText($gradle, $text)
+  }
+
+  if ($text -notmatch 'CMAKE_OBJECT_PATH_MAX') {
+    $text = [IO.File]::ReadAllText($gradle)
+    $cmake = "    defaultConfig {`n        externalNativeBuild {`n            cmake {`n                // Windows 260-character limit: hash long object paths instead of mirroring the source tree.`n                arguments `"-DCMAKE_OBJECT_PATH_MAX=120`"`n            }`n        }`n"
+    $text = $text.Replace("    defaultConfig {`n", $cmake)
     [IO.File]::WriteAllText($gradle, $text)
   }
 
