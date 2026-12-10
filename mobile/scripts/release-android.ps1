@@ -55,7 +55,10 @@ try {
   }
 
   # 3. native project + signing
-  npx expo prebuild --platform android --no-install --clean --non-interactive 2>$null | Out-Null
+  $env:CI = '1'
+  $ErrorActionPreference = 'Continue'
+  npx expo prebuild --platform android --no-install --clean *> $null
+  $ErrorActionPreference = 'Stop'
   $gradle = Join-Path $Root 'mobile\android\app\build.gradle'
   if (-not (Test-Path $gradle)) { throw 'expo prebuild did not create the Android project.' }
   $text = [IO.File]::ReadAllText($gradle)
