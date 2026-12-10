@@ -1,4 +1,7 @@
-import type { CatalogResponse, HealthResponse, MediaDetail, MediaType } from '@shared/types';
+import type {
+  AudioTrack, CatalogResponse, HealthResponse, MediaDetail, MediaType, ProviderResolveResponse, ProviderStatusResponse,
+  SearchSuggestResponse, SubtitleSearchResponse,
+} from '@shared/types';
 
 export const configuredApiUrl = process.env.EXPO_PUBLIC_PLAYPOOL_API_URL?.trim();
 
@@ -99,4 +102,56 @@ export async function fetchMediaDetail(type: MediaType, id: string, season: numb
     throw new ApiError('The server did not return details for this title.');
   }
   return body;
+}
+
+export async function fetchSuggestions(q: string, category: CatalogCategory, signal: AbortSignal): Promise<SearchSuggestResponse> {
+  const body = await apiGet('/api/search/suggest', { q, category, limit: 8 }, signal, 10_000) as SearchSuggestResponse | null;
+  if (!body || !Array.isArray(body.suggestions)) throw new ApiError('The server did not return suggestions.');
+  return body;
+}
+
+export async function fetchProviders(
+  options: {
+    type: MediaType; id: string; season: number; episode: number; audio: AudioTrack;
+    tmdbId?: number | null; malId?: number | null; anilistId?: number | null; format?: string | null;
+  },
+  signal?: AbortSignal,
+): Promise<ProviderResolveResponse> {
+  const body = await apiGet('/api/providers/resolve', {
+    type: options.type,
+    id: options.id,
+    season: options.season,
+    episode: options.episode,
+    audio: options.audio,
+    ...(options.tmdbId ? { tmdbId: options.tmdbId } : {}),
+    ...(options.malId ? { malId: options.malId } : {}),
+    ...(options.anilistId ? { anilistId: options.anilistId } : {}),
+    ...(options.format ? { format: options.format } : {}),
+  }, signal, 25_000) as ProviderResolveResponse | null;
+  if (!body || !Array.isArray(body.providers)) throw new ApiError('The server did not return playback sources.', true);
+  return body;
+}
+
+export async function fetchProviderStatus(refresh = false, signal?: AbortSignal): Promise<ProviderStatusResponse> {
+  const body = await apiGet('/api/providers/status', refresh ? { refresh: '1' } : undefined, signal, 20_000) as ProviderStatusResponse | null;
+  if (!body || !Array.isArray(body.providers)) throw new ApiError('The server did not return provider status.');
+  return body;
+}
+
+export async function fetchSubtitleOptions(
+  options: { tmdbId: number; type: MediaType; season: number; episode: number; lang: string },
+  signal?: AbortSignal,
+): Promise<SubtitleSearchResponse> {
+  const body = await apiGet('/api/subtitles', options, signal, 15_000) as SubtitleSearchResponse | null;
+  if (!body || !Array.isArray(body.items)) throw new ApiError('The server did not return subtitles.');
+  return body;
+}
+
+/** Subtitle files are relayed by the PlayPool server so hosts that block apps still work. */
+export async function fetchSubtitleFileText(url: string, signal?: AbortSignal): Promise<string> {
+  const target = new URL('/api/subtitles/file', apiOrigin());
+  target.searchParams.set('url', url);
+  const response = await fetch(target.toString(), { signal });
+  if (!response.ok) throw new ApiError(`The subtitle file could not be loaded (HTTP ${response.status}).`);
+  return response.text();
 }

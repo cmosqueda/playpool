@@ -1,260 +1,198 @@
-import { useEvent } from 'expo';
+import { useQuery } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import Storage from 'expo-sqlite/kv-store';
-import { VideoView, useVideoPlayer } from 'expo-video';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BackHandler, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Action, Row, styles } from '@/components/library-ui';
+import type { EpisodeItem } from '@shared/types';
+import { EmbedPlayer } from '@/components/embed-player';
+import { EpisodeBrowser } from '@/components/episode-browser';
+import { Action, useLibraryStyles } from '@/components/library-ui';
+import { Pill } from '@/components/ui';
+import { toast } from '@/components/toast';
+import { CircleButton } from '@/components/ui';
 import { useLibrary } from '@/db/connection';
-import type { SavedStream } from '@/db/library';
-
-const SAVE_INTERVAL_MS = 5_000;
-const LOAD_TIMEOUT_MS = 20_000;
-const FINISHED_MARGIN_SECONDS = 10;
-
-type ProgressStore = {
-  read: () => number;
-  write: (progressSeconds: number, durationSeconds: number) => void;
-};
+import { mediaQuery } from '@/lib/catalog-queries';
+import { adjacentEpisode, episodeKey, type EpisodeProgress } from '@/lib/episodes';
+import { useProgressStore, type PlaybackTarget } from '@/lib/use-progress';
+import { themed, useTheme } from '@/theme';
 
 const positiveInt = (value: string | undefined, fallback: number) => {
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : fallback;
 };
 
-function formatTime(seconds: number) {
-  const total = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = String(total % 60).padStart(2, '0');
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
-}
+const useStyles = themed((c) => ({
+  screen: { flex: 1, backgroundColor: c.bg },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.hairline },
+  heading: { color: c.text, fontSize: 16, fontWeight: '700', letterSpacing: -0.3 },
+  sub: { color: c.tertiary, fontSize: 12.5, marginTop: 1 },
+  player: { paddingHorizontal: 16, paddingTop: 12, gap: 10, width: '100%', maxWidth: 960, alignSelf: 'center' },
+  fullscreen: { ...(StyleSheet.absoluteFill as object), zIndex: 50, backgroundColor: '#000' },
+  body: { padding: 16, gap: 14, width: '100%', maxWidth: 960, alignSelf: 'center' },
+  section: { color: c.text, fontSize: 17, fontWeight: '700', letterSpacing: -0.3 },
+  seasons: { flexDirection: 'row', gap: 8, paddingRight: 8 },
+}));
 
 export default function WatchRoute() {
-  const params = useLocalSearchParams<{ streamId?: string; mediaId?: string; season?: string; episode?: string }>();
+  const params = useLocalSearchParams<{ mediaId?: string; season?: string; episode?: string }>();
   const router = useRouter();
   const library = useLibrary();
-  const season = positiveInt(params.season, 1);
-  const episode = positiveInt(params.episode, 1);
+  const styles = useLibraryStyles();
+  const s = useStyles();
+  const { colors } = useTheme();
   const media = useMemo(() => (params.mediaId ? library.getTitle(params.mediaId) : undefined), [library, params.mediaId]);
-  const stream = useMemo(() => (params.streamId ? library.getStream(params.streamId) : undefined), [library, params.streamId]);
-  const streams = useMemo(() => library.snapshot().streams, [library]);
+  const isMovie = media?.mediaType === 'movie';
+  const season = isMovie ? 1 : positiveInt(params.season, 1);
+  const episode = isMovie ? 1 : positiveInt(params.episode, 1);
+  const target = useMemo<PlaybackTarget>(() => (media ? { mediaId: media.id, season, episode } : null), [media, season, episode]);
+  const store = useProgressStore(library, target);
+  const [preferences, setPreferences] = useState(() => library.getPreferences());
+  const [rev, setRev] = useState(0);
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    if (!fullscreen) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setFullscreen(false); return true; });
+    return () => sub.remove();
+  }, [fullscreen]);
 
-  if (params.mediaId && !media) {
-    return <Message title="Title not found" body="This title is no longer in your library." onBack={() => router.back()} />;
+  const detail = useQuery({ ...mediaQuery(media?.mediaType ?? 'movie', media?.externalId ?? '', season), enabled: !!media && !isMovie });
+  const full = detail.data;
+
+  const bookmarks = useMemo(() => {
+    void rev;
+    if (!media) return { saved: new Set<string>(), progress: new Map<string, EpisodeProgress>() };
+    const snap = library.snapshot();
+    return {
+      saved: new Set(snap.episodes.filter((e) => e.mediaId === media.id).map((e) => episodeKey(e.season, e.episode))),
+      progress: new Map(snap.positions.filter((p) => p.mediaId === media.id).map((p) => [episodeKey(p.season, p.episode), p] as const)),
+    };
+  }, [library, media, rev, episode]);
+
+  const go = useCallback((nextSeason: number, nextEpisode: number) => {
+    router.setParams({ season: String(nextSeason), episode: String(nextEpisode) });
+  }, [router]);
+
+  const stepTo = useCallback((direction: 'previous' | 'next') => {
+    if (!full) return undefined;
+    const step = adjacentEpisode(full, season, episode, direction);
+    if (!step) return undefined;
+    // Crossing into another season: start at its first (or last) known episode.
+    if (step.episode !== null) return () => go(step.season, step.episode as number);
+    return () => {
+      const list = full.episodes.filter((e) => e.seasonNumber === step.season).map((e) => e.episodeNumber);
+      go(step.season, list.length ? (direction === 'next' ? Math.min(...list) : Math.max(...list)) : 1);
+    };
+  }, [full, season, episode, go]);
+  const onPrev = isMovie ? undefined : stepTo('previous');
+  const onNext = isMovie ? undefined : stepTo('next');
+
+  function toggleBookmark(item: EpisodeItem) {
+    if (!media) return;
+    const ref = { mediaId: media.id, season: item.seasonNumber, episode: item.episodeNumber };
+    try {
+      if (bookmarks.saved.has(episodeKey(item.seasonNumber, item.episodeNumber))) {
+        library.removeEpisode(ref);
+        toast.info('Bookmark removed', `S${item.seasonNumber} E${item.episodeNumber}`);
+      } else {
+        library.saveEpisode(ref, item.title, item.stillUrl ?? null);
+        toast.success('Episode bookmarked', `S${item.seasonNumber} E${item.episodeNumber}`);
+      }
+      setRev((n) => n + 1);
+    } catch (error) {
+      toast.error('Could not update bookmark', error instanceof Error ? error.message : undefined);
+    }
   }
 
-  if (!stream) {
+  const label = media ? media.title : 'Watch';
+  const sublabel = media && !isMovie ? `Season ${season} · Episode ${episode}` : 'Movie';
+
+  if (params.mediaId && !media) {
     return (
       <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
-        <Stack.Screen options={{ title: 'Choose a stream' }} />
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text accessibilityRole="header" style={styles.heading}>
-            {media ? `Play ${media.title}` : 'Choose a stream'}
-          </Text>
-          <Text style={styles.body}>
-            Only direct HTTPS HLS (.m3u8) streams you are authorized to play are supported.
-          </Text>
-          {streams.length === 0 ? (
-            <>
-              <Text style={styles.body}>You have no saved streams yet. Add one in Library → Streams.</Text>
-              <View style={styles.actions}>
-                <Action label="Open library" onPress={() => router.push('/library')} />
-              </View>
-            </>
-          ) : streams.map((item) => (
-            <Row key={item.id} title={item.title} detail={new URL(item.streamUrl).host}>
-              <Action label="Play" onPress={() => router.setParams({ streamId: item.id })} />
-            </Row>
-          ))}
-        </ScrollView>
+        <View style={styles.content}>
+          <Text accessibilityRole="header" style={styles.heading}>Title not found</Text>
+          <Text style={styles.body}>This title is no longer in your library.</Text>
+          <View style={styles.actions}><Action label="Go back" onPress={() => router.back()} /></View>
+        </View>
       </SafeAreaView>
     );
   }
 
-  const label = media
-    ? media.mediaType === 'movie' ? media.title : `${media.title} · S${season} E${episode}`
-    : stream.title;
-  const target = media ? { mediaId: media.id, season: media.mediaType === 'movie' ? 1 : season, episode: media.mediaType === 'movie' ? 1 : episode } : null;
-  return <WatchScreen key={`${stream.id}:${media?.id}:${season}:${episode}`} stream={stream} label={label} target={target} />;
-}
-
-function Message({ title, body, onBack }: { title: string; body: string; onBack: () => void }) {
-  return (
-    <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
-      <View style={styles.content}>
-        <Text accessibilityRole="header" style={styles.heading}>{title}</Text>
-        <Text style={styles.body}>{body}</Text>
-        <View style={styles.actions}><Action label="Go back" onPress={onBack} /></View>
-      </View>
-    </SafeAreaView>
-  );
-}
-
-function WatchScreen({ stream, label, target }: {
-  stream: SavedStream;
-  label: string;
-  target: { mediaId: string; season: number; episode: number } | null;
-}) {
-  const library = useLibrary();
-  const store = useMemo<ProgressStore>(() => {
-    if (target) {
-      return {
-        read: () => library.getPosition(target)?.progressSeconds ?? 0,
-        write: (progressSeconds, durationSeconds) => library.saveProgress({
-          ...target,
-          audio: library.getPreferences().preferredAudio,
-          provider: 'hls',
-          progressSeconds,
-          durationSeconds,
-        }),
-      };
-    }
-    const key = `playpool:stream-position:${stream.id}`;
-    return {
-      read: () => {
-        const value = Number(Storage.getItemSync(key));
-        return Number.isFinite(value) && value > 0 ? value : 0;
-      },
-      write: (progressSeconds) => {
-        if (progressSeconds > 0) Storage.setItemSync(key, String(progressSeconds));
-        else Storage.removeItemSync(key);
-      },
-    };
-  }, [library, stream.id, target]);
-
-  const source = useMemo(() => ({ uri: stream.streamUrl, contentType: 'hls' as const }), [stream.streamUrl]);
-  const player = useVideoPlayer(source, (p) => { p.timeUpdateEventInterval = 1; });
-  const { status, error } = useEvent(player, 'statusChange', { status: player.status });
-  const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
-
-  const startAt = useRef(0);
-  if (startAt.current === 0) startAt.current = store.read();
-  const ready = useRef(false);
-  const last = useRef({ time: 0, duration: 0 });
-  const lastSaved = useRef(0);
-  const [resumedFrom, setResumedFrom] = useState(0);
-  const [position, setPosition] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [attempt, setAttempt] = useState(0);
-  const [stalled, setStalled] = useState(false);
-
-  const persist = useCallback(() => {
-    const { time, duration: total } = last.current;
-    if (!ready.current || !(total > 0) || !Number.isFinite(time) || time < 1) return;
-    try {
-      store.write(time >= total - FINISHED_MARGIN_SECONDS ? 0 : Math.floor(Math.min(time, total)), total);
-    } catch (cause) {
-      console.warn('Could not save playback progress', cause);
-    }
-  }, [store]);
-
-  // Seek to the saved position once the stream is ready, then start playing.
-  useEffect(() => {
-    if (status !== 'readyToPlay' || ready.current) return;
-    ready.current = true;
-    const total = player.duration;
-    setDuration(total);
-    const resume = startAt.current;
-    if (resume > 0 && (!(total > 0) || resume < total - FINISHED_MARGIN_SECONDS)) {
-      player.currentTime = resume;
-      last.current = { time: resume, duration: total };
-      setResumedFrom(resume);
-      setPosition(resume);
-    }
-    player.play();
-  }, [status, player, attempt]);
-
-  useEffect(() => {
-    const progress = player.addListener('timeUpdate', ({ currentTime }) => {
-      if (!ready.current) return;
-      last.current = { time: currentTime, duration: player.duration };
-      setPosition(currentTime);
-      setDuration(player.duration);
-      if (Date.now() - lastSaved.current >= SAVE_INTERVAL_MS) {
-        lastSaved.current = Date.now();
-        persist();
-      }
-    });
-    const end = player.addListener('playToEnd', () => {
-      try {
-        if (last.current.duration > 0) store.write(0, last.current.duration);
-      } catch (cause) {
-        console.warn('Could not reset playback progress', cause);
-      }
-      last.current.time = 0;
-      startAt.current = 0;
-    });
-    return () => { progress.remove(); end.remove(); };
-  }, [player, persist, store]);
-
-  useEffect(() => { if (!isPlaying) persist(); }, [isPlaying, persist]);
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => { if (state !== 'active') persist(); });
-    return () => { sub.remove(); persist(); };
-  }, [persist]);
-
-  const loading = status === 'idle' || status === 'loading';
-  useEffect(() => {
-    if (!loading) { setStalled(false); return; }
-    const id = setTimeout(() => setStalled(true), LOAD_TIMEOUT_MS);
-    return () => clearTimeout(id);
-  }, [loading, attempt]);
-
-  function retry() {
-    startAt.current = last.current.time > 0 ? last.current.time : startAt.current;
-    ready.current = false;
-    setStalled(false);
-    setAttempt((n) => n + 1);
-    player.replace(source);
-  }
-
-  function startOver() {
-    player.currentTime = 0;
-    last.current.time = 0;
-    startAt.current = 0;
-    setResumedFrom(0);
-    player.play();
-  }
-
-  const failed = status === 'error' || stalled;
-  const failure = status === 'error'
-    ? `This stream is unavailable.${error?.message ? ` ${error.message}` : ''}`
-    : 'This stream is taking too long to load. It may be offline or unavailable.';
+  const episodeKeyNow = episodeKey(season, episode);
 
   return (
-    <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: label }} />
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={styles.heading}>{label}</Text>
-        <VideoView player={player} nativeControls style={visuals.video} />
-        {failed ? (
-          <View style={visuals.panel}>
-            <Text accessibilityLiveRegion="polite" style={styles.error}>{failure}</Text>
-            <View style={styles.actions}><Action label="Try again" onPress={retry} /></View>
-          </View>
-        ) : loading ? (
-          <Text accessibilityLiveRegion="polite" style={styles.body}>Loading stream…</Text>
-        ) : null}
-        {!failed && resumedFrom > 0 ? (
-          <View style={visuals.panel}>
-            <Text style={styles.body}>Resumed from {formatTime(resumedFrom)}.</Text>
-            <View style={styles.actions}><Action label="Start over" onPress={startOver} /></View>
-          </View>
-        ) : null}
-        <Text style={styles.body}>{formatTime(position)}{duration > 0 ? ` / ${formatTime(duration)}` : ''}</Text>
-        <View style={styles.actions}>
-          <Action label="Back 10s" onPress={() => player.seekBy(-10)} />
-          <Action label={isPlaying ? 'Pause' : 'Play'} onPress={() => (isPlaying ? player.pause() : player.play())} />
-          <Action label="Forward 10s" onPress={() => player.seekBy(10)} />
+    <SafeAreaView style={s.screen} edges={['top', 'left', 'right', 'bottom']}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <StatusBar hidden={fullscreen} />
+      <View style={[s.top, fullscreen && { display: 'none' }]}>
+        <CircleButton icon="chevron-back" label="Go back" onPress={() => router.back()} />
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={1} accessibilityRole="header" style={s.heading}>{label}</Text>
+          <Text numberOfLines={1} style={s.sub}>{sublabel}</Text>
         </View>
+        {media && !isMovie ? (
+          <CircleButton
+            icon={bookmarks.saved.has(episodeKeyNow) ? 'bookmark' : 'bookmark-outline'}
+            label={bookmarks.saved.has(episodeKeyNow) ? 'Remove episode bookmark' : 'Bookmark this episode'}
+            active={bookmarks.saved.has(episodeKeyNow)}
+            onPress={() => {
+              const item = full?.episodes.find((e) => e.seasonNumber === season && e.episodeNumber === episode)
+                ?? { seasonNumber: season, episodeNumber: episode, title: `Episode ${episode}` } as EpisodeItem;
+              toggleBookmark(item);
+            }}
+          />
+        ) : null}
+      </View>
+
+      {/* The player lives outside the scroll view so touches on it are never mistaken for page scrolls. */}
+      <View style={fullscreen ? s.fullscreen : s.player}>
+        {media ? (
+          <EmbedPlayer
+            key={`${media.id}:${season}:${episode}`}
+            type={media.mediaType}
+            externalId={media.externalId}
+            season={season}
+            episode={episode}
+            audio={preferences.preferredAudio}
+            store={store}
+            autoNext={preferences.autoNextEpisode}
+            onAudioChange={(audio) => { library.savePreferences({ preferredAudio: audio }); setPreferences(library.getPreferences()); }}
+            onPrev={onPrev}
+            onNext={onNext}
+            fullscreen={fullscreen}
+            onFullscreen={setFullscreen}
+          />
+        ) : null}
+      </View>
+
+      <ScrollView style={fullscreen ? { display: 'none' } : undefined} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+        {media && !isMovie ? (
+          <View style={{ gap: 12 }}>
+            <Text style={s.section}>Episodes</Text>
+            {full && full.seasons.length > 1 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.seasons}>
+                {full.seasons.map((item) => (
+                  <Pill key={item.seasonNumber} label={item.name || `Season ${item.seasonNumber}`} selected={season === item.seasonNumber}
+                    onPress={() => { const first = full.episodes.find((e) => e.seasonNumber === item.seasonNumber); go(item.seasonNumber, first?.episodeNumber ?? 1); }} />
+                ))}
+              </ScrollView>
+            ) : null}
+            {full ? (
+              <EpisodeBrowser
+                episodes={full.episodes}
+                saved={bookmarks.saved}
+                progress={bookmarks.progress}
+                currentKey={episodeKeyNow}
+                resetKey={String(season)}
+                onPlay={(item) => go(item.seasonNumber, item.episodeNumber)}
+                onToggleBookmark={toggleBookmark}
+              />
+            ) : (
+              <Text style={styles.body}>{detail.isError ? 'Episodes could not be loaded.' : 'Loading episodes…'}</Text>
+            )}
+          </View>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
 }
-
-const visuals = StyleSheet.create({
-  video: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#000000' },
-  panel: { backgroundColor: '#0b1727', borderRadius: 14, padding: 14, gap: 10 },
-});

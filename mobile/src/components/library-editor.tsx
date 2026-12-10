@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Modal, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { MediaType } from '@shared/types';
-import type { Library, LibrarySnapshot, LibraryTitle, Playlist, SavedStream } from '@/db/library';
+import type { Library, LibrarySnapshot, LibraryTitle, Playlist } from '@/db/library';
 import { mediaLabels } from '@/lib/media';
-import { Action, Field, styles } from './library-ui';
+import { Action, Field, useLibraryStyles } from './library-ui';
+import { toast } from './toast';
 
 type SavedEpisode = LibrarySnapshot['episodes'][number];
 type HistoryItem = LibrarySnapshot['history'][number];
@@ -12,14 +13,12 @@ type HistoryItem = LibrarySnapshot['history'][number];
 export type Editor =
   | { kind: 'title'; item?: LibraryTitle }
   | { kind: 'playlist'; item?: Playlist }
-  | { kind: 'stream'; item?: SavedStream }
   | { kind: 'episode'; mediaId: string; mediaTitle: string; item?: SavedEpisode }
   | { kind: 'progress'; media: LibraryTitle; item?: HistoryItem };
 
 const editorLabels = {
   title: 'Watchlist title',
   playlist: 'Playlist',
-  stream: 'HLS stream',
   episode: 'Saved episode',
   progress: 'Playback progress',
 };
@@ -30,11 +29,11 @@ export function LibraryEditor({ editor, library, onClose, onSaved }: {
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const styles = useLibraryStyles();
   const item = editor.item;
   const [title, setTitle] = useState(item && 'title' in item ? item.title : '');
   const [name, setName] = useState(editor.kind === 'playlist' ? editor.item?.name ?? '' : '');
   const [description, setDescription] = useState(editor.kind === 'playlist' ? editor.item?.description ?? '' : '');
-  const [url, setUrl] = useState(editor.kind === 'stream' ? editor.item?.streamUrl ?? '' : '');
   const [mediaType, setMediaType] = useState<MediaType>(editor.kind === 'title' ? editor.item?.mediaType ?? 'movie' : 'movie');
   const [externalId, setExternalId] = useState('');
   const [season, setSeason] = useState(item && 'season' in item ? String(item.season) : '1');
@@ -64,9 +63,6 @@ export function LibraryEditor({ editor, library, onClose, onSaved }: {
         case 'playlist':
           library.savePlaylist(name, description, editor.item?.id);
           break;
-        case 'stream':
-          library.saveStream(title, url, editor.item?.id);
-          break;
         case 'episode':
           library.saveEpisode({ mediaId: editor.mediaId, ...episodeKey }, title);
           break;
@@ -82,6 +78,7 @@ export function LibraryEditor({ editor, library, onClose, onSaved }: {
           });
           break;
       }
+      toast.success('Saved to your library');
       onSaved();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save the entry.');
@@ -108,7 +105,7 @@ export function LibraryEditor({ editor, library, onClose, onSaved }: {
               />
             </>
           ) : null}
-          {editor.kind === 'title' || editor.kind === 'episode' || editor.kind === 'stream' ? (
+          {editor.kind === 'title' || editor.kind === 'episode' ? (
             <Field
               label={editor.kind === 'episode' ? 'Episode title (optional)' : 'Title'}
               value={title} onChangeText={setTitle}
@@ -119,9 +116,6 @@ export function LibraryEditor({ editor, library, onClose, onSaved }: {
               <Field label="Name" value={name} onChangeText={setName} />
               <Field label="Description (optional)" value={description} onChangeText={setDescription} multiline />
             </>
-          ) : null}
-          {editor.kind === 'stream' ? (
-            <Field label="Stream URL" value={url} onChangeText={setUrl} keyboardType="url" autoCapitalize="none" autoCorrect={false} />
           ) : null}
           {showEpisodeFields ? (
             <>

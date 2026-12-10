@@ -8,3 +8,7 @@
 
 expo-env.d.ts
 # @end expo-cli
+# Android signing material must never be committed
+*.keystore
+*.jks
+keystore.properties

@@ -30,7 +30,7 @@ export type ParsedBackup = {
   }[];
   episodePlayback: { mediaId: string; season: number; episode: number; progressSeconds: number; durationSeconds: number }[];
   streams: { id: string; title: string; streamUrl: string; addedAt: number }[];
-  preferences: { preferredAudio?: AudioTrack; autoNextEpisode?: boolean };
+  preferences: { preferredAudio?: AudioTrack; autoNextEpisode?: boolean; theme?: string; renderQuality?: string };
   /** Entries that were valid but not usable on mobile (for example non-HTTPS streams). */
   skipped: number;
 };
@@ -244,6 +244,8 @@ export function parseBackup(text: string): ParsedBackup {
     const p = entry(raw.preferences, 'preferences');
     if (p.preferredAudio === 'sub' || p.preferredAudio === 'dub') out.preferences.preferredAudio = p.preferredAudio;
     if (typeof p.autoNextEpisode === 'boolean') out.preferences.autoNextEpisode = p.autoNextEpisode;
+    if (typeof p.theme === 'string') out.preferences.theme = p.theme;
+    if (typeof p.renderQuality === 'string') out.preferences.renderQuality = p.renderQuality;
   }
 
   // Episode progress and saved-episode rows must point at a known title.
@@ -266,7 +268,7 @@ export type ExportInput = {
   }[];
   positions: { mediaId: string; season: number; episode: number; progressSeconds: number; durationSeconds: number }[];
   streams: { id: string; title: string; streamUrl: string; addedAt: number }[];
-  preferences: { preferredAudio: AudioTrack; autoNextEpisode: boolean };
+  preferences: { preferredAudio: AudioTrack; autoNextEpisode: boolean; theme?: string; renderQuality?: string };
 };
 
 const webTitle = (t: BackupTitle) => ({

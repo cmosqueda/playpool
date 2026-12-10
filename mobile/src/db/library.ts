@@ -27,6 +27,8 @@ const defaultPreferences: PlaybackPreferences = {
   autoNextEpisode: false,
 };
 
+export const RECENTLY_WATCHED_LIMIT = 20;
+
 function titleText(value: string, label: string) {
   const clean = value.trim();
   if (!clean) throw new Error(`${label} is required.`);
@@ -58,6 +60,35 @@ export function createLibrary(db: ExpoSQLiteDatabase, newId: () => string) {
     )).run();
   }
 
+  /** Keeps only the most recently watched titles. Runs inside the same transaction as the change. */
+  function pruneHistory(tx: ExpoSQLiteDatabase) {
+    const rows = tx.select({ id: watchHistory.mediaId }).from(watchHistory)
+      .orderBy(desc(watchHistory.updatedAt), watchHistory.mediaId).all();
+    for (const { id } of rows.slice(RECENTLY_WATCHED_LIMIT)) {
+      tx.delete(episodePlayback).where(eq(episodePlayback.mediaId, id)).run();
+      tx.delete(watchHistory).where(eq(watchHistory.mediaId, id)).run();
+      removeUnusedTitle(tx, id);
+    }
+  }
+
+  function upsertTitleRow(tx: ExpoSQLiteDatabase, input: Pick<LibraryTitle, 'title' | 'mediaType'> & Partial<LibraryTitle>) {
+    const title = titleText(input.title, 'Title');
+    const externalId = input.externalId?.trim() || `local-${newId()}`;
+    const id = input.id ?? `${input.mediaType}:${externalId}`;
+    tx.insert(titles).values({
+      id, title, externalId, mediaType: input.mediaType,
+      posterUrl: input.posterUrl ?? null, backdropUrl: input.backdropUrl ?? null,
+      releaseYear: input.releaseYear ?? null, rating: input.rating ?? null, genres: input.genres ?? [],
+    }).onConflictDoUpdate({
+      target: titles.id,
+      set: {
+        title, posterUrl: input.posterUrl, backdropUrl: input.backdropUrl,
+        releaseYear: input.releaseYear, rating: input.rating, genres: input.genres,
+      },
+    }).run();
+    return id;
+  }
+
   return {
     snapshot() {
       return {
@@ -81,34 +112,36 @@ export function createLibrary(db: ExpoSQLiteDatabase, newId: () => string) {
       };
     },
 
+    /** Cheap id-only read for bookmark buttons (avoids loading the whole library). */
+    watchlistIds(): string[] {
+      return db.select({ id: watchlist.mediaId }).from(watchlist).all().map((r) => r.id);
+    },
+
     saveTitle(input: Pick<LibraryTitle, 'title' | 'mediaType'> & Partial<LibraryTitle>) {
-      const title = titleText(input.title, 'Title');
-      const externalId = input.externalId?.trim() || `local-${newId()}`;
-      const id = input.id ?? `${input.mediaType}:${externalId}`;
-      const row = {
-        id, title, externalId,
-        mediaType: input.mediaType,
-        posterUrl: input.posterUrl ?? null,
-        backdropUrl: input.backdropUrl ?? null,
-        releaseYear: input.releaseYear ?? null,
-        rating: input.rating ?? null,
-        genres: input.genres ?? [],
-      };
+      let id = '';
       db.transaction((tx) => {
-        tx.insert(titles).values(row).onConflictDoUpdate({
-          target: titles.id,
-          set: {
-            title,
-            posterUrl: input.posterUrl,
-            backdropUrl: input.backdropUrl,
-            releaseYear: input.releaseYear,
-            rating: input.rating,
-            genres: input.genres,
-          },
-        }).run();
+        id = upsertTitleRow(tx, input);
         tx.insert(watchlist).values({ mediaId: id, addedAt: Date.now() }).onConflictDoNothing().run();
       });
       return id;
+    },
+
+    /** Stores title metadata (needed for bookmarks, playlists and progress) without adding it to Up Next. */
+    ensureTitle(input: Pick<LibraryTitle, 'title' | 'mediaType'> & Partial<LibraryTitle>) {
+      let id = '';
+      db.transaction((tx) => { id = upsertTitleRow(tx, input); });
+      return id;
+    },
+
+    isEpisodeSaved({ mediaId, season, episode }: EpisodeKey) {
+      return Boolean(db.select({ mediaId: savedEpisodes.mediaId }).from(savedEpisodes).where(and(
+        eq(savedEpisodes.mediaId, mediaId), eq(savedEpisodes.season, season), eq(savedEpisodes.episode, episode),
+      )).get());
+    },
+
+    playlistIdsFor(mediaId: string) {
+      return db.select({ id: playlistItems.playlistId }).from(playlistItems)
+        .where(eq(playlistItems.mediaId, mediaId)).all().map((row) => row.id);
     },
 
     getTitle(id: string): LibraryTitle | undefined {
@@ -177,13 +210,13 @@ export function createLibrary(db: ExpoSQLiteDatabase, newId: () => string) {
       });
     },
 
-    saveEpisode(key: EpisodeKey, title: string) {
+    saveEpisode(key: EpisodeKey, title: string, thumbnailUrl: string | null = null) {
       validateEpisode(key);
       const episodeTitle = title.trim() || `Episode ${key.episode}`;
       const { mediaId, season, episode } = key;
-      db.insert(savedEpisodes).values({ mediaId, season, episode, title: episodeTitle, savedAt: Date.now() }).onConflictDoUpdate({
+      db.insert(savedEpisodes).values({ mediaId, season, episode, title: episodeTitle, thumbnailUrl, savedAt: Date.now() }).onConflictDoUpdate({
         target: [savedEpisodes.mediaId, savedEpisodes.season, savedEpisodes.episode],
-        set: { title: episodeTitle },
+        set: { title: episodeTitle, ...(thumbnailUrl ? { thumbnailUrl } : {}) },
       }).run();
     },
 
@@ -215,6 +248,7 @@ export function createLibrary(db: ExpoSQLiteDatabase, newId: () => string) {
               set: { progressSeconds, durationSeconds },
             }).run();
         }
+        pruneHistory(tx);
       });
     },
 
@@ -250,7 +284,7 @@ export function createLibrary(db: ExpoSQLiteDatabase, newId: () => string) {
     },
 
     /** Exports the whole library as a v2 bundle that PlayPool web can import. */
-    exportBackup() {
+    exportBackup(display: { theme?: string; renderQuality?: string } = {}) {
       const data = this.snapshot();
       const titleKinds = new Map(db.select({ id: titles.id, mediaType: titles.mediaType, externalId: titles.externalId })
         .from(titles).all().map((t) => [t.id, { mediaType: t.mediaType, externalId: t.externalId }]));
@@ -263,7 +297,7 @@ export function createLibrary(db: ExpoSQLiteDatabase, newId: () => string) {
         history: data.history,
         positions: data.positions,
         streams: data.streams,
-        preferences: { preferredAudio: data.preferences.preferredAudio, autoNextEpisode: data.preferences.autoNextEpisode },
+        preferences: { preferredAudio: data.preferences.preferredAudio, autoNextEpisode: data.preferences.autoNextEpisode, ...display },
       });
     },
 
@@ -320,7 +354,8 @@ export function createLibrary(db: ExpoSQLiteDatabase, newId: () => string) {
           summary.streams += tx.insert(savedStreams).values(st).onConflictDoNothing().run().changes;
         }
       });
-      if (Object.keys(backup.preferences).length > 0) this.savePreferences(backup.preferences);
+      db.transaction((tx) => pruneHistory(tx));
+      if (backup.preferences.preferredAudio !== undefined || backup.preferences.autoNextEpisode !== undefined) this.savePreferences({ preferredAudio: backup.preferences.preferredAudio, autoNextEpisode: backup.preferences.autoNextEpisode });
       return summary;
     },
 

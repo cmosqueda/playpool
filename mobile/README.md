@@ -60,3 +60,31 @@ Smoke check on a physical device: save the Apple sample stream URL, play it for 
 ## Mobile UI
 
 The layout follows the PlayPool web app's phone view: Opal Blue tokens in `src/theme.ts`; a header with circular menu and settings buttons; a bottom dock (Home, Explore, Search, Library) in `src/app/(tabs)/`; a swipeable hero, Continue watching cards and poster rails on Home; a poster grid with bookmark buttons in Explore and Search; and a backdrop-first title screen with episode rows. Icons come from `@expo/vector-icons`, and gradients are drawn with stacked translucent views, so no extra native rebuild is needed for the redesign.
+
+## Web sources playback
+
+Opening a movie or episode now plays through the same providers as the web app. The watch screen calls `GET /api/providers/resolve`, lists the available servers, and loads the chosen embed in a WebView (`react-native-webview`, a native module: rebuild the development client once). Top-level navigation is limited to the provider's own site and the server's allowed embed origins, pop-ups are blocked, and progress is read from the player's `PLAYER_EVENT` messages (or its `<video>` element) so resume and Recently watched keep working. Providers that accept `startAt` resume from the saved position. Saved HLS streams remain available through **Play a saved HLS stream instead**.
+
+## Settings, themes and motion
+
+**Settings** (header button or menu) holds Display (rendering quality: High, Balanced, Performance; theme: Opal Blue, Charcoal Black, Day Light), Playback preferences and Backup. Display choices are stored in Expo SQLite's key-value store and are imported and exported with web backups. Performance turns off animations and trims list rendering. Toasts (`toast.success(...)` from `@/components/toast`) and the animated launch screen follow the same setting.
+
+## Release builds (Android)
+
+1. Deploy the API over HTTPS and set `EXPO_PUBLIC_PLAYPOOL_API_URL` in `mobile/.env.local` (it is baked into the app at build time).
+2. Create a release keystore once and keep a backup somewhere safe. Losing it means you can never ship an update that installs over the old app:
+   ```
+   keytool -genkeypair -v -storetype PKCS12 -keystore %USERPROFILE%\.playpool\release.keystore -alias playpool -keyalg RSA -keysize 2048 -validity 10000
+   ```
+   Then create `%USERPROFILE%\.playpool\keystore.properties`:
+   ```
+   storeFile=C:/Users/<you>/.playpool/release.keystore
+   storePassword=...
+   keyAlias=playpool
+   keyPassword=...
+   ```
+3. Build: `powershell -File mobile/scripts/release-android.ps1` (arm64-v8a only, covers nearly every phone and tablet since ~2017).
+   Add older 32-bit devices with `-Abis arm64-v8a,armeabi-v7a`; x86/x86_64 is only needed for emulators.
+4. The APK is written to `mobile/android/app/build/outputs/apk/release/`.
+
+`android/` is generated and git-ignored; after changing `app.json` (icon, version) run `npx expo prebuild --platform android` and re-apply the signing block described in the script header if prebuild reset it.

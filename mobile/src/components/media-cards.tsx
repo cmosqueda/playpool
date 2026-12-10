@@ -1,29 +1,65 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Link } from 'expo-router';
 import { Image } from 'expo-image';
+import { memo } from 'react';
+import { Link } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { MediaItem } from '@shared/types';
 import { mediaLabels } from '@/lib/media';
-import { colors, radius } from '@/theme';
+import { radius, themed, useTheme } from '@/theme';
+import { PressScale, Reveal } from './motion';
 import { Scrim } from './ui';
 
-export function PosterCard({ item, saved, onToggleSaved, width }: {
+const useStyles = themed((c) => ({
+  card: { gap: 6 },
+  poster: {
+    aspectRatio: 2 / 3, borderRadius: radius.card, overflow: 'hidden', backgroundColor: c.surface,
+    borderWidth: 1, borderColor: c.hairline,
+  },
+  noPoster: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 10 },
+  noPosterText: { color: c.tertiary, fontSize: 11, fontWeight: '500', textAlign: 'center' },
+  title: { color: c.text, fontSize: 13.5, fontWeight: '500', letterSpacing: -0.2, paddingHorizontal: 2 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 2 },
+  meta: { color: c.tertiary, fontSize: 12, flexShrink: 1 },
+  bookmark: {
+    position: 'absolute', top: 6, right: 6, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: c.overlay, borderWidth: 1, borderColor: c.hairline,
+  },
+  bookmarkSaved: { backgroundColor: c.blue, borderColor: c.accent },
+  wide: { width: 280 },
+  wideImage: {
+    aspectRatio: 16 / 9, borderRadius: radius.wide, overflow: 'hidden', backgroundColor: c.surface,
+    borderWidth: 1, borderColor: c.hairline,
+  },
+  wideText: { position: 'absolute', left: 14, right: 14, bottom: 12, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  wideLabel: { color: 'rgba(212, 234, 255, 0.8)', fontSize: 11.5, fontWeight: '500' },
+  wideTitle: { color: c.fixedWhite, fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
+  wideButton: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.fixedWhite, alignItems: 'center', justifyContent: 'center' },
+  track: { height: 3, borderRadius: 2, backgroundColor: c.hairlineStrong, marginTop: 8, overflow: 'hidden' },
+  trackFill: { height: 3, borderRadius: 2, backgroundColor: c.accent },
+  remove: {
+    position: 'absolute', top: 10, right: 10, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(5, 11, 20, 0.85)', borderWidth: 1, borderColor: 'rgba(165, 226, 255, 0.22)',
+  },
+}));
+
+function PosterCardBase({ item, saved, onToggleSaved, width, index = 0 }: {
   item: MediaItem;
   saved: boolean;
   onToggleSaved: (item: MediaItem) => void;
   width?: number | `${number}%`;
+  index?: number;
 }) {
+  const { colors, motion } = useTheme();
+  const s = useStyles();
   const meta = [mediaLabels[item.mediaType], item.releaseYear].filter(Boolean).join(' · ');
   return (
-    <View style={{ width }}>
+    <Reveal index={index} style={{ width }}>
       <Link href={{ pathname: '/media/[type]/[id]', params: { type: item.mediaType, id: item.externalId } }} asChild>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={`${item.title}, ${meta}`}
-          style={({ pressed }) => [s.card, pressed && s.pressed]}
-        >
+        <PressScale accessibilityRole="link" accessibilityLabel={`${item.title}, ${meta}`} style={s.card} scale={0.97}>
           <View style={s.poster}>
-            {item.posterUrl ? <Image source={item.posterUrl} contentFit="cover" cachePolicy="memory-disk" style={StyleSheet.absoluteFill} /> : (
+            {item.posterUrl ? (
+              <Image source={item.posterUrl} recyclingKey={item.id} contentFit="cover" cachePolicy="memory-disk" transition={motion.enabled ? 240 : 0} style={StyleSheet.absoluteFill} />
+            ) : (
               <View style={s.noPoster}>
                 <Ionicons name="film-outline" size={26} color={colors.accent} style={{ opacity: 0.35 }} />
                 <Text numberOfLines={3} style={s.noPosterText}>{item.title}</Text>
@@ -40,23 +76,23 @@ export function PosterCard({ item, saved, onToggleSaved, width }: {
               </>
             ) : null}
           </View>
-        </Pressable>
+        </PressScale>
       </Link>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={saved ? `Remove ${item.title} from watchlist` : `Add ${item.title} to watchlist`}
+        accessibilityLabel={saved ? `Remove ${item.title} from Up next` : `Add ${item.title} to Up next`}
         onPress={() => onToggleSaved(item)}
         hitSlop={6}
         style={[s.bookmark, saved && s.bookmarkSaved]}
       >
-        <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={15} color={saved ? colors.onWhite : colors.sub} />
+        <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={15} color={saved ? colors.fixedScrim : colors.sub} />
       </Pressable>
-    </View>
+    </Reveal>
   );
 }
 
-/** Wide 16:9 "continue watching" card with a progress track underneath. */
-export function WideCard({ title, label, imageUrl, progress, onPress, onRemove }: {
+/** Wide 16:9 card with a progress track underneath (recently watched). */
+function WideCardBase({ title, label, imageUrl, progress, onPress, onRemove }: {
   title: string;
   label: string;
   imageUrl: string | null;
@@ -64,59 +100,30 @@ export function WideCard({ title, label, imageUrl, progress, onPress, onRemove }
   onPress: () => void;
   onRemove: () => void;
 }) {
+  const { colors, motion } = useTheme();
+  const s = useStyles();
   return (
     <View style={s.wide}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Continue ${title}`} onPress={onPress} style={({ pressed }) => pressed && s.pressed}>
+      <PressScale accessibilityRole="button" accessibilityLabel={`Continue ${title}`} onPress={onPress} scale={0.97}>
         <View style={s.wideImage}>
-          {imageUrl ? <Image source={imageUrl} contentFit="cover" cachePolicy="memory-disk" style={StyleSheet.absoluteFill} /> : null}
-          <Scrim color="#040a12" />
+          {imageUrl ? <Image source={imageUrl} contentFit="cover" cachePolicy="memory-disk" transition={motion.enabled ? 240 : 0} style={StyleSheet.absoluteFill} /> : null}
+          <Scrim color={colors.fixedScrim} />
           <View style={s.wideText}>
             <View style={{ flex: 1 }}>
               <Text numberOfLines={1} style={s.wideLabel}>{label}</Text>
               <Text numberOfLines={1} style={s.wideTitle}>{title}</Text>
             </View>
-            <View style={s.wideButton}><Ionicons name="play" size={16} color={colors.onWhite} style={{ marginLeft: 2 }} /></View>
+            <View style={s.wideButton}><Ionicons name="play" size={16} color={colors.fixedScrim} style={{ marginLeft: 2 }} /></View>
           </View>
         </View>
         <View style={s.track}><View style={[s.trackFill, { width: `${progress}%` }]} /></View>
-      </Pressable>
+      </PressScale>
       <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${title}`} onPress={onRemove} hitSlop={6} style={s.remove}>
-        <Ionicons name="trash-outline" size={14} color={colors.sub} />
+        <Ionicons name="trash-outline" size={14} color="#d4eaff" />
       </Pressable>
     </View>
   );
 }
 
-const s = StyleSheet.create({
-  card: { gap: 6 },
-  pressed: { opacity: 0.75 },
-  poster: {
-    aspectRatio: 2 / 3, borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: colors.hairline,
-  },
-  noPoster: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 10 },
-  noPosterText: { color: colors.tertiary, fontSize: 11, fontWeight: '500', textAlign: 'center' },
-  title: { color: colors.text, fontSize: 13.5, fontWeight: '500', letterSpacing: -0.2, paddingHorizontal: 2 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 2 },
-  meta: { color: colors.tertiary, fontSize: 12, flexShrink: 1 },
-  bookmark: {
-    position: 'absolute', top: 6, right: 6, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(6, 18, 34, 0.78)', borderWidth: 1, borderColor: colors.hairline,
-  },
-  bookmarkSaved: { backgroundColor: colors.blue, borderColor: colors.accent },
-  wide: { width: 280 },
-  wideImage: {
-    aspectRatio: 16 / 9, borderRadius: radius.wide, overflow: 'hidden', backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: colors.hairline,
-  },
-  wideText: { position: 'absolute', left: 14, right: 14, bottom: 12, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  wideLabel: { color: colors.sub, fontSize: 11.5, fontWeight: '500' },
-  wideTitle: { color: colors.white, fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
-  wideButton: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  track: { height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.15)', marginTop: 8, overflow: 'hidden' },
-  trackFill: { height: 3, borderRadius: 2, backgroundColor: colors.white },
-  remove: {
-    position: 'absolute', top: 10, right: 10, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(5, 11, 20, 0.85)', borderWidth: 1, borderColor: colors.hairlineStrong,
-  },
-});
+export const PosterCard = memo(PosterCardBase);
+export const WideCard = memo(WideCardBase);
