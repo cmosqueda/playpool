@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { MediaType, SubtitleOption } from '@shared/types';
 import { fetchSubtitleFileText, fetchSubtitleOptions } from '@/lib/api';
+import { buildApiUrl } from '@/lib/apiUrl';
 import type { PlaybackPosition } from '@/lib/episodes';
 import { offsetCues, parseSubtitleFile, type SubCue } from '@/lib/subtitles';
 import {
@@ -65,12 +66,6 @@ interface HlsSubtitle {
 
 const NO_SUBTITLES: CapturedSubtitleTrack[] = [];
 const ENGLISH = /\b(english|eng|en)\b|^en[-_]/i;
-
-function buildHlsProxyUrl(rawUrl: string, referer?: string | null): string {
-  const params = new URLSearchParams({ url: rawUrl });
-  if (referer) params.set('referer', referer);
-  return `/api/hls/proxy?${params.toString()}`;
-}
 
 export function HlsPlayer({
   initialUrl = null,
@@ -289,7 +284,7 @@ export function HlsPlayer({
     }
 
     const playbackSource = useProxyRelay
-      ? buildHlsProxyUrl(streamUrl, refererHint)
+      ? buildApiUrl('/api/hls/proxy', { url: streamUrl, referer: refererHint ?? undefined })
       : streamUrl;
 
     setError(null);

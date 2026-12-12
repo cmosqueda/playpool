@@ -54,7 +54,11 @@ export function createApp() {
   const corsOrigin =
     allowedCorsOrigins.length > 0 ? allowedCorsOrigins : process.env.NODE_ENV === 'production' ? false : true;
 
-  app.use(cors({ origin: corsOrigin, methods: ['GET', 'OPTIONS'] }));
+  app.use(cors({
+    origin: corsOrigin,
+    methods: ['GET', 'OPTIONS'],
+    exposedHeaders: ['Accept-Ranges', 'Content-Range'],
+  }));
   app.use('/api', apiRateLimitMiddleware);
   app.use('/api/hls/proxy', hlsProxyRateLimitMiddleware);
 

@@ -1,5 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { RouterProvider } from '@tanstack/react-router';
 import { router } from './router';
 import { installHostPopupGuard } from './lib/adShieldClient';
@@ -15,6 +17,16 @@ applyMotionPreference(bootPrefs.fluidAnimations, bootPrefs.renderQuality);
 applyTheme(bootPrefs.theme);
 installRipple();
 installScrollState();
+
+if (Capacitor.getPlatform() === 'android') {
+  void App.addListener('backButton', () => {
+    if (router.history.canGoBack()) {
+      router.history.back();
+    } else {
+      void App.minimizeApp();
+    }
+  });
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

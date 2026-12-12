@@ -1,9 +1,9 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv, type UserConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
 
-export default defineConfig({
+const config = {
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
@@ -39,4 +39,16 @@ export default defineConfig({
       },
     },
   },
+} satisfies UserConfig;
+
+export default defineConfig(({ mode }) => {
+  const { VITE_PLAYPOOL_API_ORIGIN } = loadEnv(mode, process.cwd(), 'VITE_PLAYPOOL_API_ORIGIN');
+  const override = VITE_PLAYPOOL_API_ORIGIN?.trim();
+  if (override) {
+    const url = URL.canParse(override) ? new URL(override) : undefined;
+    if (!url || url.protocol !== 'https:' || url.pathname !== '/' || url.username || url.password || url.search || url.hash) {
+      throw new Error('VITE_PLAYPOOL_API_ORIGIN must be an HTTPS origin without a path or credentials.');
+    }
+  }
+  return config;
 });

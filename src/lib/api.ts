@@ -11,6 +11,7 @@ import type {
   SubtitleSearchResponse,
 } from '@shared/types';
 
+import { buildApiUrl } from './apiUrl';
 import { shouldBypassHttpCache } from './refresh';
 
 async function apiGet<T>(
@@ -18,16 +19,7 @@ async function apiGet<T>(
   params?: Record<string, string | number | undefined>,
   signal?: AbortSignal
 ): Promise<T> {
-  const url = new URL(path, window.location.origin);
-  if (params) {
-    for (const [k, v] of Object.entries(params)) {
-      if (v !== undefined && v !== '') {
-        url.searchParams.set(k, String(v));
-      }
-    }
-  }
-
-  const res = await fetch(url.toString(), {
+  const res = await fetch(buildApiUrl(path, params), {
     headers: { Accept: 'application/json' },
     cache: shouldBypassHttpCache() ? 'reload' : 'default',
     signal,
@@ -53,7 +45,7 @@ export function fetchSubtitleOptions(
 
 /** Subtitle files come through the server so the browser can read them despite CORS. */
 export async function fetchSubtitleFileText(url: string, signal?: AbortSignal): Promise<string> {
-  const res = await fetch(`/api/subtitles/file?url=${encodeURIComponent(url)}`, { signal });
+  const res = await fetch(buildApiUrl('/api/subtitles/file', { url }), { signal });
   if (!res.ok) throw new Error(`Subtitle file failed (${res.status})`);
   return res.text();
 }

@@ -28,7 +28,24 @@ Out of the box:
 
 ## Mobile development
 
-The iOS and Android app lives in the [`mobile/` npm workspace](mobile/README.md). It includes catalog browsing and search, cached title details, and an offline library.
+### Capacitor Android preview
+
+The Capacitor app bundles the existing Vite frontend. Its Android app ID is `com.cmosqueda.playpool.capacitor`, and it appears as **PlayPool Capacitor** so you can install it alongside the Expo app.
+
+With the project dependencies installed, use Android Studio with Android SDK 36 and set its Gradle JDK to JDK 21:
+
+```sh
+npm run android:sync
+npx cap open android
+```
+
+In Android Studio, select an emulator or a USB-connected Android device and run the `app` configuration. Run `npm run android:sync` again after changing the web code to rebuild and copy the bundle.
+
+The Android app uses `https://playpool-stream.vercel.app` by default. Add `https://localhost` to the deployed API's comma-separated `CORS_ORIGIN` value and redeploy so the Android WebView can read its responses. For a staging API, set `VITE_PLAYPOOL_API_ORIGIN` in the root `.env.local` to its HTTPS origin, then rebuild and sync. The browser app uses its own origin for API requests.
+
+### Expo
+
+The existing iOS and Android app lives in the [`mobile/` npm workspace](mobile/README.md). It includes catalog browsing and search, cached title details, and an offline library.
 
 ---
 
