@@ -32,3 +32,9 @@ Run on one movie, one series episode and one anime with SUB and DUB. For each so
 ## Library and data
 - [/] Watchlist, playlist, saved episode, history survive force-close and reboot.
 - [/] Backup export/import round-trips (Settings).
+
+## Backups (phase 5)
+- [ ] Library → Export opens the Android share sheet; saving to Files/Drive works.
+- [ ] Importing that file back reports the right counts and changes nothing the second time.
+- [ ] A backup exported from the Expo app imports without "invalid entries skipped".
+- [ ] Importing an older backup does not roll back newer watch progress.

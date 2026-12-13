@@ -783,9 +783,18 @@ export async function importLocalData(bundle: LocalBackupBundle): Promise<{
     [localDb.watchlist, localDb.playlists, localDb.watchHistory, localDb.savedHlsStreams, localDb.episodePlayback, localDb.savedEpisodes],
     async () => {
       if (watchlist.length > 0) await localDb.watchlist.bulkPut(watchlist);
-      if (playlists.length > 0) await localDb.playlists.bulkPut(playlists);
-      if (watchHistory.length > 0) await localDb.watchHistory.bulkPut(watchHistory);
-      if (episodePlayback.length > 0) await localDb.episodePlayback.bulkPut(episodePlayback);
+      // Merge, don't overwrite: an older backup must never replace newer progress or edits made on this device.
+      const localPlaylists = await localDb.playlists.bulkGet(playlists.map((p) => p.id));
+      const newerPlaylists = playlists.filter((p, i) => !localPlaylists[i] || localPlaylists[i]!.updatedAt < p.updatedAt);
+      if (newerPlaylists.length > 0) await localDb.playlists.bulkPut(newerPlaylists);
+      const localHistory = await localDb.watchHistory.bulkGet(watchHistory.map((h) => h.id));
+      const newerHistory = watchHistory.filter((h, i) => !localHistory[i] || localHistory[i]!.updatedAt < h.updatedAt);
+      if (newerHistory.length > 0) await localDb.watchHistory.bulkPut(newerHistory);
+      const localPositions = await localDb.episodePlayback.bulkGet(
+        episodePlayback.map((p) => [p.mediaId, p.season, p.episode] as [string, number, number])
+      );
+      const missingPositions = episodePlayback.filter((_, i) => !localPositions[i]);
+      if (missingPositions.length > 0) await localDb.episodePlayback.bulkPut(missingPositions);
       if (savedEpisodes.length > 0) await localDb.savedEpisodes.bulkPut(savedEpisodes);
       if (savedHlsStreams.length > 0) await localDb.savedHlsStreams.bulkPut(savedHlsStreams);
       await pruneWatchHistory(localDb.watchHistory, localDb.episodePlayback);

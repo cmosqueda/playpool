@@ -29,12 +29,12 @@ import {
   removeItemFromPlaylist,
   removeSavedEpisode,
   type BoundMediaHlsRecord,
-  type LocalBackupBundle,
   type PlaylistEntry,
   type SavedEpisodeEntry,
   type WatchHistoryEntry,
   type WatchlistEntry,
 } from '@/lib/storage';
+import { BackupFileError, sanitizeBackup, saveBackupFile } from '@/lib/backupFile';
 import { MediaCard } from '@/components/MediaCard';
 import { SavedEpisodeList } from '@/components/SavedEpisodeList';
 import { toast } from '@/lib/toast';
@@ -122,15 +122,17 @@ export function LibraryPage() {
   };
 
   const handleExport = async () => {
-    const bundle = await exportLocalData();
-    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `playpool-bookmarks-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success('Backup Exported', 'Saved playlists, bookmarks, and history to JSON.');
+    try {
+      const bundle = await exportLocalData();
+      await saveBackupFile(
+        `playpool-bookmarks-${new Date().toISOString().slice(0, 10)}.json`,
+        JSON.stringify(bundle, null, 2)
+      );
+      toast.success('Backup Exported', 'Saved playlists, bookmarks, and history to JSON.');
+    } catch {
+      // Dismissing the share sheet rejects too; nothing was lost, so a quiet message is enough.
+      toast.info('Backup not saved', 'The export was cancelled or could not be written.');
+    }
   };
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -138,16 +140,16 @@ export function LibraryPage() {
     if (!file) return;
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as LocalBackupBundle;
-      const summary = await importLocalData(parsed);
+      const { bundle, skipped } = sanitizeBackup(text);
+      const summary = await importLocalData(bundle);
       await loadAll();
       setMobileActionSheetOpen(false);
       toast.success(
         'Backup Restored',
-        `${summary.playlistsCount} playlist(s), ${summary.watchlistCount} bookmark(s), ${summary.savedEpisodesCount} saved episode(s), ${summary.historyCount} history item(s).`
+        `${summary.playlistsCount} playlist(s), ${summary.watchlistCount} bookmark(s), ${summary.savedEpisodesCount} saved episode(s), ${summary.historyCount} history item(s).${skipped ? ` ${skipped} invalid entr${skipped === 1 ? 'y was' : 'ies were'} skipped.` : ''}`
       );
-    } catch {
-      toast.error('Import Failed', 'Please choose a valid PlayPool JSON backup file.');
+    } catch (err) {
+      toast.error('Import Failed', err instanceof BackupFileError ? err.message : 'Please choose a valid PlayPool JSON backup file.');
     }
     e.target.value = '';
   };
