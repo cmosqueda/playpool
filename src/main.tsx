@@ -9,6 +9,8 @@ import { applyMotionPreference, getPreferences } from './lib/storage';
 import { installRipple } from './lib/ripple';
 import { installScrollState } from './lib/scrollState';
 import { applyTheme } from './lib/theme';
+import { initPwa } from './lib/pwa';
+import { hideSplash } from './lib/native';
 import './index.css';
 
 installHostPopupGuard();
@@ -17,6 +19,7 @@ applyMotionPreference(bootPrefs.fluidAnimations, bootPrefs.renderQuality);
 applyTheme(bootPrefs.theme);
 installRipple();
 installScrollState();
+initPwa();
 
 if (Capacitor.getPlatform() === 'android') {
   void App.addListener('backButton', () => {
@@ -33,3 +36,6 @@ createRoot(document.getElementById('root')!).render(
     <RouterProvider router={router} />
   </StrictMode>
 );
+
+// Let the first frame paint before the native splash fades out.
+requestAnimationFrame(() => requestAnimationFrame(hideSplash));

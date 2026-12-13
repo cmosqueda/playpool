@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
+import { isNative, lockOrientation, setImmersive, unlockOrientation } from '@/lib/native';
 
 export interface PlayerOverlayContext {
   isFullscreen: boolean;
@@ -31,27 +32,51 @@ interface PlayerOverlayProps {
  */
 export function PlayerOverlay({ title, onClose, children }: PlayerOverlayProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [domFullscreen, setDomFullscreen] = useState(false);
+  // Inside the Android app the overlay already fills the screen, so "fullscreen" means hiding the system bars.
+  const [nativeFullscreen, setNativeFullscreen] = useState(isNative());
+  const isFullscreen = isNative() ? nativeFullscreen : domFullscreen;
   const [forcedLandscape, setForcedLandscape] = useState(false);
   const [deviceLandscape, setDeviceLandscape] = useState(() => window.innerWidth > window.innerHeight);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   const enterFullscreen = useCallback(() => {
+    if (isNative()) {
+      setImmersive(true);
+      setNativeFullscreen(true);
+      return;
+    }
     const el = rootRef.current;
     if (!el || document.fullscreenElement || !el.requestFullscreen) return;
     el.requestFullscreen({ navigationUI: 'hide' }).catch(() => undefined);
   }, []);
 
   const toggleFullscreen = useCallback(() => {
+    if (isNative()) {
+      setImmersive(!nativeFullscreen);
+      setNativeFullscreen(!nativeFullscreen);
+      return;
+    }
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     else enterFullscreen();
-  }, [enterFullscreen]);
+  }, [enterFullscreen, nativeFullscreen]);
 
   // Real orientation lock where the browser allows it (Android Chrome, in fullscreen); otherwise the
   // sheet is rotated with CSS, which is the only option on iOS Safari.
   const toggleOrientation = useCallback(async () => {
     const api = orientationApi();
+    if (isNative()) {
+      // The WebView has no screen.orientation.lock, so use the native plugin; CSS rotation is the fallback.
+      if (deviceLandscape || forcedLandscape) {
+        setForcedLandscape(false);
+        if (deviceLandscape) await lockOrientation('portrait');
+        else await unlockOrientation();
+      } else if (!(await lockOrientation('landscape'))) {
+        setForcedLandscape(true);
+      }
+      return;
+    }
     if (deviceLandscape || forcedLandscape) {
       setForcedLandscape(false);
       if (deviceLandscape) {
@@ -94,12 +119,13 @@ export function PlayerOverlay({ title, onClose, children }: PlayerOverlayProps) 
       } catch {
         // nothing to unlock
       }
+      void unlockOrientation();
     };
   }, []);
 
   useEffect(() => {
     enterFullscreen();
-    const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onChange = () => setDomFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', onChange);
 
     // html carries its own overflow-x rule, so body alone would leave a second page scrollbar.
@@ -119,6 +145,7 @@ export function PlayerOverlay({ title, onClose, children }: PlayerOverlayProps) 
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = previousBody;
       root.style.overflow = previousRoot;
+      setImmersive(false);
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     };
   }, [enterFullscreen]);

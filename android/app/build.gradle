@@ -1,5 +1,13 @@
 apply plugin: 'com.android.application'
 
+// Release signing reads the same untracked file as the Expo app: ~/.playpool/keystore.properties
+// (storeFile, storePassword, keyAlias, keyPassword). Without it, release builds are left unsigned.
+def playpoolKeystore = new Properties()
+def playpoolKeystoreFile = new File(System.getProperty('user.home'), '.playpool/keystore.properties')
+if (playpoolKeystoreFile.exists()) { playpoolKeystoreFile.withInputStream { playpoolKeystore.load(it) } }
+def playpoolVersionCode = ((project.findProperty('versionCode') ?: '1') as String).toInteger()
+def playpoolPackage = new groovy.json.JsonSlurper().parse(file('../../package.json'))
+
 android {
     namespace = "com.cmosqueda.playpool.capacitor"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +15,9 @@ android {
         applicationId "com.cmosqueda.playpool.capacitor"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Bump with -PversionCode=N (must increase for every update users install over the old one).
+        versionCode playpoolVersionCode
+        versionName playpoolPackage.version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +25,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (playpoolKeystore.getProperty('storeFile')) {
+                storeFile file(playpoolKeystore.getProperty('storeFile'))
+                storePassword playpoolKeystore.getProperty('storePassword')
+                keyAlias playpoolKeystore.getProperty('keyAlias')
+                keyPassword playpoolKeystore.getProperty('keyPassword')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (playpoolKeystore.getProperty('storeFile')) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

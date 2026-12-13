@@ -1,3 +1,5 @@
+import { syncSystemBars } from './native';
+
 export type ThemeId = 'opal' | 'grey' | 'light';
 
 export const THEMES: { id: ThemeId; label: string; hint: string; bar: string; swatch: [string, string, string] }[] = [
@@ -19,4 +21,5 @@ export function applyTheme(theme: ThemeId): void {
 
   const bar = THEMES.find((t) => t.id === theme)?.bar ?? '#050b14';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar);
+  syncSystemBars(theme);
 }
