@@ -90,6 +90,7 @@ export interface PlaylistEntry {
   updatedAt: number;
 }
 
+import { isNative } from './native';
 import { applyTheme, isThemeId, type ThemeId } from './theme';
 
 export type RenderQuality = 'high' | 'balanced' | 'performance';
@@ -389,7 +390,12 @@ function detectDefaultRenderQuality(prefersReduced: boolean): RenderQuality {
 
 export function applyMotionPreference(enabled: boolean, quality?: RenderQuality): void {
   if (typeof document === 'undefined') return;
-  const effectiveQuality: RenderQuality = quality ?? (enabled ? 'high' : 'performance');
+  let effectiveQuality: RenderQuality = quality ?? (enabled ? 'high' : 'performance');
+  // The Android WebView can't afford live backdrop blur, so 'high' renders as 'balanced' there.
+  if (isNative()) {
+    document.documentElement.dataset.native = '';
+    if (effectiveQuality === 'high') effectiveQuality = 'balanced';
+  }
   const reducedMotion = !enabled || effectiveQuality === 'performance';
   document.documentElement.dataset.motion = reducedMotion ? 'reduced' : 'fluid';
   document.documentElement.dataset.quality = effectiveQuality;
