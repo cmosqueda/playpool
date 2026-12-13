@@ -11,6 +11,7 @@ import { installScrollState } from './lib/scrollState';
 import { applyTheme } from './lib/theme';
 import { initPwa } from './lib/pwa';
 import { hideSplash } from './lib/native';
+import { handleBackButton } from './lib/backHandlers';
 import './index.css';
 
 installHostPopupGuard();
@@ -23,6 +24,7 @@ initPwa();
 
 if (Capacitor.getPlatform() === 'android') {
   void App.addListener('backButton', () => {
+    if (handleBackButton()) return;
     if (router.history.canGoBack()) {
       router.history.back();
     } else {

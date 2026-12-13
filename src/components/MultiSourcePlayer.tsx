@@ -76,6 +76,7 @@ import {
 // hls.js is ~190 kB gzipped, so it only loads when HLS mode is actually opened.
 const HlsPlayer = lazy(() => import('./HlsPlayer').then((m) => ({ default: m.HlsPlayer })));
 import { VolumeBoostControl } from './VolumeBoostControl';
+import { isNative } from '@/lib/native';
 import { clampBoost, getSavedBoost, saveBoost, type BoostStatus } from '@/lib/volumeBoost';
 import { HigSwitch } from './HigSwitch';
 import { BrandLoader } from './BrandLoader';
@@ -515,7 +516,8 @@ export function MultiSourcePlayer({
 
   // Unload redirect guard (active when iframe sandbox is relaxed)
   useEffect(() => {
-    if (!redirectGuard || playerMode !== 'embed' || applySandbox) return;
+    // The Android app blocks off-origin navigation natively, and the WebView shows this prompt as an annoying dialog.
+    if (!redirectGuard || playerMode !== 'embed' || applySandbox || isNative()) return;
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = '';

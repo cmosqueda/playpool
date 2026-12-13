@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
+import { registerBackHandler } from '@/lib/backHandlers';
 import { isNative, lockOrientation, setImmersive, unlockOrientation } from '@/lib/native';
 
 export interface PlayerOverlayContext {
@@ -40,6 +41,9 @@ export function PlayerOverlay({ title, onClose, children }: PlayerOverlayProps) 
   const [deviceLandscape, setDeviceLandscape] = useState(() => window.innerWidth > window.innerHeight);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+
+  // Hardware back closes the player instead of leaving the page behind it.
+  useEffect(() => registerBackHandler(() => onCloseRef.current()), []);
 
   const enterFullscreen = useCallback(() => {
     if (isNative()) {

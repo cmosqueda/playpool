@@ -1,6 +1,9 @@
-import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { ScreenOrientation } from '@capacitor/screen-orientation';
 import { SplashScreen } from '@capacitor/splash-screen';
+
+/** Implemented in PlayPoolNativePlugin.java. */
+const PlayPoolNative = registerPlugin<{ setImmersive(options: { on: boolean }): Promise<void> }>('PlayPoolNative');
 
 /** True inside the Capacitor Android app. Every helper below is a no-op in a normal browser. */
 export const isNative = (): boolean => Capacitor.isNativePlatform();
@@ -22,8 +25,7 @@ export function syncSystemBars(theme: string): void {
 /** Immersive mode for the player: hides the status and navigation bars. */
 export function setImmersive(on: boolean): void {
   if (!isNative()) return;
-  const call = on ? SystemBars.hide() : SystemBars.show();
-  void call.catch(() => undefined);
+  void PlayPoolNative.setImmersive({ on }).catch(() => undefined);
 }
 
 /** Real orientation lock. Returns false when the platform can't do it so callers can fall back to CSS rotation. */
