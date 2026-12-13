@@ -90,6 +90,7 @@ export interface PlaylistEntry {
   updatedAt: number;
 }
 
+import { isNative } from './native';
 import { applyTheme, isThemeId, type ThemeId } from './theme';
 
 export type RenderQuality = 'high' | 'balanced' | 'performance';
@@ -389,7 +390,12 @@ function detectDefaultRenderQuality(prefersReduced: boolean): RenderQuality {
 
 export function applyMotionPreference(enabled: boolean, quality?: RenderQuality): void {
   if (typeof document === 'undefined') return;
-  const effectiveQuality: RenderQuality = quality ?? (enabled ? 'high' : 'performance');
+  let effectiveQuality: RenderQuality = quality ?? (enabled ? 'high' : 'performance');
+  // The Android WebView can't afford live backdrop blur, so 'high' renders as 'balanced' there.
+  if (isNative()) {
+    document.documentElement.dataset.native = '';
+    if (effectiveQuality === 'high') effectiveQuality = 'balanced';
+  }
   const reducedMotion = !enabled || effectiveQuality === 'performance';
   document.documentElement.dataset.motion = reducedMotion ? 'reduced' : 'fluid';
   document.documentElement.dataset.quality = effectiveQuality;
@@ -783,9 +789,18 @@ export async function importLocalData(bundle: LocalBackupBundle): Promise<{
     [localDb.watchlist, localDb.playlists, localDb.watchHistory, localDb.savedHlsStreams, localDb.episodePlayback, localDb.savedEpisodes],
     async () => {
       if (watchlist.length > 0) await localDb.watchlist.bulkPut(watchlist);
-      if (playlists.length > 0) await localDb.playlists.bulkPut(playlists);
-      if (watchHistory.length > 0) await localDb.watchHistory.bulkPut(watchHistory);
-      if (episodePlayback.length > 0) await localDb.episodePlayback.bulkPut(episodePlayback);
+      // Merge, don't overwrite: an older backup must never replace newer progress or edits made on this device.
+      const localPlaylists = await localDb.playlists.bulkGet(playlists.map((p) => p.id));
+      const newerPlaylists = playlists.filter((p, i) => !localPlaylists[i] || localPlaylists[i]!.updatedAt < p.updatedAt);
+      if (newerPlaylists.length > 0) await localDb.playlists.bulkPut(newerPlaylists);
+      const localHistory = await localDb.watchHistory.bulkGet(watchHistory.map((h) => h.id));
+      const newerHistory = watchHistory.filter((h, i) => !localHistory[i] || localHistory[i]!.updatedAt < h.updatedAt);
+      if (newerHistory.length > 0) await localDb.watchHistory.bulkPut(newerHistory);
+      const localPositions = await localDb.episodePlayback.bulkGet(
+        episodePlayback.map((p) => [p.mediaId, p.season, p.episode] as [string, number, number])
+      );
+      const missingPositions = episodePlayback.filter((_, i) => !localPositions[i]);
+      if (missingPositions.length > 0) await localDb.episodePlayback.bulkPut(missingPositions);
       if (savedEpisodes.length > 0) await localDb.savedEpisodes.bulkPut(savedEpisodes);
       if (savedHlsStreams.length > 0) await localDb.savedHlsStreams.bulkPut(savedHlsStreams);
       await pruneWatchHistory(localDb.watchHistory, localDb.episodePlayback);

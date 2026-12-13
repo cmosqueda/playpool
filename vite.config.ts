@@ -1,10 +1,60 @@
 import { defineConfig, loadEnv, type UserConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { VitePWA } from 'vite-plugin-pwa';
 import path from 'node:path';
 
 const config = {
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      registerType: 'prompt',
+      injectRegister: false,
+      manifest: false, // public/site.webmanifest is the manifest
+      includeAssets: [],
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globIgnores: ['playpool-shield-extension.zip', 'playpool-shield.user.js'],
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//, /^\/playpool-shield/],
+        cleanupOutdatedCaches: true,
+        runtimeCaching: [
+          // Callbacks are serialized into the service worker, so they must not reference outside code.
+          // Only read-only catalog endpoints are cached; playback, subtitles and the HLS proxy never are.
+          // Pull-to-refresh sends cache:'reload'; honour it with a network-first fetch that refreshes the cache.
+          {
+            urlPattern: ({ url, request }) => request.cache === 'reload' && /^\/api\/(catalog|search\/suggest|media\/)/.test(url.pathname),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'pp-api',
+              networkTimeoutSeconds: 8,
+              expiration: { maxEntries: 100, maxAgeSeconds: 7 * 86400 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            urlPattern: ({ url }) => /^\/api\/(catalog|search\/suggest|media\/)/.test(url.pathname),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'pp-api',
+              expiration: { maxEntries: 100, maxAgeSeconds: 7 * 86400 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            urlPattern: ({ request }) => request.destination === 'image',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'pp-images',
+              expiration: { maxEntries: 300, maxAgeSeconds: 30 * 86400, purgeOnQuotaError: true },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
+      },
+    }),
+  ],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),

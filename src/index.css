@@ -804,10 +804,6 @@ html[data-motion="reduced"] {
   --hig-rim-btn: inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 
-html[data-quality="performance"] .hig-ripple-host,
-html[data-motion="reduced"] .hig-ripple-host {
-  display: none !important;
-}
 
 html[data-quality="performance"] .hig-canvas,
 html[data-motion="reduced"] .hig-canvas {
@@ -905,82 +901,28 @@ html:not([data-scrolled]) .hig-frosted-bar {
 }
 
 /* ============================================================================
- * LIQUID MOTION: touch ripple, ripple page reveal, mobile toast banners, dock hide
+ * LIQUID MOTION: light press feedback, mobile toast banners, dock hide
  * ============================================================================ */
 
-/* Ripple host is a fixed, clipped overlay mirroring the pressed element, so the pressed
-   element itself never needs position/overflow changes. */
-.hig-ripple-host {
-  position: fixed;
-  z-index: 2147483000;
-  overflow: hidden;
-  pointer-events: none;
-  contain: strict;
+/* Light press feedback: opacity and transform only (compositor-friendly, no layout or paint). Replaces the old
+   JS touch ripple and the circular page-reveal view transition, which repainted full-screen layers every tap. */
+:where(button, a[href], [role="button"], [role="tab"]):not(:disabled):not(.hig-press):active {
+  opacity: 0.72;
 }
 
-.hig-ripple-dot {
-  position: absolute;
-  border-radius: 9999px;
-  background: radial-gradient(
-    circle,
-    rgba(255, 255, 255, 0.4) 0%,
-    rgba(186, 230, 253, 0.24) 38%,
-    rgba(125, 211, 252, 0) 70%
-  );
-  transform: scale(0);
-  opacity: 1;
-  animation: higRipple 680ms var(--hig-fluid) forwards;
-  will-change: transform, opacity;
+html {
+  -webkit-tap-highlight-color: transparent;
 }
 
-@keyframes higRipple {
-  to {
-    transform: scale(1);
-    opacity: 0;
-  }
-}
-
-/* Ripple page transition: the next page expands from where the user tapped. */
-::view-transition-old(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-::view-transition-new(root) {
-  animation: higRippleReveal 560ms var(--hig-sheet) both;
-  mix-blend-mode: normal;
-}
-
-@keyframes higRippleReveal {
-  from {
-    clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 50%));
-  }
-  to {
-    clip-path: circle(150vmax at var(--vt-x, 50%) var(--vt-y, 50%));
-  }
-}
-
-html.hig-vt .hig-page-enter {
-  animation: none;
-}
-
-html[data-quality="performance"]::view-transition-group(*),
-html[data-quality="performance"]::view-transition-old(*),
-html[data-quality="performance"]::view-transition-new(*),
-html[data-motion="reduced"]::view-transition-group(*),
-html[data-motion="reduced"]::view-transition-old(*),
-html[data-motion="reduced"]::view-transition-new(*),
-html[data-quality="performance"]::view-transition-new(root),
-html[data-motion="reduced"]::view-transition-new(root) {
-  animation: none !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none !important;
-  }
+/* The Android WebView re-blurs everything behind a translucent surface on every scrolled frame, which is the
+   main source of scroll jank there. Solid matte surfaces (the "balanced" colours) replace the blur. */
+html[data-native] .hig-frosted,
+html[data-native] .hig-frosted-strong,
+html[data-native] .hig-frosted-popover,
+html[data-native] .hig-frosted-bar,
+html[data-native] .hig-mobile-dock {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 /* Mobile notification banner (iOS style, slides down from the top safe area) */

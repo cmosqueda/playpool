@@ -1,5 +1,20 @@
 {
   "appId": "com.cmosqueda.playpool.capacitor",
   "appName": "PlayPool Capacitor",
-  "webDir": "dist"
+  "webDir": "dist",
+  "backgroundColor": "#050b14",
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 3000,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 200,
+      "backgroundColor": "#050b14",
+      "showSpinner": false
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
+    }
+  }
 }

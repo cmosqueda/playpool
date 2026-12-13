@@ -28,20 +28,30 @@ Out of the box:
 
 ## Mobile development
 
-### Capacitor Android preview
+### Capacitor Android app
 
-The Capacitor app bundles the existing Vite frontend. Its Android app ID is `com.cmosqueda.playpool.capacitor`, and it appears as **PlayPool Capacitor** so you can install it alongside the Expo app.
+The Capacitor app bundles the Vite frontend (`com.cmosqueda.playpool.capacitor`, shown as **PlayPool Capacitor** so it installs alongside the Expo app). It adds a native splash and icon, edge-to-edge system bars with an immersive player, native orientation lock, a built-in ad shield injected into every embed frame, a navigation guard that stops embeds opening other apps, and a share-sheet backup export.
 
-With the project dependencies installed, use Android Studio with Android SDK 36 and set its Gradle JDK to JDK 21:
+Development (Android Studio, SDK 36, Gradle JDK 21):
 
 ```sh
-npm run android:sync
+npm run android:sync   # build the web app and copy it into android/
 npx cap open android
 ```
 
-In Android Studio, select an emulator or a USB-connected Android device and run the `app` configuration. Run `npm run android:sync` again after changing the web code to rebuild and copy the bundle.
+The app calls `https://playpool-stream.vercel.app` by default; set `VITE_PLAYPOOL_API_ORIGIN` in `.env.local` for a staging API. The deployed API must list `https://localhost` in `CORS_ORIGIN`.
 
-The Android app uses `https://playpool-stream.vercel.app` by default. Add `https://localhost` to the deployed API's comma-separated `CORS_ORIGIN` value and redeploy so the Android WebView can read its responses. For a staging API, set `VITE_PLAYPOOL_API_ORIGIN` in the root `.env.local` to its HTTPS origin, then rebuild and sync. The browser app uses its own origin for API requests.
+Release build (signed with `%USERPROFILE%\.playpool\keystore.properties`; see the Expo section for creating the keystore):
+
+```powershell
+powershell -File scripts/release-android.ps1 -VersionCode 2 [-Tools <folder with jdk\ sdk\ gradle\>] [-Bundle]
+```
+
+Raise `-VersionCode` on every release. Icons and splash screens are generated from `assets/branding/` with `node scripts/generate-android-assets.cjs`. Device test checklist: [docs/android-qa.md](docs/android-qa.md). Moving data from the Expo app: [docs/migrating-from-expo.md](docs/migrating-from-expo.md).
+
+### Installable web app (PWA)
+
+The browser build registers a service worker (app shell plus recently viewed catalog data and posters, available offline) and offers an install button in Settings. It is disabled inside the Android app.
 
 ### Expo
 
