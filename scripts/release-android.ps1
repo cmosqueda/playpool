@@ -8,7 +8,7 @@
   What it does
     1. Builds the web app (VITE_PLAYPOOL_API_ORIGIN from .env.local is baked in; default is the production API).
     2. Syncs it into android/ and runs Gradle assembleRelease.
-    3. Signs with %USERPROFILE%\.playpool\keystore.properties (never committed; same file the Expo app used).
+    3. Signs with %USERPROFILE%\.playpool\keystore.properties (never committed).
     4. Prints the output path and size.
 
   VersionCode must increase on every release that installs over a previous one. versionName comes from package.json.
@@ -24,7 +24,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
 $props = Join-Path $env:USERPROFILE '.playpool\keystore.properties'
-if (-not (Test-Path $props)) { throw "Missing $props. Create a release keystore first (see README, Release builds)." }
+if (-not (Test-Path $props)) { throw "Missing $props. Create a release keystore first (see Signed Android releases in README.md)." }
 
 if (Test-Path $Tools) {
   $env:ANDROID_HOME = "$Tools\sdk"; $env:ANDROID_SDK_ROOT = "$Tools\sdk"
@@ -35,9 +35,9 @@ if (-not $env:ANDROID_HOME) { throw 'ANDROID_HOME must point to the Android SDK.
 
 Push-Location $root
 try {
-  npm ci --silent
+  npm.cmd ci --silent
   if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
-  npm run android:sync
+  npm.cmd run android:sync
   if ($LASTEXITCODE -ne 0) { throw 'web build or cap sync failed' }
 
   Push-Location android

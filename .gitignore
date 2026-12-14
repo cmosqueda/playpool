@@ -2,6 +2,9 @@ node_modules
 dist
 .vercel
 
+# Local files left by the retired Expo workspace
+/mobile/
+
 # Environment files & secrets (keep .env.example tracked)
 .env
 .env.*

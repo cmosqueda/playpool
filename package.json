@@ -1,16 +1,12 @@
 {
   "name": "playpool",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "workspaces": [
-    "mobile"
-  ],
   "scripts": {
     "dev": "concurrently -n API,WEB -c cyan,magenta \"npm run dev:server\" \"npm run dev:client\"",
     "dev:server": "tsx watch server/dev.ts",
     "dev:client": "vite",
-    "dev:mobile": "npm run start --workspace @playpool/mobile",
     "build": "vite build && npm run typecheck",
     "android:sync": "npm run build && cap sync android",
     "preview": "vite preview",

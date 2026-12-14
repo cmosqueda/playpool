@@ -1,6 +1,6 @@
 apply plugin: 'com.android.application'
 
-// Release signing reads the same untracked file as the Expo app: ~/.playpool/keystore.properties
+// Release signing reads ~/.playpool/keystore.properties
 // (storeFile, storePassword, keyAlias, keyPassword). Without it, release builds are left unsigned.
 def playpoolKeystore = new Properties()
 def playpoolKeystoreFile = new File(System.getProperty('user.home'), '.playpool/keystore.properties')

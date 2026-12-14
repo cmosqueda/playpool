@@ -3,9 +3,26 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'node:path';
+import { version } from './package.json';
+
+const webBuild = { version, builtAt: Date.now() };
+const versionJson = JSON.stringify(webBuild);
 
 const config = {
   plugins: [
+    {
+      name: 'playpool-version',
+      configureServer(server) {
+        server.middlewares.use('/version.json', (_request, response) => {
+          response.setHeader('Content-Type', 'application/json');
+          response.setHeader('Cache-Control', 'no-store');
+          response.end(versionJson);
+        });
+      },
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: versionJson });
+      },
+    },
     react(),
     tailwindcss(),
     VitePWA({
@@ -17,7 +34,7 @@ const config = {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         globIgnores: ['playpool-shield-extension.zip', 'playpool-shield.user.js'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/playpool-shield/],
+        navigateFallbackDenylist: [/^\/api\//, /^\/playpool-shield/, /^\/version\.json$/],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           // Callbacks are serialized into the service worker, so they must not reference outside code.
@@ -55,6 +72,7 @@ const config = {
       },
     }),
   ],
+  define: { __PLAYPOOL_WEB_BUILD__: versionJson },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),

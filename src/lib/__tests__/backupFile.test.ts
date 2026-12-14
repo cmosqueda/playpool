@@ -3,7 +3,7 @@ import { BackupFileError, sanitizeBackup } from '../backupFile';
 
 const title = { id: 'movie:1', mediaType: 'movie', externalId: '1', title: 'A', posterUrl: null, backdropUrl: null, releaseYear: 2020, rating: 7, genres: [] };
 
-// Shape produced by the Expo app's buildBackup (mobile/src/lib/backup.ts).
+// Backup format exported by the retired Expo app.
 const expoBackup = {
   version: 2,
   app: 'PlayPool',

@@ -26,11 +26,11 @@ Out of the box:
 - **Movies & Series** load from curated seed entries containing real TMDB IDs.
 - **HLS.js Studio** comes preloaded with public adaptive `.m3u8` streams and supports saving custom URLs locally.
 
-## Mobile development
+## Android and installable web app
 
 ### Capacitor Android app
 
-The Capacitor app bundles the Vite frontend (`com.cmosqueda.playpool.capacitor`, shown as **PlayPool Capacitor** so it installs alongside the Expo app). It adds a native splash and icon, edge-to-edge system bars with an immersive player, native orientation lock, a built-in ad shield injected into every embed frame, a navigation guard that stops embeds opening other apps, and a share-sheet backup export.
+Capacitor bundles the Vite frontend into the PlayPool Android app (`com.cmosqueda.playpool.capacitor`, displayed as **PlayPool Capacitor**). The app adds a native splash, edge-to-edge system bars with an immersive player, orientation lock, a WebView ad shield and navigation guard, and backup export through the Android share sheet.
 
 Development (Android Studio, SDK 36, Gradle JDK 21):
 
@@ -41,21 +41,36 @@ npx cap open android
 
 The app calls `https://playpool-stream.vercel.app` by default; set `VITE_PLAYPOOL_API_ORIGIN` in `.env.local` for a staging API. The deployed API must list `https://localhost` in `CORS_ORIGIN`.
 
-Release build (signed with `%USERPROFILE%\.playpool\keystore.properties`; see the Expo section for creating the keystore):
+#### Signed Android releases
+
+The release script reads `%USERPROFILE%\.playpool\keystore.properties`. Reuse the signing key for your existing Capacitor APKs so users can install updates. For a first release, create the `.playpool` directory in your user profile and generate a key with JDK 21.
 
 ```powershell
-powershell -File scripts/release-android.ps1 -VersionCode 2 [-Tools <folder with jdk\ sdk\ gradle\>] [-Bundle]
+keytool -genkeypair -v -storetype PKCS12 -keystore "$env:USERPROFILE\.playpool\release.keystore" -alias playpool -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-Raise `-VersionCode` on every release. Icons and splash screens are generated from `assets/branding/` with `node scripts/generate-android-assets.cjs`. Device test checklist: [docs/android-qa.md](docs/android-qa.md). Moving data from the Expo app: [docs/migrating-from-expo.md](docs/migrating-from-expo.md).
+Create `keystore.properties` in that directory with the keystore's absolute path and credentials. Keep the key and properties outside the repository.
+
+```properties
+storeFile=C:/Users/<you>/.playpool/release.keystore
+storePassword=...
+keyAlias=playpool
+keyPassword=...
+```
+
+Set `JAVA_HOME` and `ANDROID_HOME`, or pass `-Tools` with the path to a directory containing `jdk` and `sdk`. The script defaults to `C:\at` when it exists.
+
+```powershell
+powershell -File scripts/release-android.ps1 -VersionCode 2
+```
+
+Raise `-VersionCode` on every release. The APK is written to `android/app/build/outputs/apk/release/`. Add `-Bundle` to also build an Android App Bundle. Icons and splash screens are generated from `assets/branding/` with `node scripts/generate-android-assets.cjs`. See the [Android device checklist](docs/android-qa.md) and the [Expo library migration guide](docs/migrating-from-expo.md).
+
+For a new Android release, bump the version in `package.json` and `package-lock.json`. Publish the signed APK as `PlayPool-Android.apk` on the latest GitHub release with the tag `android-v<version>`. Settings uses that tag to check for Android updates and downloads the APK from the latest release. The web version check reads `version.json`, which Vite generates for each deployment.
 
 ### Installable web app (PWA)
 
 The browser build registers a service worker (app shell plus recently viewed catalog data and posters, available offline) and offers an install button in Settings. It is disabled inside the Android app.
-
-### Expo
-
-The existing iOS and Android app lives in the [`mobile/` npm workspace](mobile/README.md). It includes catalog browsing and search, cached title details, and an offline library.
 
 ---
 
