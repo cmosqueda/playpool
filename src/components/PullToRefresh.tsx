@@ -144,7 +144,7 @@ export function PullToRefresh({ onRefresh }: PullToRefreshProps) {
       className="hig-media pointer-events-none fixed left-1/2 top-[calc(56px+env(safe-area-inset-top))] z-[130]"
       style={{ opacity: 0, transform: 'translate3d(-50%, -64px, 0)' }}
     >
-      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0a1626]/90 shadow-[0_8px_24px_rgba(2,8,18,0.5)] ring-1 ring-white/15 backdrop-blur-md">
+      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-(--c-ink)/90 shadow-[0_8px_24px_rgba(2,8,18,0.5)] ring-1 ring-white/15 backdrop-blur-md">
         <div ref={markRef}>
           <PlayPoolMark size={24} />
         </div>

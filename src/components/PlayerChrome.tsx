@@ -74,7 +74,7 @@ export function PlayerChrome({
   }, []);
 
   return (
-    <div className="hig-player-chrome relative z-30 -mb-3.5 h-[var(--pp-player-bar-height)] shrink-0 border-b border-white/[0.08] bg-[#02060c]">
+    <div className="hig-player-chrome relative z-30 -mb-3.5 h-[var(--pp-player-bar-height)] shrink-0 border-b border-white/[0.08] bg-(--c-ink-deep)">
       <div
         ref={scrollerRef}
         className="hide-scrollbar flex h-full items-center justify-between gap-3 px-3 pt-[var(--pp-player-bar-inset)] max-sm:touch-pan-x max-sm:overflow-x-auto max-sm:overscroll-x-contain sm:px-5"
@@ -148,13 +148,13 @@ export function PlayerChrome({
       </div>
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-[#02060c] to-transparent transition-opacity duration-200 sm:hidden ${
+        className={`pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-(--c-ink-deep) to-transparent transition-opacity duration-200 sm:hidden ${
           edges.left ? 'opacity-100' : 'opacity-0'
         }`}
       />
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[#02060c] to-transparent transition-opacity duration-200 sm:hidden ${
+        className={`pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-(--c-ink-deep) to-transparent transition-opacity duration-200 sm:hidden ${
           edges.right ? 'opacity-100' : 'opacity-0'
         }`}
       />

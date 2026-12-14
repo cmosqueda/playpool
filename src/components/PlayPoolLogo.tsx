@@ -27,9 +27,9 @@ export function PlayPoolMark({ size = 28, className = '' }: PlayPoolMarkProps) {
     >
       <defs>
         <linearGradient id={bgId} x1="64" y1="16" x2="448" y2="496" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#7DD3FC" />
-          <stop offset="48%" stopColor="#26B3F2" />
-          <stop offset="100%" stopColor="#0369A1" />
+          <stop offset="0%" style={{ stopColor: 'var(--c-logo-a)' }} />
+          <stop offset="48%" style={{ stopColor: 'var(--c-logo-b)' }} />
+          <stop offset="100%" style={{ stopColor: 'var(--c-logo-c)' }} />
         </linearGradient>
         <linearGradient id={rimId} x1="256" y1="18" x2="256" y2="494" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#E0F7FF" stopOpacity="0.52" />
@@ -138,7 +138,7 @@ export function PlayPoolLogo({
           className={`mx-[0.5px] inline-block self-center ${preset.ringOffset}`}
         >
           <circle cx="13.5" cy="12" r="8.2" style={{ stroke: 'var(--c-logo-ring)' }} strokeWidth="3.2" />
-          <circle cx="31.5" cy="12" r="8.2" stroke="#38BDF8" strokeWidth="3.2" />
+          <circle cx="31.5" cy="12" r="8.2" style={{ stroke: 'var(--c-primary)' }} strokeWidth="3.2" />
           <circle cx="31.5" cy="12" r="2.4" fill="#99F6E4" fillOpacity="0.85" />
         </svg>
         <span className="font-medium tracking-[-0.02em] text-(--c-accent-soft)/90">l</span>

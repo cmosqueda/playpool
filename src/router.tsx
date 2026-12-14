@@ -198,12 +198,14 @@ const browseRoute = createRoute({
 const watchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/watch/$type/$id',
-  validateSearch: (search: Record<string, unknown>): { season?: number; episode?: number } => {
+  validateSearch: (search: Record<string, unknown>): { season?: number; episode?: number; play?: 1 } => {
     const season = typeof search.season === 'number' || typeof search.season === 'string' ? Number(search.season) : NaN;
     const episode = typeof search.episode === 'number' || typeof search.episode === 'string' ? Number(search.episode) : NaN;
     return {
       season: Number.isInteger(season) && season >= 1 && season <= 100 ? season : undefined,
       episode: Number.isInteger(episode) && episode >= 1 && episode <= 5000 ? episode : undefined,
+      // Set by "Watch Now": open the player as soon as the title has loaded.
+      play: Number(search.play) === 1 ? 1 : undefined,
     };
   },
   component: WatchPage,

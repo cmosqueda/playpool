@@ -11,7 +11,7 @@ export function InstallAppCard() {
     <section className="space-y-2.5">
       <h2 className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--c-line)/60">App</h2>
       <div className="hig-frosted flex items-center gap-3.5 overflow-hidden rounded-[20px] px-5 py-4">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#38bdf8]/18 text-(--c-accent) ring-1 ring-(--c-accent)/25">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-(--c-primary)/18 text-(--c-accent) ring-1 ring-(--c-accent)/25">
           <Smartphone className="h-4.5 w-4.5" />
         </span>
         <div className="min-w-0 flex-1">
@@ -30,7 +30,7 @@ export function InstallAppCard() {
           <button
             type="button"
             onClick={() => void promptInstall()}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-(--c-accent) px-4 py-2 text-[13px] font-semibold text-black"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-(--c-primary) px-4 py-2 text-[13px] font-semibold text-(--c-on-primary)"
           >
             <Download className="h-4 w-4" />
             Install

@@ -200,7 +200,7 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
                   <button
                     type="button"
                     onClick={() => submitSearch(query)}
-                    className="hig-press flex w-full items-center justify-between rounded-[16px] bg-[#38bdf8]/12 px-4 py-3 text-left ring-1 ring-(--c-accent)/25"
+                    className="hig-press flex w-full items-center justify-between rounded-[16px] bg-(--c-primary)/12 px-4 py-3 text-left ring-1 ring-(--c-accent)/25"
                   >
                     <span className="flex items-center gap-2.5 text-[14px] font-medium text-(--c-text)">
                       <Search className="h-4 w-4 text-(--c-accent)" />

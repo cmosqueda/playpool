@@ -81,6 +81,8 @@ const config = {
   },
   server: {
     port: 5173,
+    // Native projects hold many thousands of build files; watching them stalls the dev server.
+    watch: { ignored: ['**/android/**', '**/mobile/**'] },
     headers: {
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'SAMEORIGIN',

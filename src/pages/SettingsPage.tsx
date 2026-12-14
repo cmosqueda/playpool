@@ -131,7 +131,7 @@ export function SettingsPage() {
         <div className="hig-frosted divide-y divide-(--c-line)/[0.1] overflow-hidden rounded-[20px]">
           <div className="space-y-3.5 px-5 py-4">
             <div className="flex items-center gap-3.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#38bdf8]/18 text-(--c-accent) ring-1 ring-(--c-accent)/25">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-(--c-primary)/18 text-(--c-accent) ring-1 ring-(--c-accent)/25">
                 <Palette className="h-4.5 w-4.5" />
               </span>
               <div>
@@ -139,7 +139,7 @@ export function SettingsPage() {
                 <p className="text-[12px] text-(--c-sub)/58">Pick the colors PlayPool uses. Saved on this device.</p>
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
               {THEMES.map((t) => {
                 const active = prefs.theme === t.id;
                 return (
@@ -174,7 +174,7 @@ export function SettingsPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
             <div className="flex items-center gap-3.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#38bdf8]/18 text-(--c-accent) ring-1 ring-(--c-accent)/25">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-(--c-primary)/18 text-(--c-accent) ring-1 ring-(--c-accent)/25">
                 <Sparkles className="h-4.5 w-4.5" />
               </span>
               <div>
@@ -293,7 +293,7 @@ export function SettingsPage() {
 
           <div className="flex items-center justify-between gap-4 px-5 py-4">
             <div className="flex items-center gap-3.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#38bdf8]/18 text-(--c-accent)">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-(--c-primary)/18 text-(--c-accent)">
                 <Shield className="h-4.5 w-4.5" />
               </span>
               <div>
@@ -433,7 +433,7 @@ export function SettingsPage() {
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] ${
                 companion.active
                   ? 'bg-(--c-green)/15 text-(--c-green)'
-                  : 'bg-[#38bdf8]/18 text-(--c-accent)'
+                  : 'bg-(--c-primary)/18 text-(--c-accent)'
               }`}
             >
               {companion.active ? <ShieldCheck className="h-5 w-5" /> : <Puzzle className="h-5 w-5" />}
@@ -525,7 +525,7 @@ export function SettingsPage() {
 
         <div className="hig-frosted space-y-5 rounded-[18px] p-5">
           <div className="flex items-center gap-3.5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#38bdf8]/18 text-(--c-accent)">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-(--c-primary)/18 text-(--c-accent)">
               <HardDrive className="h-5 w-5" />
             </span>
             <div>
@@ -559,7 +559,7 @@ export function SettingsPage() {
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-(--c-accent)/[0.12]">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#38bdf8] to-(--c-accent) transition-all"
+                    className="h-full rounded-full bg-gradient-to-r from-(--c-primary) to-(--c-accent) transition-all"
                     style={{ width: `${Math.max(2, Math.min(100, storageStats.usagePercent))}%` }}
                   />
                 </div>

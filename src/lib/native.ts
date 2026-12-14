@@ -14,10 +14,10 @@ export function hideSplash(): void {
   void SplashScreen.hide({ fadeOutDuration: 200 }).catch(() => undefined);
 }
 
-/** Matches the status/navigation bar icons to the theme: light icons on dark themes, dark icons on Light. */
+/** Matches the status/navigation bar icons to the theme: light icons on dark themes, dark icons on light ones. */
 export function syncSystemBars(theme: string): void {
   if (!isNative()) return;
-  void SystemBars.setStyle({ style: theme === 'light' ? SystemBarsStyle.Light : SystemBarsStyle.Dark }).catch(
+  void SystemBars.setStyle({ style: theme === 'light' || theme === 'pink' || theme === 'onepiece' ? SystemBarsStyle.Light : SystemBarsStyle.Dark }).catch(
     () => undefined
   );
 }

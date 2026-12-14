@@ -108,7 +108,7 @@ export function SourceSelect({
                     setOpen(false);
                   }}
                   className={`hig-press flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                    selected ? 'bg-[#38bdf8]/[0.18]' : 'enabled:hover:bg-(--c-white)/[0.07]'
+                    selected ? 'bg-(--c-primary)/[0.18]' : 'enabled:hover:bg-(--c-white)/[0.07]'
                   }`}
                 >
                   <span className={`h-2 w-2 shrink-0 rounded-full ${dot(p)}`} />
@@ -141,7 +141,7 @@ export function SourceSelect({
               setOpen(false);
             }}
             className={`hig-press flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-left transition-colors ${
-              hlsActive ? 'bg-[#38bdf8]/[0.18]' : 'hover:bg-(--c-white)/[0.07]'
+              hlsActive ? 'bg-(--c-primary)/[0.18]' : 'hover:bg-(--c-white)/[0.07]'
             }`}
           >
             <Radio className="h-3.5 w-3.5 shrink-0 text-(--c-green)" />

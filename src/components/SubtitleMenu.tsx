@@ -77,7 +77,7 @@ export function SubtitleMenu({ options, active, onSelect, offset, onOffsetChange
                 setOpen(false);
               }}
               className={`hig-press flex w-full items-center justify-between rounded-[12px] px-3 py-2.5 text-left text-[13px] font-medium text-(--c-text) ${
-                active === 'off' ? 'bg-[#38bdf8]/[0.18]' : 'hover:bg-(--c-white)/[0.07]'
+                active === 'off' ? 'bg-(--c-primary)/[0.18]' : 'hover:bg-(--c-white)/[0.07]'
               }`}
             >
               Off
@@ -95,7 +95,7 @@ export function SubtitleMenu({ options, active, onSelect, offset, onOffsetChange
                   setOpen(false);
                 }}
                 className={`hig-press flex w-full items-center justify-between gap-2 rounded-[12px] px-3 py-2.5 text-left text-[13px] text-(--c-text) ${
-                  active === o.key ? 'bg-[#38bdf8]/[0.18]' : 'hover:bg-(--c-white)/[0.07]'
+                  active === o.key ? 'bg-(--c-primary)/[0.18]' : 'hover:bg-(--c-white)/[0.07]'
                 }`}
               >
                 <span className="min-w-0 truncate font-medium">{o.label}</span>

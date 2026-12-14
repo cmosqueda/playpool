@@ -21,7 +21,7 @@ interface PlayerPlaybackBarProps {
   onVideoLockChange: (locked: boolean) => void;
 }
 
-const barClassName = 'h-[var(--pp-player-bar-height)] border-t border-sky-200/10 bg-linear-to-b from-[#0b1520] to-[#050a11] pr-[max(0.5rem,env(safe-area-inset-right))] pb-[var(--pp-player-bar-inset)] pl-[max(0.5rem,env(safe-area-inset-left))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] sm:pl-[max(1.25rem,env(safe-area-inset-left))]';
+const barClassName = 'h-[var(--pp-player-bar-height)] border-t border-(--c-primary)/10 bg-linear-to-b from-(--c-ink) to-(--c-ink-deep) pr-[max(0.5rem,env(safe-area-inset-right))] pb-[var(--pp-player-bar-inset)] pl-[max(0.5rem,env(safe-area-inset-left))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] sm:pl-[max(1.25rem,env(safe-area-inset-left))]';
 
 interface EpisodeStepProps {
   direction: 'previous' | 'next';
@@ -56,12 +56,12 @@ function EpisodeStep({ direction, destination, episodes, showSeason, busy, onCli
       onClick={onClick}
       className={`hig-press flex h-11 w-full min-w-0 max-w-[15rem] items-center gap-1 rounded-xl border px-1.5 text-left text-white transition-colors disabled:opacity-40 sm:h-12 sm:gap-2 sm:px-2 ${
         isNext
-          ? 'justify-self-end border-sky-400/35 bg-sky-400/15 enabled:hover:border-sky-300/60 enabled:hover:bg-sky-400/25'
+          ? 'justify-self-end border-(--c-primary)/35 bg-(--c-primary)/15 enabled:hover:border-(--c-primary)/60 enabled:hover:bg-(--c-primary)/25'
           : 'justify-self-start border-white/10 bg-white/[0.045] enabled:hover:border-white/20 enabled:hover:bg-white/[0.085]'
       } ${description ? '' : 'max-[359px]:justify-center'}`}
     >
       <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-lg sm:size-8 ${
-        isNext ? 'order-last bg-sky-300/15 text-sky-100' : 'bg-white/[0.06] text-slate-200'
+        isNext ? 'order-last bg-(--c-primary)/15 text-(--c-accent-soft)' : 'bg-white/[0.06] text-(--c-label)'
       }`}>
         <Icon className="size-3.5 sm:size-4" />
       </span>
@@ -97,7 +97,7 @@ export function PlayerPlaybackBar({ episodeControls, videoLocked, onVideoLockCha
       title={`${lockAction} video controls`}
       onClick={() => onVideoLockChange(!videoLocked)}
       className={`hig-press inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-[10px] px-2 text-[12px] font-semibold transition-colors sm:px-3 ${
-        videoLocked ? 'bg-sky-400/15 text-sky-100 hover:bg-sky-400/25' : 'text-slate-200 hover:bg-white/[0.09]'
+        videoLocked ? 'bg-(--c-primary)/15 text-(--c-accent-soft) hover:bg-(--c-primary)/25' : 'text-(--c-label) hover:bg-white/[0.09]'
       }`}
     >
       <LockIcon aria-hidden="true" className="size-4" />
@@ -135,13 +135,13 @@ export function PlayerPlaybackBar({ episodeControls, videoLocked, onVideoLockCha
             onClick={() => onAutoNextChange(!autoNext)}
             className={`hig-press inline-flex h-11 items-center gap-1 rounded-[10px] px-1.5 text-[12px] whitespace-nowrap transition-colors sm:gap-2 sm:px-3 sm:text-[13px] ${
               autoNext
-                ? 'bg-sky-400/10 font-semibold text-sky-100 hover:bg-sky-400/15'
-                : 'font-medium text-slate-200 hover:bg-white/[0.08]'
+                ? 'bg-(--c-primary)/10 font-semibold text-(--c-accent-soft) hover:bg-(--c-primary)/15'
+                : 'font-medium text-(--c-label) hover:bg-white/[0.08]'
             }`}
           >
             Auto-next
             <span aria-hidden="true" className={`flex h-[18px] w-8 shrink-0 items-center rounded-full border p-0.5 transition-colors ${
-              autoNext ? 'border-sky-300/30 bg-[#087db9]' : 'border-white/10 bg-slate-600/55'
+              autoNext ? 'border-(--c-primary)/30 bg-(--c-primary)' : 'border-white/10 bg-slate-600/55'
             }`}>
               <span className={`size-3 shrink-0 rounded-full bg-white shadow-sm transition-transform ${autoNext ? 'translate-x-3.5' : ''}`} />
             </span>

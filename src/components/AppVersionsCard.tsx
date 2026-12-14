@@ -62,7 +62,7 @@ export function AppVersionsCard() {
       <div className="hig-frosted space-y-3 rounded-[20px] px-5 py-4">
         <div className="flex flex-wrap gap-2.5">
           {!native && (
-            <a href={androidDownloadUrl} className="hig-press inline-flex items-center gap-1.5 rounded-full bg-(--c-accent) px-4 py-2 text-[13px] font-semibold text-black">
+            <a href={androidDownloadUrl} className="hig-press inline-flex items-center gap-1.5 rounded-full bg-(--c-primary) px-4 py-2 text-[13px] font-semibold text-(--c-on-primary)">
               <Download className="h-4 w-4" aria-hidden="true" />
               Download Android APK
             </a>

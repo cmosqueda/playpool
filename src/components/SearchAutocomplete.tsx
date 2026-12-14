@@ -403,7 +403,7 @@ export function SearchAutocomplete({
 
                       const badge =
                         item.matchReason === 'semantic'
-                          ? { label: 'Related', color: 'bg-[#38bdf8]/20 text-(--c-accent)' }
+                          ? { label: 'Related', color: 'bg-(--c-primary)/20 text-(--c-accent)' }
                           : item.matchReason === 'fuzzy'
                             ? { label: 'Similar', color: 'bg-(--c-orange)/20 text-[#ffb340]' }
                             : item.matchReason === 'fulltext'
@@ -477,7 +477,7 @@ export function SearchAutocomplete({
                     onMouseEnter={() => setActiveIndex(suggestions.length)}
                     className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-2 text-[12px] font-medium transition ${
                       activeIndex === suggestions.length
-                        ? 'bg-[#38bdf8]/20 text-(--c-white)'
+                        ? 'bg-(--c-primary)/20 text-(--c-white)'
                         : 'text-(--c-accent) hover:bg-(--c-accent)/10'
                     }`}
                   >

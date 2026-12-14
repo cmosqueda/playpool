@@ -1024,7 +1024,7 @@ export function MultiSourcePlayer({
       : null;
   const sandboxNotice =
     !sandboxNoticeDismissed && (activeBlockedBySandbox || suggestedProvider) ? (
-      <div className="absolute inset-x-3 top-3 z-20 mx-auto flex max-w-xl items-center gap-3 rounded-[16px] bg-[#0a1626]/92 px-3.5 py-2.5 text-[12.5px] leading-snug text-white shadow-lg ring-1 ring-white/15 backdrop-blur-md">
+      <div className="absolute inset-x-3 top-3 z-20 mx-auto flex max-w-xl items-center gap-3 rounded-[16px] bg-(--c-ink)/92 px-3.5 py-2.5 text-[12.5px] leading-snug text-white shadow-lg ring-1 ring-white/15 backdrop-blur-md">
         <span className="min-w-0 flex-1">
           {activeBlockedBySandbox ? (
             <>
@@ -1189,7 +1189,7 @@ export function MultiSourcePlayer({
                   <button
                     type="button"
                     onClick={handleSkipIntro}
-                    className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold text-black transition hover:bg-(--c-white)/90"
+                    className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold text-black transition hover:bg-white/90"
                   >
                     <SkipForward className="h-3.5 w-3.5" />
                     {activeIntro.label}
@@ -1215,7 +1215,7 @@ export function MultiSourcePlayer({
                       onClick={() => handleSubtitleOffsetChange(0)}
                       className={`rounded-full px-2 py-1 font-semibold tabular-nums transition ${
                         Math.abs(subtitleOffset) >= 0.01
-                          ? 'bg-[#38bdf8]/25 text-(--c-accent)'
+                          ? 'bg-(--c-primary)/25 text-(--c-accent)'
                           : 'text-(--c-sub)/70 hover:text-(--c-white)'
                       }`}
                       title="Click to reset subtitle sync to 0.00s"
@@ -1256,7 +1256,7 @@ export function MultiSourcePlayer({
                   }
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold transition ${
                     pipOpen
-                      ? 'bg-[#38bdf8] text-[#031320]'
+                      ? 'bg-(--c-primary) text-(--c-on-primary)'
                       : companion.active && embedMediaState
                         ? 'bg-(--c-accent)/[0.18] text-(--c-text) hover:bg-(--c-accent)/[0.26]'
                         : 'hig-pill text-(--c-sub)/85 hover:text-(--c-text)'
@@ -1284,7 +1284,7 @@ export function MultiSourcePlayer({
                     {activeProvider.notes}
                   </p>
                   {companion.active && companion.version && companion.version < '2.2.0' && (
-                    <span className="rounded-full bg-[#38bdf8]/15 px-2.5 py-0.5 text-[11px] font-medium text-(--c-accent)">
+                    <span className="rounded-full bg-(--c-primary)/15 px-2.5 py-0.5 text-[11px] font-medium text-(--c-accent)">
                       Update/Reload Chrome Shield to v2.2 for in-frame CC Sync
                     </span>
                   )}
@@ -1307,7 +1307,7 @@ export function MultiSourcePlayer({
                         <button
                           type="button"
                           onClick={() => handleSelectProvider(cleanStrictFallbackProvider.id)}
-                          className="rounded-full bg-[#38bdf8]/20 px-2.5 py-1 text-[11px] font-semibold text-(--c-accent) hover:bg-[#38bdf8]/30"
+                          className="rounded-full bg-(--c-primary)/20 px-2.5 py-1 text-[11px] font-semibold text-(--c-accent) hover:bg-(--c-primary)/30"
                         >
                           Try {cleanStrictFallbackProvider.name} (Strict)
                         </button>
@@ -1501,7 +1501,7 @@ export function MultiSourcePlayer({
                   <a
                     href="/playpool-shield-extension.zip"
                     download="playpool-shield-extension.zip"
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-semibold text-black transition hover:bg-(--c-white)/90"
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-semibold text-black transition hover:bg-white/90"
                   >
                     <Download className="h-3.5 w-3.5" />
                     Download Chrome Extension (.zip)
@@ -1726,7 +1726,7 @@ export function MultiSourcePlayer({
             className={
               immersive
                 ? 'hig-immersive-video relative w-full overflow-hidden bg-black'
-                : 'hig-media relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden bg-[#040a12] ring-1 ring-(--c-line)/[0.18] sm:mx-0 sm:w-full sm:rounded-[22px]'
+                : 'hig-media relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden bg-(--c-ink-deep) ring-1 ring-(--c-line)/[0.18] sm:mx-0 sm:w-full sm:rounded-[22px]'
             }
           >
             {resolvingProviders ? (

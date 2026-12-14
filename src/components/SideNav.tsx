@@ -119,7 +119,7 @@ export function SideNav({ collapsed, onToggle }: SideNavProps) {
         />
         <span className="hig-side-label whitespace-nowrap">{entry.label}</span>
         {collapsed && (
-          <span className="hig-media hig-side-tip pointer-events-none absolute left-[calc(100%+10px)] top-1/2 z-50 -translate-y-1/2 whitespace-nowrap rounded-[10px] bg-[#0a1626]/95 px-2.5 py-1.5 text-[12.5px] font-semibold text-(--c-white) shadow-lg ring-1 ring-(--c-white)/10">
+          <span className="hig-media hig-side-tip pointer-events-none absolute left-[calc(100%+10px)] top-1/2 z-50 -translate-y-1/2 whitespace-nowrap rounded-[10px] bg-(--c-ink)/95 px-2.5 py-1.5 text-[12.5px] font-semibold text-(--c-white) shadow-lg ring-1 ring-(--c-white)/10">
             {entry.label}
           </span>
         )}
