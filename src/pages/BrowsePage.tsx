@@ -341,7 +341,7 @@ export function BrowsePage() {
             >
               <SlidersHorizontal className="h-4 w-4" />
               {sheetFilterCount > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#38bdf8] px-1 text-[10px] font-bold text-[#031320]">
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-(--c-primary) px-1 text-[10px] font-bold text-(--c-on-primary)">
                   {sheetFilterCount}
                 </span>
               )}
@@ -377,7 +377,7 @@ export function BrowsePage() {
                 onClick={() => updateBrowseSearch({ genre: genre === g ? 'all' : g }, { resetPage: true })}
                 className={`hig-press shrink-0 rounded-full px-3 py-1 text-[12px] font-medium ${
                   genre === g
-                    ? 'bg-[#38bdf8]/28 text-(--c-white) ring-1 ring-(--c-accent)/45'
+                    ? 'bg-(--c-primary)/28 text-(--c-white) ring-1 ring-(--c-accent)/45'
                     : 'text-(--c-sub)/70 ring-1 ring-(--c-white)/10'
                 }`}
               >
@@ -511,7 +511,7 @@ export function BrowsePage() {
               <ChevronLeft className="h-4 w-4" />
               Previous
             </button>
-            <span className="rounded-full bg-[#38bdf8]/12 px-3.5 py-1.5 text-[13px] font-medium text-(--c-accent-soft) ring-1 ring-(--c-accent)/20">
+            <span className="rounded-full bg-(--c-primary)/12 px-3.5 py-1.5 text-[13px] font-medium text-(--c-accent-soft) ring-1 ring-(--c-accent)/20">
               Page {page}
             </span>
             <button

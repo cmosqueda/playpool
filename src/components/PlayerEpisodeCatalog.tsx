@@ -192,7 +192,7 @@ export function PlayerEpisodeCatalog({
           aria-modal="true"
           aria-labelledby={headingId}
           onKeyDown={onKeyDown}
-          className="hig-episode-catalog-panel flex max-h-[85%] w-full flex-col overflow-hidden rounded-t-[24px] border border-white/10 bg-[#0b121c] pb-[env(safe-area-inset-bottom)] text-(--c-white) shadow-2xl @min-[640px]:max-h-full @min-[640px]:w-[min(25rem,50%)] @min-[640px]:rounded-none @min-[640px]:pr-[env(safe-area-inset-right)] @min-[640px]:pt-[env(safe-area-inset-top)] @min-[640px]:[--episode-slide:translateX(100%)]"
+          className="hig-episode-catalog-panel flex max-h-[85%] w-full flex-col overflow-hidden rounded-t-[24px] border border-white/10 bg-(--c-ink) pb-[env(safe-area-inset-bottom)] text-(--c-white) shadow-2xl @min-[640px]:max-h-full @min-[640px]:w-[min(25rem,50%)] @min-[640px]:rounded-none @min-[640px]:pr-[env(safe-area-inset-right)] @min-[640px]:pt-[env(safe-area-inset-top)] @min-[640px]:[--episode-slide:translateX(100%)]"
         >
           <div className="flex shrink-0 items-center justify-between gap-3 px-4 pt-3">
             <div className="min-w-0">
@@ -239,7 +239,7 @@ export function PlayerEpisodeCatalog({
                 className="hig-input h-11 w-[clamp(5.75rem,30%,7.5rem)] shrink-0 rounded-[10px] px-2 text-[13px]"
               >
                 {media.seasons.map((item) => (
-                  <option key={item.seasonNumber} value={item.seasonNumber} className="bg-[#0b121c]">
+                  <option key={item.seasonNumber} value={item.seasonNumber} className="bg-(--c-ink)">
                     {item.name}
                   </option>
                 ))}
@@ -267,7 +267,7 @@ export function PlayerEpisodeCatalog({
                           aria-current={current ? 'true' : undefined}
                           onClick={() => onSelect(browsedSeason, item.episodeNumber, browsedDetail, position)}
                           className={`flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-[12px] border px-2 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--c-accent) ${
-                            current ? 'border-[#38bdf8]/30 bg-[#38bdf8]/15' : 'border-transparent hover:bg-white/[0.08]'
+                            current ? 'border-(--c-primary)/30 bg-(--c-primary)/15' : 'border-transparent hover:bg-white/[0.08]'
                           }`}
                         >
                           <EpisodeThumbnail

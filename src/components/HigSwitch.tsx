@@ -14,7 +14,7 @@ export function HigSwitch({ checked, onChange, ariaLabel }: HigSwitchProps) {
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-[28px] w-[48px] shrink-0 cursor-pointer items-center rounded-full p-[2px] transition-colors duration-200 ${
         checked
-          ? 'bg-[#38bdf8] ring-1 ring-(--c-accent)/40'
+          ? 'bg-(--c-primary) ring-1 ring-(--c-accent)/40'
           : 'bg-(--c-accent)/[0.16] ring-1 ring-(--c-line)/[0.15]'
       }`}
     >

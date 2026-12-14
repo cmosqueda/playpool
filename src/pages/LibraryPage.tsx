@@ -331,7 +331,7 @@ export function LibraryPage() {
                     onClick={() => setActivePlaylistId(pl.id)}
                     className={`hig-press shrink-0 rounded-[14px] px-3.5 py-2 text-[13px] font-semibold transition ${
                       isSelected
-                        ? 'bg-[#38bdf8]/22 text-(--c-text) ring-1 ring-(--c-accent)/40'
+                        ? 'bg-(--c-primary)/22 text-(--c-text) ring-1 ring-(--c-accent)/40'
                         : 'bg-(--c-white)/[0.06] text-(--c-sub)/70'
                     }`}
                   >
@@ -393,7 +393,7 @@ export function LibraryPage() {
                           type="button"
                           onClick={() => void handleRemoveFromPlaylist(activePlaylist.id, item.id)}
                           aria-label={`Remove ${item.title}`}
-                          className="absolute left-1.5 top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-[#061222]/85 text-(--c-white) ring-1 ring-(--c-white)/20"
+                          className="absolute left-1.5 top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-(--c-ink)/85 text-(--c-white) ring-1 ring-(--c-white)/20"
                         >
                           <X className="h-3 w-3" />
                         </button>
@@ -431,7 +431,7 @@ export function LibraryPage() {
                       <p className="truncate text-[14px] font-semibold text-(--c-white)">{rec.title}</p>
                       <p className="truncate font-mono text-[11px] text-(--c-sub)/50">{rec.url}</p>
                     </div>
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#38bdf8]/20 text-(--c-accent)">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-(--c-primary)/20 text-(--c-accent)">
                       <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
                     </span>
                   </Link>
@@ -695,7 +695,7 @@ export function LibraryPage() {
                             type="button"
                             onClick={() => void handleRemoveFromPlaylist(activePlaylist.id, item.id)}
                             aria-label={`Remove ${item.title} from ${activePlaylist.name}`}
-                            className="absolute left-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-[#061222]/85 text-(--c-text) opacity-0 ring-1 ring-(--c-line)/25 transition hover:bg-(--c-red) group-hover:opacity-100"
+                            className="absolute left-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-(--c-ink)/85 text-(--c-text) opacity-0 ring-1 ring-(--c-line)/25 transition hover:bg-(--c-red) group-hover:opacity-100"
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>

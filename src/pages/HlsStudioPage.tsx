@@ -119,7 +119,7 @@ export function HlsStudioPage() {
                 <div
                   key={entry.mediaKey}
                   className={`flex items-center justify-between gap-3 p-4 transition ${
-                    isSelected ? 'bg-[#38bdf8]/[0.12]' : 'hover:bg-(--c-white)/[0.05]'
+                    isSelected ? 'bg-(--c-primary)/[0.12]' : 'hover:bg-(--c-white)/[0.05]'
                   }`}
                 >
                   <button
@@ -143,7 +143,7 @@ export function HlsStudioPage() {
                         setActiveReferer(entry.referer ?? null);
                       }}
                       className={`flex h-9 w-9 items-center justify-center rounded-full ${
-                        isSelected ? 'bg-[#38bdf8] text-[#031320]' : 'bg-(--c-accent)/[0.14] text-(--c-text)'
+                        isSelected ? 'bg-(--c-primary) text-(--c-on-primary)' : 'bg-(--c-accent)/[0.14] text-(--c-text)'
                       }`}
                       aria-label={`Play ${entry.title}`}
                     >
@@ -198,7 +198,7 @@ export function HlsStudioPage() {
                   </div>
                   <span
                     className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                      isSelected ? 'bg-[#38bdf8] text-[#031320]' : 'bg-(--c-accent)/[0.12] text-(--c-text)'
+                      isSelected ? 'bg-(--c-primary) text-(--c-on-primary)' : 'bg-(--c-accent)/[0.12] text-(--c-text)'
                     }`}
                   >
                     <Play className="ml-0.5 h-4 w-4 fill-current" />

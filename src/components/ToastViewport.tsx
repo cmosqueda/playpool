@@ -31,7 +31,7 @@ function ToastCard({ item }: { item: ToastItem }) {
         ? { Icon: AlertTriangle, bg: 'bg-(--c-orange)/15 text-(--c-orange)', bar: 'bg-(--c-orange)' }
         : item.variant === 'error'
           ? { Icon: XCircle, bg: 'bg-(--c-red)/15 text-(--c-red)', bar: 'bg-(--c-red)' }
-          : { Icon: Info, bg: 'bg-[#38bdf8]/18 text-(--c-accent)', bar: 'bg-[#38bdf8]' };
+          : { Icon: Info, bg: 'bg-(--c-primary)/18 text-(--c-accent)', bar: 'bg-(--c-primary)' };
 
   const Icon = iconMeta.Icon;
 

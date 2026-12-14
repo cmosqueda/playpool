@@ -101,9 +101,9 @@ function BoostPanel({
         aria-valuetext={formatBoost(value)}
         onChange={(e) => onChange(Number(e.target.value) / 100)}
         style={{
-          background: `linear-gradient(90deg, #38bdf8 ${pct}%, rgba(148,216,255,0.18) ${pct}%)`,
+          background: `linear-gradient(90deg, var(--c-primary) ${pct}%, color-mix(in srgb, var(--c-line) 18%, transparent) ${pct}%)`,
         }}
-        className="h-2 w-full cursor-pointer appearance-none rounded-full accent-[#38bdf8] disabled:cursor-not-allowed disabled:opacity-40"
+        className="h-2 w-full cursor-pointer appearance-none rounded-full accent-(--c-primary) disabled:cursor-not-allowed disabled:opacity-40"
       />
 
       <div className="grid grid-cols-5 gap-1.5">

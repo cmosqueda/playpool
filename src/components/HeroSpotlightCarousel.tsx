@@ -229,6 +229,7 @@ export function HeroSpotlightCarousel({
               <Link
                 to="/watch/$type/$id"
                 params={{ type: hero.mediaType, id: hero.externalId }}
+                search={{ play: 1 }}
                 draggable={false}
                 className="hig-btn-opal hig-press inline-flex h-12 items-center justify-center gap-2 rounded-full px-7 text-[15px] font-semibold"
               >
@@ -241,10 +242,10 @@ export function HeroSpotlightCarousel({
                 params={{ type: hero.mediaType, id: hero.externalId }}
                 draggable={false}
                 aria-label={`More about ${hero.title}`}
-                className="hig-pill hig-press hidden h-12 items-center gap-2 rounded-full px-5 text-[14px] font-medium text-(--c-white) md:inline-flex"
+                className="hig-pill hig-press inline-flex h-12 w-12 shrink-0 items-center justify-center gap-2 rounded-full text-[14px] font-medium text-(--c-white) md:w-auto md:px-5"
               >
                 <Info className="h-4 w-4" />
-                Details
+                <span className="hidden md:inline">Details</span>
               </Link>
 
               <button

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { liveQuery } from 'dexie';
 import {
   Check,
@@ -59,6 +59,7 @@ function formatResume(seconds: number): string {
 export function WatchPage() {
   const { type, id } = useParams({ from: '/watch/$type/$id' });
   const search = useSearch({ from: '/watch/$type/$id' });
+  const navigate = useNavigate();
   const mediaType: MediaType = type === 'tv' || type === 'anime' ? type : 'movie';
   const linkedEpisode = mediaType === 'movie' ? undefined : search.episode;
   const linkedSeason = linkedEpisode === undefined ? undefined : (search.season ?? 1);
@@ -80,6 +81,7 @@ export function WatchPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState<boolean>(false);
+  const [historyLoadedFor, setHistoryLoadedFor] = useState<string | null>(null);
   const [tab, setTab] = useState<DetailTab | null>(null);
   const [episodeSearch, setEpisodeSearch] = useState('');
   const [episodeOrder, setEpisodeOrder] = useState<EpisodeOrder>('oldest');
@@ -114,6 +116,7 @@ export function WatchPage() {
       : undefined;
     Promise.all([getWatchHistoryItem(itemId), isInWatchlist(itemId), linkedPosition]).then(([hist, saved, position]) => {
       if (!active) return;
+      setHistoryLoadedFor(itemId);
       setBookmarked(saved);
       historyRef.current = hist ?? null;
       if (linkedEpisode !== undefined) {
@@ -177,6 +180,21 @@ export function WatchPage() {
       active = false;
     };
   }, [mediaType, id, season]);
+
+  // "Watch Now" opens the player once the saved position and the right season are in.
+  useEffect(() => {
+    if (!search.play || loading || !detail || detail.id !== `${mediaType}:${id}`) return;
+    if (historyLoadedFor !== detail.id) return;
+    if (detail.mediaType === 'tv' && detail.episodes[0] && detail.episodes[0].seasonNumber !== season) return;
+    setPlaying(true);
+    // Drop the flag so closing the player, refreshing or going back doesn't reopen it.
+    void navigate({
+      to: '/watch/$type/$id',
+      params: { type, id },
+      search: { season: search.season, episode: search.episode },
+      replace: true,
+    });
+  }, [search, loading, detail, historyLoadedFor, season, mediaType, type, id, navigate]);
 
   const providerLookupKey = detail
     ? JSON.stringify([mediaType, id, detail.externalId, season, episode, audio])
@@ -384,7 +402,7 @@ export function WatchPage() {
       {/* Title block overlaps the artwork */}
       <div className="relative z-10 -mt-28 px-0 md:-mt-52 md:px-8">
         <div className="max-w-3xl space-y-3.5">
-          <span className="inline-flex rounded-md bg-[#38bdf8] px-2.5 py-1 text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#031320]">
+          <span className="inline-flex rounded-md bg-(--c-primary) px-2.5 py-1 text-[11.5px] font-bold uppercase tracking-[0.06em] text-(--c-on-primary)">
             {typeLabel}
           </span>
 
@@ -437,7 +455,7 @@ export function WatchPage() {
             <div className="flex items-center gap-3 md:max-w-[26rem]">
               <div className="h-1 flex-1 overflow-hidden rounded-full bg-(--c-white)/15">
                 <div
-                  className="h-full rounded-full bg-[#38bdf8]"
+                  className="h-full rounded-full bg-(--c-primary)"
                   style={{
                     width: `${resumeDuration > 0 ? Math.min(100, Math.max(3, (resumeSeconds / resumeDuration) * 100)) : 12}%`,
                   }}
@@ -528,7 +546,7 @@ export function WatchPage() {
                   {t.label}
                   <span
                     aria-hidden="true"
-                    className={`absolute inset-x-0 -bottom-px h-[2.5px] origin-center rounded-full bg-[#38bdf8] transition-transform duration-300 ease-[var(--hig-sheet)] ${
+                    className={`absolute inset-x-0 -bottom-px h-[2.5px] origin-center rounded-full bg-(--c-primary) transition-transform duration-300 ease-[var(--hig-sheet)] ${
                       active ? 'scale-x-100' : 'scale-x-0'
                     }`}
                   />
@@ -600,7 +618,7 @@ export function WatchPage() {
                           type="button"
                           onClick={() => playEpisode(ep.episodeNumber)}
                           className={`hig-press hig-card-contain group flex min-w-0 flex-1 items-center gap-2.5 rounded-[16px] p-2.5 text-left transition-colors sm:gap-3.5 ${
-                            isActive ? 'bg-[#38bdf8]/[0.14] ring-1 ring-(--c-accent)/25' : 'hover:bg-(--c-white)/[0.05]'
+                            isActive ? 'bg-(--c-primary)/[0.14] ring-1 ring-(--c-accent)/25' : 'hover:bg-(--c-white)/[0.05]'
                           }`}
                         >
                           <span className="hig-media relative aspect-video w-24 shrink-0 overflow-hidden rounded-[12px] bg-(--c-surface) sm:w-[132px]">

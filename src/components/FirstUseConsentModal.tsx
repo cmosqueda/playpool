@@ -130,7 +130,7 @@ export function FirstUseConsentModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="playpool-consent-title"
-      className="hig-backdrop-enter fixed inset-0 z-[100] flex items-stretch justify-center bg-[#040a14]/88 p-0 sm:items-center sm:p-4"
+      className="hig-backdrop-enter fixed inset-0 z-[100] flex items-stretch justify-center bg-(--c-ink-deep)/88 p-0 sm:items-center sm:p-4"
     >
       {phase === 'closing' || phase === 'closed' ? (
         <div className="hig-frosted flex h-[100dvh] w-full max-w-none flex-col items-center justify-center rounded-none border-0 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] text-center shadow-2xl sm:h-auto sm:max-w-md sm:rounded-[24px] sm:border sm:border-(--c-white)/[0.12]">
@@ -169,7 +169,7 @@ export function FirstUseConsentModal({
             <button
               type="button"
               onClick={handleReturnToAgreement}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 text-[13px] font-semibold text-black transition hover:bg-(--c-white)/90"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 text-[13px] font-semibold text-black transition hover:bg-white/90"
             >
               <RotateCcw className="h-4 w-4" />
               Review Agreement Again
@@ -451,7 +451,7 @@ export function FirstUseConsentModal({
                     onClick={() => setChecked((v) => !v)}
                     className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border transition ${
                       checked
-                        ? 'border-[#38bdf8] bg-[#38bdf8] text-[#031320]'
+                        ? 'border-(--c-primary) bg-(--c-primary) text-(--c-on-primary)'
                         : 'border-(--c-line)/30 bg-(--c-accent)/[0.08] text-transparent hover:border-(--c-accent)/55'
                     }`}
                   >
@@ -522,7 +522,7 @@ export function FirstUseConsentModal({
                   <button
                     type="button"
                     onClick={onCloseReview}
-                    className="inline-flex items-center justify-center rounded-full bg-white px-5 py-2 text-[12.5px] font-semibold text-black transition hover:bg-(--c-white)/90"
+                    className="inline-flex items-center justify-center rounded-full bg-white px-5 py-2 text-[12.5px] font-semibold text-black transition hover:bg-white/90"
                   >
                     Done
                   </button>

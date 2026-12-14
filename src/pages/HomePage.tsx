@@ -213,7 +213,7 @@ export function HomePage() {
                           <Play className="h-8 w-8" />
                         </div>
                       )}
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#040a12]/95 via-[#061221]/30 to-transparent" />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-(--c-ink-deep)/95 via-(--c-ink)/30 to-transparent" />
 
                       <div className="absolute inset-x-3.5 bottom-3 flex items-end justify-between gap-2">
                         <div className="min-w-0">
@@ -224,7 +224,7 @@ export function HomePage() {
                             {item.title}
                           </p>
                         </div>
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-(--c-white)/95 text-[#041320] shadow-md">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-(--c-white)/95 text-(--c-ink-deep) shadow-md">
                           <Play className="ml-0.5 h-4 w-4 fill-current" />
                         </span>
                       </div>
@@ -233,7 +233,7 @@ export function HomePage() {
                     {/* Sleek Reference Screen 2 Progress Track Below Card */}
                     <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-(--c-white)/15">
                       <div
-                        className="h-full rounded-full bg-white shadow-[0_0_8px_rgba(125,211,252,0.7)]"
+                        className="h-full rounded-full bg-white shadow-[0_0_8px_var(--c-accent)]"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -297,7 +297,7 @@ export function HomePage() {
                       </p>
                       {pct > 0 && (
                         <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-(--c-accent)/[0.16]">
-                          <div className="h-full rounded-full bg-[#38bdf8]" style={{ width: `${pct}%` }} />
+                          <div className="h-full rounded-full bg-(--c-primary)" style={{ width: `${pct}%` }} />
                         </div>
                       )}
                     </div>

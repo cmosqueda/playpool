@@ -177,7 +177,7 @@ export function PlayerOverlay({ title, onClose, children }: PlayerOverlayProps) 
       role="dialog"
       aria-modal="true"
       aria-label={`Playing ${title}`}
-      className={`hig-media hig-player-enter fixed inset-0 z-[90] overscroll-contain bg-[#02060c] ${
+      className={`hig-media hig-player-enter fixed inset-0 z-[90] overscroll-contain bg-(--c-ink-deep) ${
         forcedLandscape ? 'overflow-hidden' : 'overflow-y-auto'
       }`}
     >

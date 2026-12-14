@@ -444,7 +444,7 @@ export function HlsPlayer({
   return (
     <div className={playbackBar ? '[&>:nth-child(n+3)]:mt-3' : 'hig-view-fade space-y-3'}>
       <div className={playbackBar ? 'hig-immersive-video relative w-full overflow-hidden bg-black' :
-        'hig-media relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden rounded-none bg-[#040a12] ring-1 ring-(--c-line)/[0.16] sm:mx-0 sm:w-full sm:rounded-[22px]'}>
+        'hig-media relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden rounded-none bg-(--c-ink-deep) ring-1 ring-(--c-line)/[0.16] sm:mx-0 sm:w-full sm:rounded-[22px]'}>
         {streamUrl ? (
           <>
             <video
@@ -523,10 +523,10 @@ export function HlsPlayer({
                 className="pointer-events-none absolute inset-0 h-full w-full scale-105 object-cover opacity-30 blur-[6px]"
               />
             )}
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-(--c-bg) via-[#061222]/80 to-[#061222]/60" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-(--c-bg) via-(--c-ink)/80 to-(--c-ink)/60" />
 
             <div className="relative z-10 flex max-w-lg flex-col items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#38bdf8]/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-(--c-accent) ring-1 ring-(--c-accent)/25">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-(--c-primary)/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-(--c-accent) ring-1 ring-(--c-accent)/25">
                 <Radio className="h-3.5 w-3.5" />
                 Direct HLS.js Ready for {title}
               </span>
@@ -583,7 +583,7 @@ export function HlsPlayer({
                   }}
                   className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
                     isSelected
-                      ? 'bg-[#38bdf8] text-[#031320]'
+                      ? 'bg-(--c-primary) text-(--c-on-primary)'
                       : 'bg-(--c-accent)/12 text-(--c-accent-soft) hover:bg-(--c-accent)/22'
                   }`}
                 >
@@ -614,7 +614,7 @@ export function HlsPlayer({
           {useProxyRelay && streamUrl && (
             <>
               <span className="text-(--c-white)/20">·</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#38bdf8]/15 px-2 py-0.5 text-[11px] font-medium text-(--c-accent)">
+              <span className="inline-flex items-center gap-1 rounded-full bg-(--c-primary)/15 px-2 py-0.5 text-[11px] font-medium text-(--c-accent)">
                 <Wifi className="h-3 w-3" />
                 CORS Relay
               </span>
@@ -666,7 +666,7 @@ export function HlsPlayer({
                 title="Toggle PlayPool server CORS relay if a direct stream blocks browser origin"
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition ${
                   useProxyRelay
-                    ? 'bg-[#38bdf8]/22 text-(--c-accent) ring-1 ring-(--c-accent)/30'
+                    ? 'bg-(--c-primary)/22 text-(--c-accent) ring-1 ring-(--c-accent)/30'
                     : 'hig-pill text-(--c-text)'
                 }`}
               >

@@ -1,6 +1,6 @@
 {
   "name": "playpool",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -25,6 +25,8 @@
     "@capacitor/screen-orientation": "^8.0.2",
     "@capacitor/share": "^8.0.3",
     "@capacitor/splash-screen": "^8.0.2",
+    "@fontsource/bangers": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1",
     "@neondatabase/serverless": "^1.0.0",
     "@tanstack/react-router": "^1.114.27",
     "@vercel/functions": "^3.12.1",

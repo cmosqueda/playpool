@@ -136,7 +136,7 @@ export function Navbar() {
                     label: 'Movies',
                     sub: 'Trending & top rated films',
                     icon: Film,
-                    color: 'text-(--c-accent) bg-[#38bdf8]/15',
+                    color: 'text-(--c-accent) bg-(--c-primary)/15',
                     to: '/browse/$category' as const,
                     params: { category: 'movie' },
                   },

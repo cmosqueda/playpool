@@ -43,7 +43,7 @@ export function MobileBottomNav() {
             <span
               className={`h-1 w-1 rounded-full transition-opacity ${
                 isHome
-                  ? 'hig-tab-dot bg-white opacity-100 shadow-[0_0_8px_rgba(125,211,252,0.9)]'
+                  ? 'hig-tab-dot bg-white opacity-100 shadow-[0_0_8px_var(--c-accent)]'
                   : 'opacity-0'
               }`}
             />
@@ -66,7 +66,7 @@ export function MobileBottomNav() {
             <span
               className={`h-1 w-1 rounded-full transition-opacity ${
                 isBrowse
-                  ? 'hig-tab-dot bg-white opacity-100 shadow-[0_0_8px_rgba(125,211,252,0.9)]'
+                  ? 'hig-tab-dot bg-white opacity-100 shadow-[0_0_8px_var(--c-accent)]'
                   : 'opacity-0'
               }`}
             />
@@ -89,7 +89,7 @@ export function MobileBottomNav() {
             <span
               className={`h-1 w-1 rounded-full transition-opacity ${
                 searchOpen
-                  ? 'hig-tab-dot bg-white opacity-100 shadow-[0_0_8px_rgba(125,211,252,0.9)]'
+                  ? 'hig-tab-dot bg-white opacity-100 shadow-[0_0_8px_var(--c-accent)]'
                   : 'opacity-0'
               }`}
             />
@@ -111,7 +111,7 @@ export function MobileBottomNav() {
             <span
               className={`h-1 w-1 rounded-full transition-opacity ${
                 isLibrary
-                  ? 'hig-tab-dot bg-white opacity-100 shadow-[0_0_8px_rgba(125,211,252,0.9)]'
+                  ? 'hig-tab-dot bg-white opacity-100 shadow-[0_0_8px_var(--c-accent)]'
                   : 'opacity-0'
               }`}
             />

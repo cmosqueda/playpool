@@ -20,7 +20,7 @@ export function BrandLoader({ size = 52, label, className = '' }: BrandLoaderPro
       >
         <span
           aria-hidden="true"
-          className="hig-loader-glow absolute rounded-full bg-[#38bdf8]/30 blur-2xl"
+          className="hig-loader-glow absolute rounded-full bg-(--c-primary)/30 blur-2xl"
           style={{ width: size * 1.5, height: size * 1.5 }}
         />
         {[0, 1, 2].map((i) => (

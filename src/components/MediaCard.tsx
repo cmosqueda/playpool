@@ -93,7 +93,7 @@ export const MediaCard = memo(function MediaCard({
         {/* Lightweight matte opal badges */}
         {item.mediaType === 'anime' && (isAnimeMovie || item.hasDub) && (
           <span
-            className={`absolute left-1.5 top-1.5 rounded-full bg-[#061222]/85 font-semibold tracking-wide text-(--c-accent-soft) ring-1 ring-(--c-accent)/25 ${
+            className={`absolute left-1.5 top-1.5 rounded-full bg-(--c-ink)/85 font-semibold tracking-wide text-(--c-accent-soft) ring-1 ring-(--c-accent)/25 ${
               compact ? 'px-1.5 py-0.5 text-[9px]' : 'left-2 top-2 px-2 py-0.5 text-[10px]'
             }`}
           >
@@ -110,8 +110,8 @@ export const MediaCard = memo(function MediaCard({
             compact ? 'h-7 w-7' : 'h-8 w-8'
           } ${
             saved
-              ? 'bg-[#38bdf8] text-[#031320] ring-1 ring-(--c-accent-soft)/60'
-              : 'bg-[#061222]/78 text-(--c-sub) opacity-0 ring-1 ring-(--c-line)/22 hover:bg-[#0b1f38] group-hover:opacity-100 [@media(hover:none)]:opacity-100'
+              ? 'bg-(--c-primary) text-(--c-on-primary) ring-1 ring-(--c-accent-soft)/60'
+              : 'bg-(--c-ink)/78 text-(--c-sub) opacity-0 ring-1 ring-(--c-line)/22 hover:bg-(--c-ink) group-hover:opacity-100 [@media(hover:none)]:opacity-100'
           }`}
         >
           {saved ? (
@@ -122,8 +122,8 @@ export const MediaCard = memo(function MediaCard({
         </button>
 
         {/* Centered play glyph on desktop hover */}
-        <div className="pointer-events-none absolute inset-0 hidden items-center justify-center bg-[#040c18]/28 opacity-0 transition-opacity duration-200 group-hover:opacity-100 md:flex">
-          <div className="flex h-11 w-11 scale-90 items-center justify-center rounded-full bg-(--c-text)/95 text-[#041320] shadow-md transition-transform duration-200 group-hover:scale-100">
+        <div className="pointer-events-none absolute inset-0 hidden items-center justify-center bg-(--c-ink-deep)/28 opacity-0 transition-opacity duration-200 group-hover:opacity-100 md:flex">
+          <div className="flex h-11 w-11 scale-90 items-center justify-center rounded-full bg-(--c-text)/95 text-(--c-ink-deep) shadow-md transition-transform duration-200 group-hover:scale-100">
             <Play className="ml-0.5 h-5 w-5 fill-current" />
           </div>
         </div>
