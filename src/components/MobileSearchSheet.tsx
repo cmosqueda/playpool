@@ -115,7 +115,7 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex flex-col bg-(--c-bg)/96 backdrop-blur-2xl hig-backdrop-enter md:hidden"
+      className="fixed inset-0 z-[100] flex flex-col bg-(--c-bg)/96 backdrop-blur-2xl pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] hig-backdrop-enter side:hidden"
       role="dialog"
       aria-modal="true"
       aria-label="Search PlayPool"
