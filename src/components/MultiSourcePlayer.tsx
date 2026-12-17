@@ -78,6 +78,7 @@ const HlsPlayer = lazy(() => import('./HlsPlayer').then((m) => ({ default: m.Hls
 import { VolumeBoostControl } from './VolumeBoostControl';
 import { isNative } from '@/lib/native';
 import { clampBoost, getSavedBoost, saveBoost, type BoostStatus } from '@/lib/volumeBoost';
+import { createResumeGuard } from '@/lib/resumeGuard';
 import { HigSwitch } from './HigSwitch';
 import { BrandLoader } from './BrandLoader';
 import { PlayerChrome, type PlayerChromeProps } from './PlayerChrome';
@@ -258,9 +259,21 @@ export function MultiSourcePlayer({
 
   const activeProvider = providers.find((p) => p.id === selectedProvider) ?? providers[0] ?? null;
 
-  // Where to resume. Captured once per episode so later saves never reload the player.
-  const startRef = useRef({ key: mediaKey, value: initialTimeSeconds });
-  if (startRef.current.key !== mediaKey) startRef.current = { key: mediaKey, value: initialTimeSeconds };
+  // Where to resume. Captured when an episode opens or its player reloads, so later saves never reload it.
+  const lastProgressRef = useRef({ seconds: 0, duration: 0 });
+  const reloadKey = `${selectedProvider}:${iframeKey}:${playerMode}:${audio}`;
+  const captureStart = (value: number) => ({
+    key: mediaKey,
+    reloadKey,
+    value,
+    canSave: createResumeGuard(value >= 20 ? Math.floor(value) : 0),
+  });
+  const startRef = useRef<ReturnType<typeof captureStart> | null>(null);
+  if (startRef.current?.key !== mediaKey) {
+    startRef.current = captureStart(initialTimeSeconds);
+  } else if (startRef.current.reloadKey !== reloadKey) {
+    startRef.current = captureStart(lastProgressRef.current.seconds || startRef.current.value);
+  }
   const startAt = startRef.current.value >= 20 ? Math.floor(startRef.current.value) : 0;
   const providerHandlesStartAt = Boolean(activeProvider && START_AT_PROVIDERS.has(activeProvider.id));
   const shouldAutoplayEmbed = autoplayTarget?.season === season && autoplayTarget.episode === episode;
@@ -290,16 +303,15 @@ export function MultiSourcePlayer({
     companionActive: companion.active,
     providerHandlesStartAt,
   };
-  const lastProgressRef = useRef({ seconds: 0, duration: 0 });
   const lastSaveAtRef = useRef(0);
   const startSeekDoneRef = useRef(false);
 
   // Records the latest position, writing to storage at most every 5 seconds (and once more on close).
   const persistProgress = useCallback((seconds: number, duration: number, force = false) => {
     const sec = Math.floor(seconds);
-    lastProgressRef.current = { seconds: sec, duration: Math.floor(duration) };
     const cur = latestRef.current;
-    if (sec < (cur.playerMode === 'hls' ? 1 : 5)) return;
+    if (sec < (cur.playerMode === 'hls' ? 1 : 5) || !startRef.current?.canSave(sec)) return;
+    lastProgressRef.current = { seconds: sec, duration: Math.floor(duration) };
     const now = Date.now();
     if (!force && now - lastSaveAtRef.current < 5000) return;
     lastSaveAtRef.current = now;
@@ -1682,7 +1694,7 @@ export function MultiSourcePlayer({
           initialTimeSeconds={
             embedMediaState?.currentTime && embedMediaState.currentTime > 3
               ? Math.floor(embedMediaState.currentTime)
-              : initialTimeSeconds
+              : startRef.current.value
           }
           capturedStreams={capturedHlsStreams}
           capturedSubtitles={capturedSubs}
